@@ -171,8 +171,17 @@ BEGIN
   INSERT INTO public.sandbox_game_wallets(session_id,game,balance) VALUES(queue_session,'Orion Stars',20000);
   INSERT INTO public.sandbox_game_accounts(session_id,customer_id,game,game_username,password,balance)
     VALUES(queue_session,queue_customer,'Orion Stars','OS_Queue123','disposable-only',100) RETURNING id INTO queue_account;
-  result:=jsonb_build_object('id',scenario_operation,'session_id',queue_session,'customer_id',queue_customer,'game_account_id',queue_account,'game','Orion Stars','type','ADD CREDITS','amount',50,'customer_balance_at_request',100,'game_balance_at_request',100,'created_at',now(),'_movementScenario','ALREADY_PROCESSED','_botApplied',TRUE);
-  PERFORM public.create_fenced_sandbox_operation(job.id,job.lease_token,result);
+  result := jsonb_build_object(
+    'id', scenario_operation, 'session_id', queue_session, 'customer_id', queue_customer,
+    'game_account_id', queue_account, 'game', 'Orion Stars', 'type', 'ADD CREDITS',
+    'amount', 50, 'customer_balance_at_request', 100, 'game_balance_at_request', 100,
+    'created_at', now(), '_movementScenario', 'PENDING_RECONCILIATION', '_botApplied', TRUE
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.create_fenced_sandbox_operation(job.id, job.lease_token, result) operation
+    WHERE operation.status = 'PENDING' AND operation.movement_scenario = 'PENDING_RECONCILIATION'
+      AND operation.bot_applied
+  ) THEN RAISE EXCEPTION 'durable delivery omitted the pending reconciliation scenario'; END IF;
   PERFORM public.create_fenced_sandbox_operation(job.id,job.lease_token,result);
   IF (SELECT balance FROM public.sandbox_game_accounts WHERE id=queue_account)<>150
     OR (SELECT count(*) FROM public.sandbox_game_history WHERE game_account_id=queue_account)<>1 THEN RAISE EXCEPTION 'durable retry duplicated or omitted game posting'; END IF;
