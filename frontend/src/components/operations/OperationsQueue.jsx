@@ -355,7 +355,7 @@ export default function OperationsQueue({
     });
   }, [movementOperations.length, requestOperations.length, onCountsChange]);
 
-  // "It applied" settles as APPROVED, "It did not apply" as CANCELLED; the
+  // "It did apply" settles as APPROVED, "It did not apply" as CANCELLED; the
   // trainee never operates the game for a pending reconciliation.
   const answerReconciliation = async (operation, applied) => {
     const reason = (reconciliationReasons[operation.id] || '').trim();
@@ -588,7 +588,7 @@ export default function OperationsQueue({
                     onClick={() => answerReconciliation(operation, true)}
                     className="rounded-[7px] border border-[#9bd3b8] bg-white px-3.5 py-2 text-xs font-semibold text-[#16a068] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {submitting ? 'Saving…' : '⊙ It applied'}
+                    {submitting ? 'Saving…' : '⊙ It did apply'}
                   </button>
                 </div>
               </div>

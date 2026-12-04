@@ -21,7 +21,7 @@ export function isPendingReconciliation(operation) {
 }
 
 // A movement the bot tried but could not confirm. The trainee never operates
-// it from Pending; they only answer "It applied" / "It did not apply" from the
+// it from Pending; they only answer "It did apply" / "It did not apply" from the
 // Needs reconciliation tab, and the answer settles it.
 export function assertReconciliationAnswer({
   operation,
@@ -48,8 +48,7 @@ function formatCredits(value) {
   return Number(value || 0).toFixed(2);
 }
 
-// What the bot reports for a movement it could not confirm. The balance read
-// always fails (read=0.00), so the note never gives away whether it applied.
+// The failed balance read is unavailable. The game history holds the evidence.
 export function buildReconciliationNote(operation) {
   const before =
     Number(operation.game_balance_at_request || 0);
@@ -60,10 +59,10 @@ export function buildReconciliationNote(operation) {
     : Math.max(before - amount, 0);
 
   return (
-    'the platform accepted the movement but the balance did not end up as expected: ' +
-    `before=${formatCredits(before)} ` +
-    `expected ${isAdd ? 'at least' : 'at most'}=${formatCredits(expected)} ` +
-    `read=0.00 (amount=${formatCredits(amount)})`
+    'The bot could not verify the balance. Check the game transaction history for this movement before answering. ' +
+    `Balance before: ${formatCredits(before)}. ` +
+    `Expected after: ${isAdd ? 'at least' : 'at most'} ${formatCredits(expected)}. ` +
+    `Movement amount: ${formatCredits(amount)}.`
   );
 }
 

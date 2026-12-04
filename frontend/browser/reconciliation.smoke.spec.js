@@ -27,8 +27,8 @@ const reconciliation = {
   game_account: { game: 'Golden Dragon', game_username: 'M-959-957-628', balance: 3.5 },
   needs_reconciliation: true,
   reconciliation_note:
-    'the platform accepted the movement but the balance did not end up as expected: ' +
-    'before=3.50 expected at least=53.50 read=0.00 (amount=50.00)'
+    'The bot could not verify the balance. Check the game transaction history for this movement before answering. ' +
+    'Balance before: 3.50. Expected after: at least 53.50. Movement amount: 50.00.'
 };
 
 const plainMovement = {
@@ -91,9 +91,10 @@ test('approval keeps the dashboard visible, recovers an expired token, and refre
   expect(attempts).toBe(3);
 });
 
-// A pending reconciliation must never be operated: Pending only points the
-// trainee to Needs reconciliation, where they answer with a reason.
-test('a pending reconciliation is answered, never operated', async ({ page }) => {
+for (const answer of [
+  { label: 'It did apply', action: 'APPROVED', reason: 'Found the matching load in the game history' },
+  { label: 'It did not apply', action: 'CANCELLED', reason: 'No bot load in the game history' },
+]) test(`pending reconciliation accepts ${answer.label} with a reason`, async ({ page }) => {
   let pending = [plainMovement, reconciliation];
   const processed = [];
 
@@ -116,7 +117,7 @@ test('a pending reconciliation is answered, never operated', async ({ page }) =>
 
   const reconCard = page.getByTestId(`operation-${reconciliation.id}`);
   await expect(reconCard).toContainText('Pending reconciliation');
-  await expect(reconCard).toContainText('expected at least=53.50');
+  await expect(reconCard).toContainText('Expected after: at least 53.50');
   await expect(reconCard.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await expect(reconCard.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
   await expect(
@@ -128,23 +129,23 @@ test('a pending reconciliation is answered, never operated', async ({ page }) =>
   const panel = page.getByTestId(`reconciliation-${reconciliation.id}`);
   await expect(panel).toContainText('GOLDEN_DRAGON - ADD_CREDITS');
   await expect(panel).toContainText('50.00');
-  const applied = panel.getByRole('button', { name: /It applied/ });
+  const applied = panel.getByRole('button', { name: /It did apply/ });
   const notApplied = panel.getByRole('button', { name: /It did not apply/ });
   await expect(applied).toBeDisabled();
   await expect(notApplied).toBeDisabled();
 
-  await panel.getByPlaceholder(/Reason \(required\)/).fill('No bot load in the game history');
-  await notApplied.click();
+  await panel.getByPlaceholder(/Reason \(required\)/).fill(answer.reason);
+  await panel.getByRole('button', { name: answer.label }).click();
 
   await expect(panel).toHaveCount(0);
   expect(processed).toEqual([{
     id: reconciliation.id,
     body: {
-      action: 'CANCELLED',
+      action: answer.action,
       traineeName: session.trainee_name,
       requestData: {
         reconciliation: true,
-        cancellationReason: 'No bot load in the game history'
+        cancellationReason: answer.reason
       }
     }
   }]);

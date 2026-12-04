@@ -71,8 +71,8 @@ test('both reconciliation answers require a reason', () => {
 test('the bot note shows the expected balance but never the real one', () => {
   assert.equal(
     buildReconciliationNote(reconciliation),
-    'the platform accepted the movement but the balance did not end up as expected: ' +
-      'before=3.50 expected at least=53.50 read=0.00 (amount=50.00)'
+    'The bot could not verify the balance. Check the game transaction history for this movement before answering. ' +
+      'Balance before: 3.50. Expected after: at least 53.50. Movement amount: 50.00.'
   );
   assert.match(
     buildReconciliationNote({
@@ -80,7 +80,11 @@ test('the bot note shows the expected balance but never the real one', () => {
       amount: 20,
       game_balance_at_request: 30
     }),
-    /expected at most=10\.00 read=0\.00/
+    /Expected after: at most 10\.00\./
+  );
+  assert.equal(
+    buildReconciliationNote({ ...reconciliation, bot_applied: true }),
+    buildReconciliationNote({ ...reconciliation, bot_applied: false })
   );
 });
 

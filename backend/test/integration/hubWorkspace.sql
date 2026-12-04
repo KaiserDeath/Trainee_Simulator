@@ -10,6 +10,8 @@ DECLARE
   reset_module UUID:=gen_random_uuid(); reset_activity UUID:=gen_random_uuid(); credential_view JSONB;
   queue_session UUID;queue_customer UUID;queue_operation UUID:=gen_random_uuid();job public.hub_simulation_jobs%ROWTYPE;claimed public.hub_simulation_jobs%ROWTYPE;
   queue_account UUID;scenario_operation UUID:=gen_random_uuid();old_lease UUID;
+  mixed_operation public.sandbox_operations%ROWTYPE;
+  expected_applied BOOLEAN;
   policy_proposal JSONB;new_policy_id UUID;
   exception_module UUID:=gen_random_uuid();exception_activity UUID:=gen_random_uuid();exception_view JSONB;first_exception UUID;decision TEXT;history_count INTEGER;
   note UUID; version UUID; start_result JSONB; captured JSONB; count_rows INTEGER;
@@ -192,6 +194,31 @@ BEGIN
   IF public.hub_finish_simulation_job(job.id,old_lease,TRUE) THEN RAISE EXCEPTION 'stale worker finished reclaimed job'; END IF;
   PERFORM public.create_fenced_sandbox_operation(job.id,job.lease_token,result);
   IF (SELECT balance FROM public.sandbox_game_accounts WHERE id=queue_account)<>150 THEN RAISE EXCEPTION 'replacement worker duplicated game posting'; END IF;
+  IF (public.settle_backend_movement_operation(
+    scenario_operation, 'APPROVED', 'Workspace queue fixture', 'Found the bot credit in game history'
+  )->>'isCorrect')::boolean IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'applied reconciliation was not scored correct'; END IF;
+
+  FOR case_number IN 2..4 LOOP
+    expected_applied := case_number = 4;
+    SELECT * INTO mixed_operation FROM public.create_fenced_sandbox_operation(
+      job.id, job.lease_token, result || jsonb_build_object(
+        'id', gen_random_uuid(), 'type', 'WITHDRAW CREDITS', 'amount', 10,
+        'created_at', clock_timestamp(), '_botApplied', case_number = 2
+      )
+    );
+    IF mixed_operation.bot_applied IS DISTINCT FROM expected_applied THEN
+      RAISE EXCEPTION 'reconciliation mix returned the wrong outcome for case %', case_number;
+    END IF;
+    IF (public.settle_backend_movement_operation(
+      mixed_operation.id, CASE WHEN expected_applied THEN 'APPROVED' ELSE 'CANCELLED' END,
+      'Workspace queue fixture', 'Checked game history for the withdrawal'
+    )->>'isCorrect')::boolean IS DISTINCT FROM TRUE THEN RAISE EXCEPTION 'withdrawal reconciliation was not scored correct'; END IF;
+  END LOOP;
+  IF (SELECT balance FROM public.sandbox_game_accounts WHERE id=queue_account)<>140
+    OR (SELECT count(*) FROM public.sandbox_game_history WHERE game_account_id=queue_account)<>2 THEN
+    RAISE EXCEPTION 'reconciliation decisions must not repeat the bot game movements';
+  END IF;
+
   IF NOT public.hub_finish_simulation_job(job.id,job.lease_token,TRUE) THEN RAISE EXCEPTION 'job completion failed'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.hub_simulation_jobs WHERE id=job.id AND sequence_number=2 AND status='ready' AND lease_token IS NULL) THEN RAISE EXCEPTION 'job did not persist next tick'; END IF;
   UPDATE public.trainee_sessions SET status='submitted' WHERE id=queue_session;
