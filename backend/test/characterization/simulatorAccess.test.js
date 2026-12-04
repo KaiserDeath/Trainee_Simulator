@@ -17,6 +17,8 @@ test('simulator cutover enforces authentication, CSRF, explicit ownership and st
     for(const [role,method,path,csrf,status] of [
       [null,'GET',`/api/sessions/${own}`,null,401],['POSTULANTE','GET',`/api/sessions/${own}`,null,200],
       ['POSTULANTE','GET',`/api/sessions/${foreign}`,null,404],['POSTULANTE','POST',`/api/sessions/${own}/stop`,null,403],
+      [null,'GET',`/api/sessions/${own}/performance`,null,401],['POSTULANTE','GET',`/api/sessions/${own}/performance`,null,200],
+      ['POSTULANTE','GET',`/api/sessions/${foreign}/performance`,null,404],['RRHH','GET',`/api/sessions/${own}/performance`,null,403],
       ['POSTULANTE','POST',`/api/sessions/${own}/stop`,'valid',200],['POSTULANTE','POST',`/api/operations/${own}/process`,'valid',404],
       ['POSTULANTE','GET','/api/trainer/sessions',null,403],['TRAINER','GET','/api/trainer/sessions',null,200],
       ['TRAINER','POST',`/api/games/accounts/${own}/recharge`,'valid',403],['RRHH','GET','/api/trainer/sessions',null,403],

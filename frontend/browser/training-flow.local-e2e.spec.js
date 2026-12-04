@@ -86,7 +86,7 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
     sessionPayload.session.id;
 
   await expect(page.getByRole('heading', {
-    name: 'Operations Dashboard'
+    name: 'DASHBOARD', exact: true
   })).toBeVisible();
 
   const scenario =
@@ -102,10 +102,10 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
 
   await page.reload();
   await expect(page.getByRole('button', {
-    name: 'Movements (2)'
+    name: /^New Movements\s*2$/
   })).toBeVisible();
   await page.getByRole('button', {
-    name: 'Requests (2)'
+    name: /^Games Requests\s*2$/
   }).click();
   await expect(
     page.getByTestId(
@@ -198,13 +198,10 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
     name: 'Transaction Records',
     exact: true
   }).click();
-  await expect(page.getByRole('cell', {
-    name: 'GAME ADD CREDITS'
-  })).toBeVisible();
-  await expect(page.getByRole('cell', {
-    name: '40',
-    exact: true
-  })).toBeVisible();
+  const creditRecord = page.getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: 'GAME ADD CREDITS', exact: true }) })
+    .filter({ has: page.getByRole('cell', { name: '40', exact: true }) });
+  await expect(creditRecord).toBeVisible();
   await page.getByRole('button', {
     name: 'Close'
   }).click();
@@ -277,7 +274,7 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
 
   await page.goto('/');
   await page.getByRole('button', {
-    name: 'Requests (2)'
+    name: /^Games Requests\s*2$/
   }).click();
   const createRequestRow =
     page.getByTestId(
@@ -331,7 +328,7 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
   await expect(createRequestRow).toHaveCount(0);
 
   await page.getByRole('button', {
-    name: 'Movements (2)'
+    name: /^New Movements\s*2$/
   }).click();
   await expect(
     page.getByTestId(
@@ -358,12 +355,19 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
     name: 'Accept Transaction'
   });
   await expect(acceptDialog).toBeVisible();
+  const performanceRefresh = page.waitForResponse(async response => {
+    if (new URL(response.url()).pathname !== `/api/sessions/${sessionId}/performance` || !response.ok()) return false;
+    return (await response.json()).performance.completedOperations === 2;
+  });
   await acceptDialog.getByRole('button', {
     name: 'Accept'
   }).click();
   expect(
     (await approveResponsePromise).ok()
   ).toBe(true);
+  const { performance } = await (await performanceRefresh).json();
+  expect(performance).toMatchObject({ accuracy: 100, completedOperations: 2, pendingOperations: 2 });
+  await expect(page.getByRole('heading', { name: '100%', exact: true })).toBeVisible();
 
   await expect(
     page.getByTestId(
@@ -555,6 +559,7 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
   await expect(page.getByRole('heading', {
     name: /finished the module/i
   })).toBeVisible();
+  await expect(page.getByText('Resolved', { exact: true }).locator('..').getByText('3', { exact: true })).toBeVisible();
   expect(submitRequests).toEqual([]);
 
   const trainerPage =
@@ -580,10 +585,6 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
   });
 
   await trainerPage.goto('/trainer');
-  await expect(trainerPage.getByRole(
-    'heading',
-    { name: 'Trainer Command' }
-  )).toBeVisible();
   await trainerPage.getByRole('button', {
     name: new RegExp(E2E_TRAINEE_PREFIX)
   }).click();
@@ -591,7 +592,7 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
     name: 'Open'
   }).click();
   await trainerPage.getByRole('button', {
-    name: 'Report'
+    name: 'Report', exact: true
   }).click();
 
   await expect(trainerPage.getByText(
@@ -600,6 +601,7 @@ test('real local Add Credits lifecycle, queue, trainer reads, and cleanup', asyn
   await expect(trainerPage.getByText(
     'Pending approval'
   )).toBeVisible();
+  await trainerPage.getByText('Legacy report and full checks', { exact: true }).click();
   await expect(trainerPage.getByText(
     '3 / 4',
     { exact: true }

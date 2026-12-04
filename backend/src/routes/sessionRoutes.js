@@ -11,6 +11,7 @@ import GameMaster
 import {
   completeSession,
   deleteSession,
+  getSessionPerformance,
   submitSession
 } from '../engine/SessionEngine.js';
 
@@ -101,6 +102,17 @@ router.post('/start', async (req, res) => {
     res.status(500).json({
       error: err.message
     });
+  }
+});
+
+router.get('/:id/performance', async (req, res) => {
+  try {
+    const performance = await getSessionPerformance(req.params.id);
+    res.set('Cache-Control', 'private, no-store').json({ performance });
+  } catch (error) {
+    if (error.statusCode === 404) return res.status(404).json({ error: 'Session not found' });
+    console.error('Failed to read simulator performance', error);
+    res.status(500).json({ error: 'Unable to load session performance.' });
   }
 });
 

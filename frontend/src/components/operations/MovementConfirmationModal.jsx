@@ -88,7 +88,7 @@ export default function MovementConfirmationModal({
           : 'movement-accept-instructions'
       }
       aria-labelledby="movement-confirmation-title"
-      className={`m-auto max-h-none w-[calc(100%-2rem)] max-w-[616px] overflow-hidden rounded-[9px] border-0 bg-white p-0 text-slate-950 shadow-2xl outline-none backdrop:bg-[#292C2A] ${isCancellation ? '' : '-translate-y-[7px]'}`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[616px] overflow-y-auto rounded-[9px] border-0 bg-white p-0 text-slate-950 shadow-2xl outline-none backdrop:bg-black/45 ${isCancellation ? '' : '-translate-y-[7px]'}`}
       onCancel={handleCancel}
       onKeyDown={handleKeyDown}
     >

@@ -25,8 +25,12 @@ export function createHubCsrfProtection(config) {
   }
 
   return Object.freeze({
-    issue(_request, response) {
-      const token = randomBytes(32).toString('base64url');
+    issue(request, response) {
+      const existing = request?.headers && readHubCookies(request)[HUB_CSRF_COOKIE];
+      // Game windows and the back office share this cookie. Rotate it at login.
+      const token = typeof existing === 'string' && /^[A-Za-z0-9_-]{43}$/.test(existing)
+        ? existing
+        : randomBytes(32).toString('base64url');
       setHubCsrfCookie(response, config, token);
       return token;
     },

@@ -1,100 +1,11 @@
-import {
-  useCallback,
-  useEffect,
-  useState
-} from 'react';
-
-import api from '../../api/client';
-
-export default function PerformancePanel({
-  session,
-  onSessionMissing
-}) {
-
-  const [report, setReport] =
-    useState(null);
-
-  const [loading, setLoading] =
-    useState(true);
-
-  //
-  // FETCH REPORT
-  //
-  const fetchReport =
-    useCallback(async () => {
-
-    try {
-
-      const response = await api.get(`/trainer/sessions/${session.id}/report`)
-
-      setReport(response.data);
-
-    } catch (err) {
-      if (err.response?.status === 404) {
-        onSessionMissing?.();
-        return;
-      }
-
-      console.error(
-        'Failed to fetch report:',
-        err
-      );
-
-    } finally {
-
-      setLoading(false);
-
-    }
-  }, [onSessionMissing, session.id]);
-
-  //
-  // AUTO REFRESH
-  //
-  useEffect(() => {
-
-    const timeout = setTimeout(() => {
-      fetchReport();
-    }, 0);
-
-    const interval = setInterval(() => {
-
-      fetchReport();
-
-    }, 5000);
-
-    return () => {
-      clearTimeout(timeout);
-      clearInterval(interval);
-    };
-
-  }, [fetchReport]);
-
-  //
-  // LOADING
-  //
-  if (loading) {
-
+export default function PerformancePanel({ stats, unavailable }) {
+  if (!stats) {
     return (
-      <div className="text-slate-500">
-        Loading metrics...
-      </div>
+      <p role="status" className="text-slate-500">
+        {unavailable ? 'Unable to load metrics. Retrying…' : 'Loading metrics…'}
+      </p>
     );
   }
-
-  //
-  // NO REPORT
-  //
-  if (!report) {
-
-    return (
-      <div className="text-slate-500">
-        No report data
-      </div>
-    );
-  }
-
-  const stats =
-    report.performance;
 
   return (
     <div>

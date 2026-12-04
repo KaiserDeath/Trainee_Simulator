@@ -48,9 +48,47 @@ test.beforeEach(async ({ page }) => {
   await page.route(`**/api/sessions/${session.id}`, (route) => route.fulfill({
     json: session
   }));
-  await page.route(`**/api/trainer/sessions/${session.id}/**`, (route) => route.fulfill({
-    json: { performance: {} }
+  await page.route(`**/api/sessions/${session.id}/performance`, (route) => route.fulfill({
+    json: { performance: { accuracy: 0, totalOperations: 2, completedOperations: 0, pendingOperations: 2, incorrectOperations: 0, averageProcessingTimeSeconds: 0 } }
   }));
+});
+
+test('approval keeps the dashboard visible, recovers an expired token, and refreshes accuracy', async ({ page }) => {
+  let settled = false;
+  let attempts = 0;
+  await page.route(`**/api/operations/${session.id}`, route => route.fulfill({
+    json: settled ? [] : [plainMovement]
+  }));
+  await page.route(`**/api/sessions/${session.id}/performance`, route => route.fulfill({ json: {
+    performance: { accuracy: settled ? 100 : 0, totalOperations: 1, completedOperations: settled ? 1 : 0, pendingOperations: settled ? 0 : 1, incorrectOperations: 0, averageProcessingTimeSeconds: 0 }
+  } }));
+  await page.route('**/api/hub/auth/csrf', route => route.fulfill({ json: { csrfToken: 'fresh-csrf' } }));
+  await page.route(`**/api/operations/${plainMovement.id}/process`, route => {
+    attempts += 1;
+    if (attempts === 1) return route.fulfill({ status: 403, json: { error: { code: 'HUB_CSRF_REJECTED', message: 'Expired CSRF token.' } } });
+    if (attempts === 2) {
+      expect(route.request().headers()['x-trez-csrf']).toBe('fresh-csrf');
+      return route.fulfill({ status: 403, json: { error: { code: 'HUB_ROLE_FORBIDDEN', message: 'The operation could not be accepted. Try again.' } } });
+    }
+    expect(route.request().postDataJSON().action).toBe('APPROVED');
+    settled = true;
+    return route.fulfill({ json: { isCorrect: true } });
+  });
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '0%', exact: true })).toBeVisible();
+  const card = page.getByTestId(`operation-${plainMovement.id}`);
+  await card.getByRole('button', { name: 'Approve' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Accept Transaction' });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(element => getComputedStyle(element, '::backdrop').backgroundColor)).toMatch(/0\.45|45%/);
+  await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('The operation could not be accepted. Try again.');
+  await dialog.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '100%', exact: true })).toBeVisible();
+  expect(attempts).toBe(3);
 });
 
 // A pending reconciliation must never be operated: Pending only points the

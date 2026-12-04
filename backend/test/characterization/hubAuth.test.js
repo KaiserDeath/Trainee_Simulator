@@ -90,6 +90,9 @@ test('cookie-authenticated mutations require the exact frontend origin and doubl
       return name === 'origin' ? config.clientOrigin : name === 'x-trez-csrf' ? token : undefined;
     },
   };
+
+  assert.equal(csrf.issue(validRequest, responseRecorder()), token);
+  assert.notEqual(csrf.issue(null, responseRecorder()), token);
   let validNext;
   csrf.middleware(validRequest, response, (error) => { validNext = error || 'next'; });
   assert.equal(validNext, 'next');

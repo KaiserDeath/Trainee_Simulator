@@ -1,4 +1,5 @@
 import { formatOperationTimeStats } from '../domain/operationTimeStats.js';
+import { readAllById } from '../domain/readAllById.js';
 import { supabase }
   from '../config/supabase.js';
 
@@ -70,6 +71,15 @@ export async function getSessionOperations(
   }
 
   return data;
+}
+
+export async function getSessionPerformance(sessionId) {
+  await getSessionById(sessionId);
+  const operations = await readAllById(() => supabase
+    .from('sandbox_operations')
+    .select('id, status, is_correct, processing_time_seconds')
+    .eq('session_id', sessionId));
+  return buildSessionPerformance(operations);
 }
 
 function parseRequestData(operation) {

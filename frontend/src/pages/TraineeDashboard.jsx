@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import api, { submitSession } from '../api/client';
 import MainLayout from '../components/layout/MainLayout';
@@ -13,7 +13,9 @@ import GamesLauncher from '../components/games/GamesLauncher';
 export default function TraineeDashboard({ session, onSessionEnded }) {
   const [activeView, setActiveView] = useState('movements');
   const [sessionState, setSessionState] = useState(session);
-  const [sessionReport, setSessionReport] = useState(null);
+  const [performance, setPerformance] = useState(null);
+  const [performanceUnavailable, setPerformanceUnavailable] = useState(false);
+  const performanceRequest = useRef(0);
   const [operationCounts, setOperationCounts] = useState({});
 
   // ── OPTIMIZED: MEMOIZED SELECTION CLEANUP UPON NAV VIEW NAVIGATION ──
@@ -48,57 +50,35 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
     }
   }, [handleMissingSession, session.id]);
 
-  const fetchSessionReport = useCallback(async () => {
+  const fetchSessionPerformance = useCallback(async () => {
+    const request = ++performanceRequest.current;
     try {
       const response = await api.get(
-        `/trainer/sessions/${session.id}/report`
+        `/sessions/${session.id}/performance`
       );
-      setSessionReport(response.data);
+      if (request !== performanceRequest.current) return;
+      setPerformance(response.data.performance);
+      setPerformanceUnavailable(false);
     } catch (err) {
-      if (err.response?.status === 404) {
-        handleMissingSession();
-        return;
-      }
-
-      console.error('Failed to load session report', err);
+      if (request !== performanceRequest.current) return;
+      setPerformanceUnavailable(true);
+      console.error('Failed to load simulator performance', err);
     }
-  }, [handleMissingSession, session.id]);
+  }, [session.id]);
 
   useEffect(() => {
-    let mounted = true;
-
-    async function refresh() {
-      if (!mounted) return;
-      await fetchSessionState();
+    function refresh() {
+      void fetchSessionState();
+      void fetchSessionPerformance();
     }
 
     refresh();
     const interval = setInterval(refresh, 5000);
     return () => {
-      mounted = false;
       clearInterval(interval);
+      performanceRequest.current += 1;
     };
-  }, [fetchSessionState]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadReport() {
-      if (!mounted) return;
-      await fetchSessionReport();
-    }
-
-    if (
-      sessionState?.status &&
-      sessionState.status !== 'active'
-    ) {
-      loadReport();
-    }
-
-    return () => {
-      mounted = false;
-    };
-  }, [sessionState?.status, fetchSessionReport]);
+  }, [fetchSessionState, fetchSessionPerformance]);
 
   const isSessionClosed =
     sessionState?.status !== 'active';
@@ -149,12 +129,13 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
               onSessionMissing={handleMissingSession}
               activeTab={activeView === 'requests' ? 'requests' : 'movements'}
               onCountsChange={setOperationCounts}
+              onOperationProcessed={fetchSessionPerformance}
             />
           </div>
           <div className="rounded-[14px] border border-[#e8eaf2] bg-white p-5">
             <PerformancePanel
-              session={sessionState}
-              onSessionMissing={handleMissingSession}
+              stats={performance}
+              unavailable={performanceUnavailable}
             />
           </div>
         </div>
@@ -170,8 +151,8 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
         {activeView === 'reports' && (
           <div className="bg-white rounded-2xl shadow p-5">
             <PerformancePanel
-              session={sessionState}
-              onSessionMissing={handleMissingSession}
+              stats={performance}
+              unavailable={performanceUnavailable}
             />
           </div>
         )}
@@ -180,7 +161,8 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
       {isSessionClosed && (
         <SessionCompleteOverlay
           session={sessionState}
-          report={sessionReport}
+          performance={performance}
+          performanceUnavailable={performanceUnavailable}
           onSubmit={handleSubmitSession}
           onRetry={onSessionEnded}
         />
@@ -191,7 +173,8 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
 
 function SessionCompleteOverlay({
   session,
-  report,
+  performance,
+  performanceUnavailable,
   onSubmit,
   onRetry
 }) {
@@ -207,12 +190,9 @@ function SessionCompleteOverlay({
         )
       : 0;
 
-  const accuracy =
-    report?.performance?.accuracy ?? 0;
-  const completed =
-    report?.performance?.completedOperations ?? 0;
-  const pending =
-    report?.performance?.pendingOperations ?? 0;
+  const accuracy = performance ? `${performance.accuracy}%` : '—';
+  const completed = performance?.completedOperations ?? '—';
+  const pending = performance?.pendingOperations ?? 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm px-4 py-8">
@@ -239,7 +219,7 @@ function SessionCompleteOverlay({
           <div className="rounded-3xl border border-white/10 bg-white/10 p-5">
             <p className="text-sm text-slate-300">Accuracy</p>
             <p className="mt-3 text-3xl font-semibold text-white">
-              {accuracy}%
+              {accuracy}
             </p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/10 p-5">
@@ -255,6 +235,8 @@ function SessionCompleteOverlay({
             </p>
           </div>
         </div>
+
+        {performanceUnavailable && <p role="status" className="mb-4 text-sm text-slate-300">Unable to refresh the score. Retrying…</p>}
 
         <div className="mb-6 rounded-3xl border border-white/10 bg-slate-900/70 p-4 text-slate-300">
           <p className="text-sm">

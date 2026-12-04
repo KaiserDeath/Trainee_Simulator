@@ -5,7 +5,7 @@ import {
   useRef,
   useState
 } from 'react';
-import api, { logTraineeAction } from '../../api/client';
+import api, { getHubCsrf, logTraineeAction } from '../../api/client';
 import MovementConfirmationModal from './MovementConfirmationModal';
 
 const requestTitles = {
@@ -84,7 +84,8 @@ export default function OperationsQueue({
   isSessionClosed,
   onSessionMissing,
   activeTab = 'movements',
-  onCountsChange
+  onCountsChange,
+  onOperationProcessed
 }) {
   const [operations, setOperations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -142,12 +143,19 @@ export default function OperationsQueue({
       };
     }
 
+    const path = `/operations/${operationId}/process`;
+    const payload = { action, traineeName: session.trainee_name, requestData };
+
     try {
-      const response = await api.post(`/operations/${operationId}/process`, {
-        action,
-        traineeName: session.trainee_name,
-        requestData
-      });
+      let response;
+      try {
+        response = await api.post(path, payload);
+      } catch (err) {
+        if (err.response?.data?.error?.code !== 'HUB_CSRF_REJECTED') throw err;
+        // CSRF rejection occurs before settlement, so this retry cannot duplicate it.
+        const { data } = await getHubCsrf();
+        response = await api.post(path, payload, { headers: { 'x-trez-csrf': data.csrfToken } });
+      }
 
       setOperations(current =>
         current.filter(
@@ -155,6 +163,7 @@ export default function OperationsQueue({
         )
       );
       void fetchOperations();
+      void onOperationProcessed?.();
 
       return {
         ok: true,
@@ -162,21 +171,24 @@ export default function OperationsQueue({
       };
     } catch (err) {
       if (err.response?.status === 404) {
-        onSessionMissing?.();
+        void fetchOperations();
       }
       console.error(err);
+      const apiError = err.response?.data?.error;
+      const code = err.response?.data?.code ?? apiError?.code;
+      const message = typeof apiError === 'string' ? apiError : apiError?.message;
 
       return {
         ok: false,
         status: err.response?.status,
-        code: err.response?.data?.code,
+        code,
         conflict:
           err.response?.status === 409 ||
-          err.response?.data?.code ===
-            'OPERATION_ALREADY_PROCESSED',
+          code === 'OPERATION_ALREADY_PROCESSED',
         error:
-          err.response?.data?.error ||
-          'Unable to process this transaction. Please try again.'
+          typeof message === 'string' && message
+            ? message
+            : 'Unable to process this transaction. Please try again.'
       };
     }
   };
