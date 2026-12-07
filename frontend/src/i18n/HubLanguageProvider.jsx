@@ -31,10 +31,11 @@ export function HubLocaleProvider({children}){
   const value=useMemo(()=>({locale,setLocale,setIdentity,contentTranslationIssues:translationIssues,contentTranslationUnavailable:Object.values(translationIssues).some(Boolean),t:(message,args)=>translateHub(locale,message,args,translations),formatDate:(value,options={dateStyle:'medium',timeStyle:'short'})=>value?new Intl.DateTimeFormat(locale==='es'?'es-PE':'en-US',options).format(new Date(value)):'—'}),[locale,setLocale,setIdentity,translations,translationIssues]);
   return <HubLocaleContext.Provider value={value}>{children}</HubLocaleContext.Provider>;
 }
-export function HubLanguageSwitch(){
+export function HubLanguageSwitch({onChange}={}){
   const {locale,setLocale,t}=useHubLocale();
+  const select=(value,event)=>{setLocale(value);onChange?.(event);};
   return <div className="hub-language-switch" role="group" aria-label={t('Language')}>
-    <button type="button" lang="en" aria-pressed={locale==='en'} onClick={()=>setLocale('en')}>English</button>
-    <button type="button" lang="es" aria-pressed={locale==='es'} onClick={()=>setLocale('es')}>Español</button>
+    <button type="button" lang="en" aria-pressed={locale==='en'} onClick={event=>select('en',event)}>English</button>
+    <button type="button" lang="es" aria-pressed={locale==='es'} onClick={event=>select('es',event)}>Español</button>
   </div>;
 }

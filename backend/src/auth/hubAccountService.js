@@ -15,7 +15,7 @@ const INTERNAL_AUTH_DOMAIN = 'auth.trez.invalid';
 function normalizePersonName(value, label) {
   const name = String(value || '').trim().replace(/\s+/g, ' ');
   if (!name || name.length > 120) {
-    throw new HubError(400, 'HUB_VALIDATION_ERROR', `${label} is required and must be at most 120 characters.`);
+    throw new HubError(400, 'HUB_VALIDATION_ERROR', `${label} is required and must be at most 120 characters.`, {fieldErrors:{[label === 'First name' ? 'firstName' : 'surname']: 'NAME_REQUIRED'}});
   }
   return name;
 }
@@ -30,12 +30,12 @@ export function buildHubUsername(firstNameValue, surnameValue, suffix = 1) {
   const initial = asciiLettersAndNumbers(firstName).slice(0, 1).toUpperCase();
   const normalizedSurname = asciiLettersAndNumbers(surname).toLowerCase();
   if (!initial || !normalizedSurname) {
-    throw new HubError(400, 'HUB_VALIDATION_ERROR', 'First name and surname must contain characters supported by the username format.');
+    throw new HubError(400, 'HUB_VALIDATION_ERROR', 'First name and surname must contain characters supported by the username format.', {fieldErrors:{...(!initial?{firstName:'USERNAME_CHARACTERS'}:{}),...(!normalizedSurname?{surname:'USERNAME_CHARACTERS'}:{})}});
   }
   const numericSuffix = Number(suffix);
   if (!Number.isSafeInteger(numericSuffix) || numericSuffix < 1) throw new TypeError('Username suffix must be a positive integer.');
   const username = `${initial}${normalizedSurname}${numericSuffix === 1 ? '' : numericSuffix}`;
-  if (username.length > 64) throw new HubError(400, 'HUB_VALIDATION_ERROR', 'The generated username must be at most 64 characters.');
+  if (username.length > 64) throw new HubError(400, 'HUB_VALIDATION_ERROR', 'The generated username must be at most 64 characters.', {fieldErrors:{surname:'USERNAME_LENGTH'}});
   return username;
 }
 
@@ -76,16 +76,25 @@ async function activeIdentityForAuthUser(serviceClient, authUserId) {
   return result.data;
 }
 
-export function createHubAccountService({ authClientFactory, serviceClient, authConfig, csrfProtection }) {
+export function createHubAccountService({ authClientFactory, serviceClient, authConfig, csrfProtection, recoveryService }) {
+  const activeRecovery = async () => await recoveryService?.isAvailable() ? recoveryService : null;
   return Object.freeze({
     async login({ username: usernameValue, password: passwordValue, response }) {
       const username = normalizeUsername(usernameValue);
       const password = String(passwordValue || '');
       if (!password) throw authenticationError();
+      const recovery = await activeRecovery();
+      const loginState = recovery ? await recovery.prepareSignIn(username) : null;
+      if (recovery && !loginState) throw authenticationError();
       const signedIn = await authClientFactory().auth.signInWithPassword({ email: internalAuthEmail(username), password });
       if (signedIn.error || !signedIn.data.session || !signedIn.data.user) throw authenticationError();
       const identity = await activeIdentityForAuthUser(serviceClient, signedIn.data.user.id);
       if (!identity || identity.status !== 'active' || identity.username?.toLowerCase() !== username.toLowerCase()) {
+        await serviceClient.auth.admin.signOut(signedIn.data.session.access_token, 'local').catch(() => {});
+        throw authenticationError();
+      }
+      if (recovery && (identity.id !== loginState.id ||
+          !await recovery.bindSession(identity.id, signedIn.data.session, signedIn.data.user.id, loginState.recovery_generation))) {
         await serviceClient.auth.admin.signOut(signedIn.data.session.access_token, 'local').catch(() => {});
         throw authenticationError();
       }
@@ -122,7 +131,7 @@ export function createHubAccountService({ authClientFactory, serviceClient, auth
       }));
     },
 
-    async createAccount({ firstName: firstNameValue, surname: surnameValue, roles: roleValues, preferredLocale }) {
+    async createAccount({ firstName: firstNameValue, surname: surnameValue, roles: roleValues, preferredLocale, newHire = false }) {
       const firstName = normalizePersonName(firstNameValue, 'First name');
       const surname = normalizePersonName(surnameValue, 'Surname');
       const roles = normalizeRoles(roleValues);
@@ -179,6 +188,10 @@ export function createHubAccountService({ authClientFactory, serviceClient, auth
         if (emailUpdate.error) throw emailUpdate.error;
         const assignments = await serviceClient.from('hub_role_assignments').insert(roleResult.data.map((role) => ({ identity_id: identity.id, role_id: role.id })));
         if (assignments.error) throw assignments.error;
+        if (newHire === true && roles.includes('postulante')) {
+          const activation = await serviceClient.from('hub_identities').update({ studio_new_hire: true }).eq('id',identity.id);
+          if (activation.error) throw activation.error;
+        }
         return {
           identity: {
             id: identity.id,
@@ -205,8 +218,8 @@ export function createHubAccountService({ authClientFactory, serviceClient, auth
       }
     },
 
-    async createPostulante({ firstName, surname }) {
-      return this.createAccount({ firstName, surname, roles: ['postulante'], preferredLocale: 'en' });
+    async createPostulante({ firstName, surname, newHire }) {
+      return this.createAccount({ firstName, surname, newHire, roles: ['postulante'], preferredLocale: 'en' });
     },
 
     async listPostulantes() {
@@ -268,42 +281,60 @@ export function createHubAccountService({ authClientFactory, serviceClient, auth
     },
 
     async changeOwnPassword(identity, { currentPassword, newPassword }, response) {
-
       const username = normalizeUsername(identity.username);
+      const recovery = await activeRecovery();
+      const loginState = recovery ? await recovery.prepareSignIn(username) : null;
+      if (recovery && loginState?.id !== identity.hubIdentityId) throw authenticationError();
       const verified = await authClientFactory().auth.signInWithPassword({ email: internalAuthEmail(username), password: String(currentPassword || '') });
       if (verified.error || !verified.data.user) throw authenticationError();
       const nextPassword = String(newPassword || '');
       if (nextPassword.length < 8 || nextPassword.length > 128 || nextPassword.toLowerCase() === username.toLowerCase() || nextPassword === String(currentPassword || '')) {
         throw new HubError(400, 'HUB_PASSWORD_REJECTED', 'Choose a new password of 8 to 128 characters, different from your username and current password.');
       }
+      const claim = recovery ? await recovery.reserveOwnPasswordChange(identity.hubIdentityId, loginState.recovery_generation) : null;
       const updated = await serviceClient.auth.admin.updateUserById(verified.data.user.id, { password: nextPassword, app_metadata:{must_change_password:false} });
+      if (claim && (!updated.error || ['weak_password', 'same_password', 'validation_failed'].includes(updated.error.code))) {
+        await recovery.finishOwnPasswordChange(identity.hubIdentityId, claim);
+      }
       if (updated.error) throw passwordPolicyError();
       if(response){
         const signedIn=await authClientFactory().auth.signInWithPassword({email:internalAuthEmail(username),password:nextPassword});
         if(signedIn.error||!signedIn.data.session){clearHubSessionCookies(response,authConfig);return {changed:true,signInRequired:true};}
+        if (recovery && !await recovery.bindSession(identity.hubIdentityId, signedIn.data.session, verified.data.user.id, loginState.recovery_generation)) {
+          clearHubSessionCookies(response, authConfig);
+          return { changed: true, signInRequired: true };
+        }
         setHubSessionCookies(response,authConfig,signedIn.data.session);
       }
       return { changed: true };
     },
 
-    async resetStaffPassword(actorIdentity, identityId) {
+    async resetAccountPassword(actor, identityId, options) {
+      const recovery = await activeRecovery();
+      if (recovery) return recovery.issue(actor, identityId, options);
+      // The previous, random staff credential remains available until the recovery migration is active.
+      if (options?.activePostulanteOnly || !actor.roles.includes('ADMIN')) {
+        throw new HubError(503, 'HUB_RECOVERY_UNAVAILABLE', 'Password recovery is temporarily unavailable.');
+      }
       const result = await serviceClient.from('hub_identities')
         .select('id, auth_user_id, username, status, hub_role_assignments(hub_roles(code))')
         .eq('id', identityId).maybeSingle();
       if (result.error) throw persistenceError();
-      const identity = result.data;
-      if (!identity || identity.status !== 'active') throw new HubError(404, 'HUB_OBJECT_NOT_FOUND', 'The Hub identity was not found.');
-      if (identity.id === actorIdentity.hubIdentityId) {
-        throw new HubError(400, 'HUB_VALIDATION_ERROR', 'Use the signed-in password-change form to change your own password.');
+      const target = result.data;
+      if (!target || target.status !== 'active' || !target.auth_user_id || !target.username) {
+        throw new HubError(404, 'HUB_OBJECT_NOT_FOUND', 'The Hub identity was not found.');
       }
-      const roles = (identity.hub_role_assignments || []).map((row) => row.hub_roles?.code).filter(Boolean);
-      if (roles.includes('postulante') || !roles.some((role) => ['admin', 'trainer', 'rrhh'].includes(role))) {
+      if (target.id === actor.hubIdentityId) throw new HubError(409, 'HUB_RECOVERY_USE_ACCOUNT', 'Change your own password in My account.');
+      const roles = (target.hub_role_assignments || []).map(assignment => assignment.hub_roles?.code);
+      if (roles.includes('postulante') || !roles.some(role => ['admin', 'trainer', 'rrhh'].includes(role))) {
         throw new HubError(403, 'HUB_ROLE_FORBIDDEN', 'Only staff account passwords can be reset.');
       }
       const initialPassword = randomBytes(18).toString('base64url');
-      const updated = await serviceClient.auth.admin.updateUserById(identity.auth_user_id, { password: initialPassword, app_metadata:{must_change_password:true} });
+      const updated = await serviceClient.auth.admin.updateUserById(target.auth_user_id, {
+        password: initialPassword, app_metadata: { must_change_password: true },
+      });
       if (updated.error) throw passwordPolicyError();
-      return { id: identity.id, username: identity.username, initialPassword, reset: true };
+      return { id: target.id, username: target.username, initialPassword, reset: true };
     },
 
     async deactivate(identityId) {

@@ -1,7 +1,9 @@
 import {HubError} from './HubError.js';
 import {workspaceUuid} from './hubWorkspaceService.js';
+import {hubMigrationCapability} from './hubMigrationCapability.js';
 
 export function createHubMediaService({client}){
+  const studioAvailable=hubMigrationCapability(client,'studio_new_hire');
   const checked=result=>{
     if(!result.error)return result.data;
     const message=String(result.error.message||'');
@@ -44,7 +46,9 @@ export function createHubMediaService({client}){
     },
     async access(identity,id){
       workspaceUuid(id);
-      const asset=checked(await client.rpc('hub_media_access',{p_external_subject:identity.subjectId,p_asset_id:id}));
+      const legacy=await client.rpc('hub_media_access',{p_external_subject:identity.subjectId,p_asset_id:id});
+      const asset=checked(legacy.error?.message?.includes('HUB_ACCESS_DENIED')&&identity.roles?.includes('POSTULANTE')&&await studioAvailable()
+        ? await client.rpc('hub_studio_media_access',{p_subject:identity.subjectId,p_asset:id}) : legacy);
       if(asset.status==='expired')throw new HubError(410,'HUB_MEDIA_UPLOAD_EXPIRED','This upload registration expired. Upload a new asset version.');
       const signed=checked(await client.storage.from(asset.bucket).createSignedUrl(asset.object_path,900));
       return {asset:{id:asset.id,title:asset.title,version:asset.version,mimeType:asset.mime_type,fileName:asset.file_name,altText:asset.alt_text,transcript:asset.transcript},url:signed.signedUrl,expiresIn:900};

@@ -148,7 +148,7 @@ async function startServer({ visibleLearnerId }) {
       async createAccount() { throw new Error('unused'); },
       async listAccounts() { throw new Error('unused'); },
       async changeOwnPassword() { throw new Error('unused'); },
-      async resetStaffPassword() { throw new Error('unused'); },
+      async resetAccountPassword() { throw new Error('unused'); },
       async deactivate() { throw new Error('unused'); },
     },
     hubAdministrationService: {

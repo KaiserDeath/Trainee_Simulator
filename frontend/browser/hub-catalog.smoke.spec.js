@@ -1,3 +1,4 @@
+import { selectHubLanguage } from './hubProfileControls.js';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
@@ -22,7 +23,7 @@ async function fixture(page,{empty=false}={}){
 }
 test('learner home resumes the next available module across courses and preserves direct links',async({page})=>{
  const writes=await fixture(page);await page.goto('/hub');
- await expect(page.getByRole('heading',{name:'A clear next step.',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'My training',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Course Alpha',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Course Beta',exact:true})).toBeVisible();
  await expect(page.getByText('Withdrawn course',{exact:true})).toHaveCount(0);
  await page.getByRole('link',{name:'Continue module',exact:true}).click();await expect(page).toHaveURL(/#\/courses\/b\/modules\/b1$/);
@@ -33,11 +34,11 @@ test('learner home resumes the next available module across courses and preserve
  expect(writes).toEqual([]);
 });
 test('localized catalog filters survive reload and language switching without changing IDs',async({page})=>{
- await fixture(page);await page.goto('/hub#/catalog?course=b');await page.getByRole('button',{name:'Español',exact:true}).click();
+ await fixture(page);await page.goto('/hub#/catalog?course=b');await selectHubLanguage(page, 'Español');
  await page.getByLabel('Buscar módulos',{exact:true}).fill('Comprender');
  await expect(page.locator('.hub-catalog-card')).toHaveCount(1);await expect(page.getByRole('link',{name:'Ver módulo',exact:true})).toHaveAttribute('href','#/courses/b/modules/b1');
  await page.reload();await expect(page.getByLabel('Buscar módulos',{exact:true})).toHaveValue('Comprender');
- await page.getByRole('button',{name:'English',exact:true}).click();await expect(page.getByLabel('Search modules',{exact:true})).toHaveValue('Comprender');
+ await selectHubLanguage(page, 'English');await expect(page.getByLabel('Search modules',{exact:true})).toHaveValue('Comprender');
  await expect(page.getByRole('heading',{name:'No matching modules',exact:true})).toBeVisible();
  await page.getByRole('link',{name:'Reset filters',exact:true}).click();await expect(page.locator('.hub-catalog-card')).toHaveCount(3);
  await page.getByRole('combobox',{name:'Availability',exact:true}).selectOption('locked');await expect(page.locator('.hub-catalog-card')).toHaveCount(1);
@@ -54,7 +55,7 @@ test('canceling navigation keeps unsaved practice values and returning to the wo
  page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('link',{name:'Module catalog',exact:true}).click();
  await expect(page).toHaveURL(/#\/courses\/b\/modules\/b1$/);await expect(checkbox).toBeChecked();
  page.once('dialog',dialog=>dialog.accept());await page.getByRole('link',{name:'Module catalog',exact:true}).click();await expect(page.getByRole('heading',{name:'Module catalog',exact:true})).toBeVisible();
- await page.getByRole('link',{name:'Learning workspace',exact:true}).click();await expect(checkbox).toBeChecked();
+ await page.locator('.hub-catalog-card').filter({has:page.getByRole('heading',{name:'Understanding the Work',exact:true})}).getByRole('link',{name:'View module'}).click();await expect(checkbox).toBeChecked();
 });
 test('an empty learner assignment has useful home and catalog states',async({page})=>{
  await fixture(page,{empty:true});await page.goto('/hub');await expect(page.getByRole('heading',{name:'No training assigned yet',exact:true})).toBeVisible();
@@ -62,9 +63,9 @@ test('an empty learner assignment has useful home and catalog states',async({pag
  await page.getByRole('link',{name:'Browse modules',exact:true}).click();await expect(page.getByRole('heading',{name:'No matching modules',exact:true})).toBeVisible();
 });
 test('new learner views remain accessible in Spanish at 320px and retain readable screenshots',async({page})=>{
- await fixture(page);await page.goto('/hub');await page.getByRole('button',{name:'Español',exact:true}).click();
+ await fixture(page);await page.goto('/hub');await selectHubLanguage(page, 'Español');
  for(const [hash,name] of [['/home','home'],['/catalog','catalog'],['/courses/b/modules/b1','module']]){
-  await page.goto(`/hub#${hash}`);await page.getByRole('button',{name:'Cerrar sesión',exact:true}).waitFor();
+  await page.goto(`/hub#${hash}`);await page.locator('.hub-profile-menu summary').waitFor();
   for(const width of [1440,320]){
    await page.setViewportSize({width,height:1000});
    const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();
@@ -80,11 +81,11 @@ test('Capacitador home refreshes only on request and keeps the earlier snapshot 
  await page.route('**/api/hub/trainer/postulantes',route=>{reads++;return reads===1?route.fulfill({json:{postulantes:[{id:'person',displayName:'Example learner',enrolments:[]}]}}):route.fulfill({status:503,json:{error:{message:'unavailable'}}});});
  // The current client uses the staff endpoint for both TRAINER and RRHH.
  await page.route('**/api/hub/staff/postulantes*',route=>{reads++;return reads===1?route.fulfill({json:{postulantes:[{id:'person',displayName:'Example learner',enrolments:[]}]}}):route.fulfill({status:503,json:{error:{message:'unavailable'}}});});
- await page.goto('/hub');await expect(page.getByRole('heading',{name:'Turn progress into guidance.',exact:true})).toBeVisible();
+ await page.goto('/hub#hub-home');await expect(page.getByRole('heading',{name:'Turn progress into guidance.',exact:true})).toBeVisible();
  await expect(page.locator('.hub-staff-metrics')).toContainText('1');expect(reads).toBe(1);
  await page.getByRole('button',{name:'Update snapshot',exact:true}).click();await expect(page.getByText('The snapshot could not be updated. Previously loaded records remain visible; retry Update.',{exact:true})).toBeVisible();
  await expect(page.locator('.hub-staff-metrics')).toContainText('1');expect(reads).toBe(2);
- await page.getByRole('button',{name:'Español',exact:true}).click();await page.setViewportSize({width:320,height:1000});
+ await selectHubLanguage(page, 'Español');await page.setViewportSize({width:320,height:1000});
  const scan=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();expect(scan.violations.map(({id})=>id)).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:'../outputs/hub-navigation-2026-11-05/trainer-es-320.png',fullPage:true});

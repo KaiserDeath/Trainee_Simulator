@@ -66,9 +66,11 @@ test('production login uses same-origin API cookies and survives reload', async 
     await page.getByLabel('Username', { exact: true }).fill('FixtureAdmin');
     await page.getByLabel('Password', { exact: true }).fill('FixturePassword');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await page.getByRole('heading', { name: 'Administrator configuration', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Courses', exact: true }).waitFor();
+    await page.getByRole('link', { name: 'Team & Roles', exact: true }).click();
+    await page.getByRole('heading', { name: 'User accounts', exact: true }).waitFor();
     await page.reload();
-    await page.getByRole('heading', { name: 'Administrator configuration', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'User accounts', exact: true }).waitFor();
     const cookie = (await page.context().cookies()).find((row) => row.name === 'trez_hub_access');
     assert.equal(cookie.httpOnly, true);
     assert.equal(cookie.sameSite, 'Lax');

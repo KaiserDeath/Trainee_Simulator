@@ -2,6 +2,7 @@ import {hubServerMessage} from '../../i18n/hubLocale';
 import {hubMessage} from '../../i18n/hubLocale';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
 import { useRef, useState } from 'react';
+import { useHubResource } from './useHubResource';
 import { getHubWorkspaceCatalog,getHubInstructionVersions,createHubInstruction,submitHubContentVersion,reviewHubContentVersion,getHubMediaLibrary } from '../../api/client';
 import HubMediaItem from './HubMediaItem';
 import HubTranslationEditor from './HubTranslationEditor';
@@ -12,7 +13,10 @@ const message = error => error?.response?.data?.error?.message || 'Content could
 export default function HubContentStudio({ canEdit }) {
   const {t} = useHubLocale();
 
-  const [catalog,setCatalog]=useState(null);
+  const catalogResource = useHubResource('hub-course-catalog', getHubWorkspaceCatalog);
+  const catalog = catalogResource.data;
+  const [query,setQuery]=useState('');
+  const [courseId,setCourseId]=useState('');
   const [selected,setSelected]=useState(null);
   const [versions,setVersions]=useState([]);
   const [form,setForm]=useState({title:'',summary:'',paragraphs:'',keyPoints:'',items:'',rationale:'',mediaAssetIds:[]});
@@ -21,15 +25,10 @@ export default function HubContentStudio({ canEdit }) {
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
   const selection=useRef(0);
-  const load=async()=>{
-    setBusy(true);setNotice('');
-    try { setCatalog((await getHubWorkspaceCatalog()).data); }
-    catch(error){setNotice(hubServerMessage(message(error)));}
-    finally{setBusy(false);}
-  };
+
   const choose=async(id)=>{
     const request=++selection.current;
-    const activity=catalog.activities.find(row=>row.id===id);
+    const activity=catalog?.activities?.find(row=>row.id===id);
     setSelected(activity||null);setVersions([]);setNotice('');setReviewReason('');setMediaAssets(null);
     if(!activity)return;
     setForm({title:activity.title,summary:activity.content?.summary||'',paragraphs:(activity.content?.paragraphs||[]).join('\n\n'),keyPoints:(activity.content?.keyPoints||[]).join('\n'),items:(activity.content?.items||[]).map(item=>typeof item==='string'?item:item.label).join('\n'),rationale:'',mediaAssetIds:activity.content?.mediaAssetIds||[]});
@@ -57,19 +56,25 @@ export default function HubContentStudio({ canEdit }) {
       if(decision==='submit')await submitHubContentVersion(version.id);
       else await reviewHubContentVersion(version.id,{decision,rationale:reviewReason});
       await refreshVersions();setNotice(hubMessage("Publication state updated."));
-      if(decision==='approve')setCatalog((await getHubWorkspaceCatalog()).data);
+      if(decision==='approve')await catalogResource.refresh();
     }catch(error){setNotice(hubServerMessage(message(error)));}finally{setBusy(false);}
   };
   const update=key=>event=>setForm(current=>({...current,[key]:event.target.value}));
   const loadMedia=async()=>{const request=selection.current;setBusy(true);try{const response=await getHubMediaLibrary();if(request===selection.current)setMediaAssets(response.data.assets.filter(asset=>asset.status==='published'));}catch(error){setNotice(hubServerMessage(message(error)));}finally{if(request===selection.current)setBusy(false);}};
   return <section className="hub-workspace-panel">
-    <h2>{t("Content studio")}</h2>
-    <p>{t("Edit instructions without changing operational rules. A different administrator must approve publication. Existing attempts retain their original lesson.")}</p>
-    <button type="button" disabled={busy} onClick={load}>{catalog?(t("Refresh catalog")):(t("Open content catalog"))}</button>
+    {catalogResource.busy&&!catalog&&<p role="status">{t('Loading courses…')}</p>}
+    {catalogResource.error&&<p role="alert">{t('Courses could not be loaded.')} <button type="button" onClick={catalogResource.refresh}>{t('Retry')}</button></p>}
+    {catalog&&<><label>{t('Search courses')}<input type="search" value={query} onChange={event=>setQuery(event.target.value)}/></label>
+      <div className="hub-course-grid">{(catalog.courses||[]).filter(course=>t(course.title).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(course=>{
+        const modules=(catalog.modules||[]).filter(module=>module.course_id===course.id);
+        return <article className="hub-home-card" key={course.id}><h2>{t(course.title)}</h2><p>{t('{0} modules',[modules.length])}</p>
+          <button type="button" className="hub-secondary-button" aria-pressed={courseId===course.id} onClick={()=>{setCourseId(course.id);void choose('');}}>{t(canEdit?'Edit lessons':'View lessons')}</button>
+        </article>;
+      })}</div></>}
     {notice&&<p role="status">{t(notice)}</p>}
-    {catalog&&<label>{t("Activity")}<select value={selected?.id||''} disabled={busy} onChange={event=>choose(event.target.value)}>
+    {catalog&&courseId&&<label>{t("Activity")}<select value={selected?.id||''} disabled={busy} onChange={event=>choose(event.target.value)}>
       <option value="">{t("Choose an activity")}</option>
-      {[...catalog.activities].sort((a,b)=>a.title.localeCompare(b.title)).map(row=><option key={row.id} value={row.id}>{t(catalog.modules.find(module=>module.id===row.module_id)?.title)} / {t(row.title)}</option>)}
+      {(catalog.activities||[]).filter(activity=>(catalog.modules||[]).some(module=>module.id===activity.module_id&&module.course_id===courseId)).sort((a,b)=>a.title.localeCompare(b.title)).map(row=><option key={row.id} value={row.id}>{t(catalog.modules?.find(module=>module.id===row.module_id)?.title)} / {t(row.title)}</option>)}
     </select></label>}
     {selected&&<p>{t('The editable source is in English. Display translations are versioned separately.')}</p>}
     {selected&&<form onSubmit={save} className="hub-workspace-form">

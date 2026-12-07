@@ -17,6 +17,7 @@ import { createHubFocusedPracticeService } from '../hub/hubFocusedPracticeServic
 import { createHubWorkspaceRouter } from './hubWorkspaceRoutes.js';
 import {createHubMediaRouter} from './hubMediaRoutes.js';
 import {createHubCohortRouter} from './hubCohortRoutes.js';
+import {createHubStudioRouter} from './hubStudioRoutes.js';
 import {createHubTrainingAssignmentRouter} from './hubTrainingAssignmentRoutes.js';
 import {assessmentReportCsv} from '../hub/hubAssessmentCsv.js';
 
@@ -37,6 +38,7 @@ export function createHubRouter({
   repository,
   csrfProtection,
   accountService,
+  recoveryService,
   administrationService,
   auditorService,
   focusedPracticeRepository,
@@ -48,6 +50,7 @@ export function createHubRouter({
   cohortService,
   trainingAssignmentService,
   contentTranslationService,
+  studioService,
 }) {
   const router = Router();
   const service = createHubService(repository);
@@ -63,6 +66,7 @@ export function createHubRouter({
   router.get('/admin/runtime-metrics',requireHubRole(HUB_ROLES.ADMIN),asyncRoute(async(req,res)=>res.json({http:runtimeMetrics(),queue:queueHealth?await queueHealth(req.hubIdentity):null})));
   router.use(createHubDisplayTranslationMiddleware({service:contentTranslationService}));
   if(contentTranslationService)router.post('/workspace/activities/:id/translations',requireHubRole('ADMIN'),asyncRoute(async(req,res)=>{res.json(await contentTranslationService.create(req.hubIdentity,req.params.id,req.body||{}));}));
+  if(studioService)router.use('/studio',createHubStudioRouter(studioService));
   if(cohortService)router.use('/cohorts',createHubCohortRouter({service:cohortService}));
   if(trainingAssignmentService)router.use('/training-assignments',createHubTrainingAssignmentRouter({service:trainingAssignmentService}));
   if(mediaService)router.use('/media',createHubMediaRouter({service:mediaService}));
@@ -96,9 +100,15 @@ export function createHubRouter({
     res.json(await accountPracticeService.command(req.hubIdentity,req.params.activityId,req.params.command,req.body||{},'exception'));
   }));
 
-  router.get('/context', (req, res) => {
-    res.json(publicIdentityContext(req.hubIdentity));
-  });
+  router.get('/context', asyncRoute(async (req, res) => {
+    const identity = publicIdentityContext(req.hubIdentity);
+    const staff = req.hubIdentity.roles.some(role => [HUB_ROLES.ADMIN, HUB_ROLES.TRAINER, HUB_ROLES.RRHH].includes(role));
+    if (!staff || !recoveryService) return res.json(identity);
+    const [accountRecoveryAvailable, studioAvailable] = await Promise.all([
+      recoveryService.isAvailable(), studioService?.isAvailable() ?? false,
+    ]);
+    res.json({ ...identity, accountRecoveryAvailable, studioAvailable });
+  }));
 
   router.get(
     '/learning-path',
@@ -342,7 +352,10 @@ export function createHubRouter({
         req.hubIdentity,
         req.params.postulanteIdentityId
       );
-      res.json({ postulante });
+      if (recoveryService) {
+        const eligible = await recoveryService.eligibleLearners(req.hubIdentity, [req.params.postulanteIdentityId]);
+        res.json({ postulante: { ...postulante, canResetPassword: eligible.has(req.params.postulanteIdentityId) } });
+      } else res.json({ postulante });
     })
   );
 
@@ -436,7 +449,14 @@ export function createHubRouter({
   router.get(
     '/staff/postulantes',
     requireHubRole(HUB_ROLES.TRAINER, HUB_ROLES.RRHH),
-    asyncRoute(async (req, res) => res.json(directory ? await directory(req.hubIdentity,'learners',req.query) : { postulantes: await accountService.listPostulantes() }))
+    asyncRoute(async (req, res) => {
+      const result = directory ? await directory(req.hubIdentity, 'learners', req.query) : { postulantes: await accountService.listPostulantes() };
+      if (recoveryService) {
+        const eligible = await recoveryService.eligibleLearners(req.hubIdentity, result.postulantes.map(account => account.id));
+        result.postulantes = result.postulantes.map(account => ({ ...account, canResetPassword: eligible.has(account.id) }));
+      }
+      res.json(result);
+    })
   );
 
   router.post(
@@ -455,6 +475,16 @@ export function createHubRouter({
     '/staff/postulantes/:identityId/deactivate',
     requireHubRole(HUB_ROLES.TRAINER, HUB_ROLES.RRHH),
     asyncRoute(async (req, res) => res.json(await accountService.deactivatePostulante(req.params.identityId)))
+  );
+
+  router.post(
+    '/staff/postulantes/:identityId/password-reset',
+    requireHubRole(HUB_ROLES.TRAINER, HUB_ROLES.RRHH),
+    asyncRoute(async (req, res) => {
+      res.set('Cache-Control', 'no-store').json(await accountService.resetAccountPassword(
+        req.hubIdentity, req.params.identityId, { activePostulanteOnly: true }
+      ));
+    })
   );
 
   router.get(
@@ -483,13 +513,29 @@ export function createHubRouter({
     '/admin/identities/:identityId/password-reset',
     requireHubRole(HUB_ROLES.ADMIN),
     asyncRoute(async (req, res) => {
-      res.json(await accountService.resetStaffPassword(req.hubIdentity, req.params.identityId));
+      res.set('Cache-Control', 'no-store').json(await accountService.resetAccountPassword(req.hubIdentity, req.params.identityId));
     })
   );
 
   router.post('/assessment/evaluations/:evaluationId/publish-version',requireHubRole(HUB_ROLES.TRAINER),asyncRoute(async(req,res)=>{
     res.status(201).json(await assessmentService.publishEvaluationPolicy(req.hubIdentity,req.params.evaluationId,req.body||{}));
   }));
+
+  if (recoveryService) {
+    router.put('/admin/trainers/:trainerIdentityId/cohorts/:cohortId/support',
+      requireHubRole(HUB_ROLES.ADMIN), asyncRoute(async (req, res) => {
+        if (!await recoveryService.isAvailable()) {
+          throw new HubError(503,'HUB_RECOVERY_UNAVAILABLE','Password recovery is temporarily unavailable.');
+        }
+        if (typeof req.body?.enabled !== 'boolean') {
+          throw new HubError(400, 'HUB_VALIDATION_ERROR', 'Choose whether to grant cohort support.');
+        }
+        const affected = await recoveryService.setCohortSupport(
+          req.hubIdentity, req.params.trainerIdentityId, req.params.cohortId, req.body.enabled
+        );
+        res.json({ affected });
+      }));
+  }
 
   router.put(
     '/admin/trainers/:trainerIdentityId/postulantes/:postulanteIdentityId',
@@ -502,6 +548,13 @@ export function createHubRouter({
       ));
     })
   );
+
+  router.delete('/admin/trainers/:trainerIdentityId/postulantes/:postulanteIdentityId',
+    requireHubRole(HUB_ROLES.ADMIN), asyncRoute(async (req, res) => {
+      res.json(await administrationService.revokeTrainerLearner(
+        req.hubIdentity, req.params.trainerIdentityId, req.params.postulanteIdentityId
+      ));
+    }));
 
   router.post(
     '/trainer/postulantes/:postulanteIdentityId/enrolments',

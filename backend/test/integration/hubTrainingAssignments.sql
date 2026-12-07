@@ -8,6 +8,7 @@ BEGIN
  (v_trainer,'target-trainer','Trainer'),(v_learner,'target-learner','Learner'),(v_other,'target-other','Other'),(v_hr,'target-hr','HR');
  INSERT INTO hub_role_assignments(identity_id,role_id) SELECT i.id,r.id FROM hub_identities i CROSS JOIN hub_roles r WHERE
  (i.id=v_trainer AND r.code='trainer') OR (i.id IN(v_learner,v_other) AND r.code='postulante') OR (i.id=v_hr AND r.code='rrhh');
+ INSERT INTO hub_trainer_learner_assignments(trainer_identity_id,learner_identity_id,assigned_by_identity_id) VALUES(v_trainer,v_learner,v_trainer);
  INSERT INTO hub_courses(id,stable_code,title) VALUES(v_course,'target-fixture','Targeted training');
  INSERT INTO hub_modules(id,course_id,stable_code,title,position) VALUES(v_module,v_course,'lesson','Review lesson',1);
  INSERT INTO hub_activities(id,module_id,stable_code,title,activity_type,position) VALUES(v_activity,v_module,'read','Read','article',1);

@@ -1,3 +1,4 @@
+import { openHubProfile } from './hubProfileControls.js';
 import {test,expect} from '@playwright/test';
 const json=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
 const learner={id:'learner-1',username:'Alearner',displayName:'Ada Learner',status:'active',roles:['POSTULANTE'],enrolments:[]};
@@ -28,17 +29,17 @@ test('mobile learner directory submits search, preserves return context and open
  await row.click();await expect(page.getByRole('heading',{name:'Ada Learner'})).toBeVisible();await page.getByRole('link',{name:'Coaching',exact:true}).last().click();
  await expect(page.getByLabel('Coaching note')).toBeVisible();await page.getByLabel('Coaching note').fill('Retain this coaching draft.');
  await page.getByRole('link',{name:'Overview',exact:true}).click();await page.getByRole('link',{name:'Coaching',exact:true}).last().click();await expect(page.getByLabel('Coaching note')).toHaveValue('Retain this coaching draft.');
- page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Back to learners'}).click();await expect(search).toHaveValue('Ada');await expect(row).toBeVisible();
+ await page.getByRole('button',{name:'Back to learners'}).click();await page.getByRole('button',{name:'Discard draft'}).click();await expect(search).toHaveValue('Ada');await expect(row).toBeVisible();
  await page.screenshot({path:'../outputs/ui-ux-2026-11-08/trainer-mobile.png',fullPage:true});
  await search.fill('missing');await search.press('Enter');await expect(row).toHaveCount(0);await expect(page.getByText('Loaded 0 of 0 matching accounts.')).toBeVisible();
 });
 test('learner account and result routes never start an evaluation and keep scored separate from submitted',async({page})=>{
  const calls=await fixture(page,'POSTULANTE');await page.goto('/hub#/results');await expect(page.getByRole('heading',{name:'My results'})).toBeVisible();await expect(page.getByText(/Not yet submitted/)).toBeVisible();
- await page.getByRole('link',{name:'My account',exact:true}).click();await page.getByText('Change my password',{exact:true}).click();await expect(page.getByLabel('Current password',{exact:true})).toBeVisible();
+ await openHubProfile(page);await page.getByRole('link',{name:'My account',exact:true}).click();await page.getByText('Change my password',{exact:true}).click();await expect(page.getByLabel('Current password',{exact:true})).toBeVisible();
  expect(calls.some(value=>/\/attempts/.test(value))).toBe(false);
  await page.setViewportSize({width:320,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 test('failed manual refresh retains the previous attention snapshot',async({page})=>{
- await fixture(page);await page.goto('/hub');await expect(page.getByRole('heading',{name:'Needs attention'})).toBeVisible();
+ await fixture(page);await page.goto('/hub#hub-home');await expect(page.getByRole('heading',{name:'Needs attention'})).toBeVisible();
  await page.route('**/api/hub/trainer/postulantes',route=>json(route,{error:{}},503));await page.getByRole('button',{name:'Update snapshot',exact:true}).click();await expect(page.getByText('The snapshot could not be updated. Previously loaded records remain visible; retry Update.')).toBeVisible();await expect(page.locator('.hub-attention-list').getByText('Ada Learner',{exact:true})).toBeVisible();
 });

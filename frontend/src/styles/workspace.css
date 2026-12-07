@@ -1,0 +1,81 @@
+:root {
+  --work-ink: #20243b;
+  --work-muted: #555d75;
+  --work-canvas: #f2f3f8;
+  --work-surface: #fff;
+  --work-subtle: #f5f5fa;
+  --work-line: #d8daea;
+  --work-control: #8b91ab;
+  --work-accent: #4033a8;
+  --work-accent-hover: #352887;
+  --work-accent-soft: #eeecff;
+  --work-navy: #1b1d34;
+  --work-green: #156143;
+  --work-green-soft: #e7f5ed;
+  --work-amber: #854500;
+  --work-amber-soft: #fff0d8;
+  --work-red: #a3263f;
+  --work-red-soft: #fcebf0;
+  --work-dialog-shadow: 0 24px 72px rgb(17 20 38 / 28%);
+  --work-font: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.work-dialog {
+  --dialog-accent: var(--work-accent);
+  --dialog-tint: var(--work-accent-soft);
+  width: min(31rem, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--work-line);
+  border-radius: 16px;
+  background: var(--work-surface);
+  color: var(--work-ink);
+  color-scheme: light;
+  font: 400 1rem/1.5 var(--work-font);
+  box-shadow: var(--work-dialog-shadow);
+}
+.work-dialog[data-tone='caution'] { --dialog-accent: var(--work-amber); --dialog-tint: var(--work-amber-soft); }
+.work-dialog[data-tone='danger'] { --dialog-accent: var(--work-red); --dialog-tint: var(--work-red-soft); }
+.work-dialog[data-tone='success'] { --dialog-accent: var(--work-green); --dialog-tint: var(--work-green-soft); }
+.work-dialog::backdrop { background: rgb(17 20 38 / 63%); }
+.work-dialog .work-dialog-inner { padding: clamp(16px, 4vw, 24px); }
+.work-dialog .work-dialog-header { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 0; border: 0; }
+.work-dialog .work-dialog-header h2 { margin: 0; color: var(--work-ink); font: 720 1.25rem/1.25 var(--work-font); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.work-dialog .work-dialog-icon { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; background: var(--dialog-tint); color: var(--dialog-accent); border-radius: 10px; }
+.work-dialog .work-dialog-description { color: var(--work-muted); overflow-wrap: anywhere; }
+.work-dialog .work-dialog-description p { margin: 8px 0 0; }
+.work-dialog .work-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--work-line); }
+.work-dialog .work-dialog-error { padding: 10px 12px; margin: 12px 0 0; border-radius: 8px; color: var(--work-red); background: var(--work-red-soft); }
+.work-dialog-field { display: grid; gap: 6px; font-size: .9rem; font-weight: 650; }
+.work-dialog-field :is(input, select) { min-width: 0; width: 100%; padding: 10px 12px; min-height: 44px; border: 1px solid var(--work-control); border-radius: 8px; color: var(--work-ink); background: var(--work-surface); font: 400 .95rem/1.5 var(--work-font); }
+.work-dialog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }
+
+.work-button, .work-dialog button.work-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--work-control);
+  border-radius: 8px;
+  background: var(--work-surface);
+  color: var(--work-ink);
+  font: 650 .875rem/1.35 var(--work-font);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.work-button:hover, .work-dialog button.work-button:hover { background: var(--work-subtle); }
+.work-button.work-button-primary, .work-dialog button.work-button-primary {
+  border-color: var(--dialog-accent, var(--work-accent));
+  background: var(--dialog-accent, var(--work-accent));
+  color: #fff;
+}
+.work-button.work-button-primary:hover, .work-dialog button.work-button-primary:hover { background: var(--dialog-accent, var(--work-accent)); filter: brightness(.9); }
+.work-button:focus-visible, .work-dialog :focus-visible { outline: 3px solid var(--work-accent); outline-offset: 3px; }
+.work-button:disabled, .work-dialog button.work-button:disabled { color: var(--work-muted); background: var(--work-subtle); border-color: var(--work-line); opacity: 1; cursor: not-allowed; filter: none; }

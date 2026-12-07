@@ -1,3 +1,4 @@
+import { selectHubLanguage } from './hubProfileControls.js';
 import {expect,test} from '@playwright/test';
 import {Buffer} from 'node:buffer';
 
@@ -12,6 +13,7 @@ async function staff(page,role){
     if(path.endsWith('/context'))return json(route,{subject:{id:'workspace-staff',roles:[role],displayName:'Workspace staff'}});
     if(path.endsWith('/csrf'))return json(route,{csrfToken:'fixture-csrf'});
     if(path.endsWith('/admin/accounts'))return json(route,{accounts:[]});
+    if(path.endsWith('/trainer/postulantes/'+learnerId))return json(route,{postulante:{id:learnerId,username:'Jfixture',displayName:'Fixture learner',status:'active',enrolments:[]}});
     if(path.endsWith('/trainer/postulantes'))return json(route,{postulantes:[]});
     if(path.endsWith('/staff/postulantes'))return json(route,{postulantes:[{id:learnerId,username:'Jfixture',displayName:'Fixture learner'}]});
     if(path.endsWith('/staff/courses'))return json(route,{courses:[]});
@@ -42,7 +44,7 @@ for(const role of ['ADMIN','TRAINER'])test(`${role} workspace uses readable ligh
   await page.route('**/api/hub/admin/profile',route=>json(route,{firstName:'Admin',surname:'Account',username:'Admin'}));
   await page.goto('/hub#/learn');
   await expect(page.getByRole('navigation',{name:'Hub tools',exact:true})).toBeVisible();
-  const target=role==='ADMIN'?'People & access':'Learners';
+  const target='Team & Roles';
   await page.getByRole('link',{name:target,exact:true}).click();
   await expect(page.locator(role==='ADMIN'?'a[href="#hub-people"]':'a[href="#hub-management"]')).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('button',{name:'Open content catalog',exact:true})).toBeHidden();
@@ -53,8 +55,8 @@ for(const role of ['ADMIN','TRAINER'])test(`${role} workspace uses readable ligh
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:`../outputs/hub-light-${role.toLowerCase()}-mobile.png`,fullPage:true});
   await page.getByRole('button',{name:'Workspace menu',exact:true}).click();
-  await page.getByRole('link',{name:'Training content',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Open content catalog',exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Courses',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Courses',exact:true})).toBeVisible();
   await page.reload();
   await expect(page.locator('a[href="#hub-curriculum"]')).toHaveAttribute('aria-current','page');
   await page.goBack();
@@ -77,17 +79,85 @@ test('learner lessons use readable surfaces on desktop and mobile',async({page})
   await page.screenshot({path:'../outputs/hub-light-learner-mobile.png',fullPage:true});
 });
 
-test('mobile administrator can reach staff password controls without horizontal scrolling',async({page})=>{
-  await staff(page,'ADMIN');let reset=false;
-  await page.route('**/api/hub/admin/accounts',route=>json(route,{accounts:[{id:learnerId,username:'Ttrainer',displayName:'Training supervisor',roles:['TRAINER'],status:'active'}]}));
-  await page.route(`**/api/hub/admin/identities/${learnerId}/password-reset`,route=>{reset=true;return json(route,{initialPassword:'Fixture-random-password'});});
-  await page.setViewportSize({width:390,height:844});await page.goto('/hub#/learn');
+test('trainer can restore an active learner password directly from the mobile directory', async ({page}) => {
+  await staff(page, 'TRAINER');
+  await page.route(/\/api\/hub\/staff\/postulantes(?:\?|$)/, route => json(route, {postulantes: [
+    {id: learnerId, username: 'Jfixture', displayName: 'Fixture learner', status: 'active'},
+    {id: 'inactive-learner', username: 'Lformer', displayName: 'Former learner', status: 'deactivated'},
+  ]}));
+  let resets = 0;
+  await page.route(`**/api/hub/staff/postulantes/${learnerId}/password-reset`, route => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().headers()['x-trez-csrf']).toBe('fixture-csrf');
+    resets += 1;
+    return json(route, {recoveryCode: 'sample-one-time-code'});
+  });
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto('/hub#hub-management');
+  await expect(page.getByRole('button', {name: 'Former learner', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Reset password for Lformer'})).toHaveCount(0);
+  const trigger = page.getByRole('button', {name: 'Reset password for Jfixture'});
+  await trigger.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('@Jfixture')).toBeVisible();
+  expect(resets).toBe(0);
+  await dialog.getByRole('button', {name: 'Create recovery code'}).click();
+  await expect(dialog.getByText('Recovery code ready')).toBeVisible();
+  await expect(dialog.locator('code')).toHaveText('sample-one-time-code');
+  await dialog.getByRole('button', {name: 'Close', exact: true}).click();
+  await expect(trigger).toBeFocused();
+  expect(resets).toBe(1);
+});
+
+test('mobile administrator can confirm and copy a staff password reset',async({page},testInfo)=>{
+  await staff(page,'ADMIN');
+  let resets=0;
+  await page.route('**/api/hub/context',route=>json(route,{subject:{id:'admin-auth-id',username:'Aadmin',roles:['ADMIN']}}));
+  await page.route('**/api/hub/admin/accounts',route=>json(route,{accounts:[
+    {id:'own-directory-id',username:'Aadmin',displayName:'My account',roles:['ADMIN'],status:'active'},
+    {id:learnerId,username:'Ttrainer',displayName:'Training supervisor',roles:['TRAINER'],status:'active'},
+    {id:'inactive-staff',username:'Tinactive',displayName:'Inactive trainer',roles:['TRAINER'],status:'deactivated'},
+    {id:'active-learner',username:'Llearner',displayName:'Active learner',roles:['POSTULANTE'],status:'active'},
+    {id:'no-login',username:null,displayName:'Account without login',roles:['POSTULANTE'],status:'active'},
+  ]}));
+  await page.route(`**/api/hub/admin/identities/${learnerId}/password-reset`,route=>{
+    resets+=1;
+    return resets===1
+      ? json(route,{error:{message:'The password could not be reset.'}},503)
+      : json(route,{recoveryCode:'fixture-recovery-code'});
+  });
+  await page.setViewportSize({width:390,height:844});await page.goto('/hub#hub-people');
   const directory=page.locator('#hub-people .hub-mobile-directory');
   await expect(directory.getByText('Training supervisor',{exact:true})).toBeVisible();
   expect(await directory.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
-  await directory.getByRole('button',{name:'Generate temporary password',exact:true}).click();
-  await expect(page.getByText("Temporary password for Ttrainer: Fixture-random-password. Share it securely; it is shown only now.")).toBeVisible();expect(reset).toBe(true);
-  await page.screenshot({path:'../outputs/hub-mobile-admin-account-cards.png',fullPage:true});
+  await expect(directory.getByText('This account does not have a Hub sign-in.')).toBeVisible();
+  const trigger=directory.getByRole('button',{name:'Reset password for Ttrainer',exact:true});
+  for (const username of ['Ttrainer', 'Llearner']) {
+    await expect(directory.getByRole('button',{name:`Reset password for ${username}`,exact:true})).toBeEnabled();
+  }
+  await trigger.click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog.getByText('@Ttrainer')).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Cancel',exact:true})).toBeFocused();
+  expect(resets).toBe(0);
+  await page.screenshot({path:testInfo.outputPath('confirm-reset-mobile.png')});
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(resets).toBe(0);
+  await trigger.click();
+  const confirm=dialog.getByRole('button',{name:'Create recovery code',exact:true});
+  await confirm.click();
+  await expect(dialog.getByRole('alert')).toHaveText('The password could not be reset.');
+  await confirm.click();
+  await expect(dialog.getByRole('heading',{name:'Recovery code ready'})).toBeFocused();
+  await expect(dialog.getByText('fixture-recovery-code',{exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'Copy recovery code',exact:true}).click();
+  await expect(dialog.getByRole('status')).toHaveText('Recovery code copied.');
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('fixture-recovery-code');
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(page.getByText('fixture-recovery-code',{exact:true})).toHaveCount(0);
+  expect(resets).toBe(2);
 });
 
 test('mobile trainer assigns a course and retries an inline name edit without losing the form',async({page})=>{
@@ -100,10 +170,11 @@ test('mobile trainer assigns a course and retries an inline name edit without lo
     patched=route.request().postDataJSON();if(fail){fail=false;return json(route,{error:{message:'Try saving again.'}},503);}
     account={...account,...patched,displayName:`${patched.firstName} ${patched.surname}`};return json(route,{identity:account});
   });
-  await page.setViewportSize({width:390,height:844});await page.goto('/hub#/learn');
+  await page.setViewportSize({width:390,height:844});await page.goto('/hub#hub-management');
   const directory=page.locator('.hub-assessment-admin .hub-mobile-directory');
   await expect(directory.getByText('Fixture Learner',{exact:true})).toBeVisible();
   expect(await directory.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  await directory.getByText('Manage learner',{exact:true}).click();
   await directory.getByRole('button',{name:'Assign',exact:true}).click();
   await expect(page.getByText('Course assigned to Fixture Learner.')).toBeVisible();expect(assignment.courseId).toBe(activityId);
   await directory.getByRole('button',{name:'Edit',exact:true}).click();
@@ -171,20 +242,20 @@ test('cohort dates follow the selected Hub language across browser locale and ti
     await page.route('**/api/hub/cohorts',route=>json(route,{cohorts:[{id:'date-fixture',title:'December group',courseTitle:'Foundations',dueOn:'2026-12-15',revision:1,members:[]}],nextCursor:null}));
     await page.goto('/hub#/learn');await page.getByRole('link',{name:'Cohorts & dates',exact:true}).click();await page.getByRole('button',{name:'Open cohorts',exact:true}).click();
     await expect(page.getByText(/December 15, 2026/)).toBeVisible();
-    await page.getByRole('button',{name:'Español',exact:true}).click();
+    await selectHubLanguage(page, 'Español');
     await expect(page.getByText(/15 de diciembre de 2026/)).toBeVisible();
   }finally{await context.close();}
 });
 
 test('ADMIN edits an instruction draft and submits it through the publication workflow',async({page})=>{
   await staff(page,'ADMIN');let draft;let versions=[];
-  await page.route('**/api/hub/workspace/catalog',route=>json(route,{courses:[],modules:[{id:'module',title:'Foundations'}],activities:[{id:activityId,module_id:'module',title:'Original lesson',activity_type:'article',content:{summary:'Original summary',paragraphs:['Original body'],surface:'protected'}}]}));
+  await page.route('**/api/hub/workspace/catalog',route=>json(route,{courses:[{id:'legacy-course',title:'Foundations'}],modules:[{id:'module',course_id:'legacy-course',title:'Foundations'}],activities:[{id:activityId,module_id:'module',title:'Original lesson',activity_type:'article',content:{summary:'Original summary',paragraphs:['Original body'],surface:'protected'}}]}));
   await page.route(`**/api/hub/workspace/activities/${activityId}/versions`,route=>{
     if(route.request().method()==='POST'){draft=route.request().postDataJSON();versions=[{id:'version-fixture',version_number:1,status:'draft',content:{title:draft.title,instruction:draft.instruction},change_rationale:draft.changeRationale}];return json(route,{contentVersion:versions[0]});}
     return json(route,{versions});
   });
   await page.route('**/api/hub/admin/content-versions/version-fixture/submit',route=>{versions[0].status='pending_review';return json(route,{contentVersion:versions[0]});});
-  await page.goto('/hub#/learn');await page.getByRole('link',{name:'Training content',exact:true}).click();await page.getByRole('button',{name:'Open content catalog'}).click();
+  await page.goto('/hub#/learn');await page.getByRole('link',{name:'Courses',exact:true}).click();await page.getByRole('button',{name:'Edit lessons',exact:true}).click();
   await page.getByRole('combobox',{name:'Activity',exact:true}).selectOption(activityId);
   await page.getByLabel('Lesson title').fill('Revised lesson');await page.getByLabel('Lesson text').fill('First paragraph\n\nSecond paragraph');
   await page.getByLabel('Reason for change').fill('Clarify operational verification');
@@ -200,13 +271,13 @@ test('TRAINER saves a private note, reloads it, and starts a versioned revision'
   await page.route(`**/api/hub/workspace/postulantes/${learnerId}/evidence`,route=>json(route,{attempts:[]}));
   await page.route(`**/api/hub/workspace/postulantes/${learnerId}/notes`,route=>{
     if(route.request().method()==='POST'){
-      submitted=route.request().postDataJSON();notes=[{id:'note-fixture',attempt_id:null,retention_until:'2028-11-02T12:00:00Z',revisions:[{id:'revision-fixture',revision:1,status:submitted.status,body:submitted.body,created_at:'2026-11-02T12:00:00Z'}]}];return json(route,{note:notes[0]});
+      submitted=route.request().postDataJSON();notes=[{id:'note-fixture',attempt_id:null,retention_until:'2028-11-02T12:00:00Z',revisions:[{id:'revision-fixture',revision:1,status:submitted.status,body:submitted.body,created_at:'2026-11-02T12:00:00Z'}]}];return json(route,{note:notes[0],revision:notes[0].revisions[0]});
     }return json(route,{notes,nextCursor:null});
   });
-  await page.goto('/hub#hub-coaching');await page.getByRole('button',{name:'Open coaching workspace'}).click();await page.getByRole('combobox',{name:'Participant',exact:true}).selectOption(learnerId);
+  await page.goto('/hub#hub-coaching');await page.getByRole('button',{name:'Open coaching workspace'}).click();await page.locator(`[data-coaching-learner="${learnerId}"]`).click();
   await page.getByRole('textbox',{name:'Coaching note',exact:true}).fill('Review the game history before acting.');await page.getByRole('button',{name:'Save private note'}).click();
   await expect(page.getByText('Private note saved.')).toBeVisible();expect(submitted.expectedRevision).toBe(0);expect(submitted.idempotencyKey).toBeTruthy();
-  await page.reload();if(page.viewportSize().width<=1000)await page.getByRole('button',{name:'Workspace menu',exact:true}).click();await page.getByRole('link',{name:'Coaching',exact:true}).click();await page.getByRole('button',{name:'Open coaching workspace'}).click();await page.getByRole('combobox',{name:'Participant',exact:true}).selectOption(learnerId);
+  await page.reload();
   await expect(page.getByText('Review the game history before acting.').first()).toBeVisible();await page.getByRole('button',{name:'Add revision'}).click();await expect(page.getByRole('textbox',{name:'Coaching note',exact:true})).toHaveValue('Review the game history before acting.');
 });
 
@@ -226,7 +297,7 @@ for(const own of [true,false])test(`coaching retention ${own?'prevents self-appr
     }
     return json(route,{viewerId:own?author:reviewer,notes:disposed?[]:[{noteId,latestRevision:1,retainUntil:'2025-01-01T12:00:00Z',eligible:true,blockers:[]}],holds:[],requests:disposed?[]:[{id:requestId,note_id:noteId,requested_by:author,reason:'Closed note beyond retention'}],receipts:disposed?[{id:requestId,note_id:noteId,status:'disposed',disposed_revisions:1}]:[],nextCursor:null});
   });
-  await page.goto('/hub#/learn');if(page.viewportSize().width<=1000)await page.getByRole('button',{name:'Workspace menu',exact:true}).click();await page.getByRole('link',{name:'Coaching',exact:true}).click();await page.getByRole('button',{name:'Open coaching workspace'}).click();await page.getByRole('combobox',{name:'Participant',exact:true}).selectOption(learnerId);
+  await page.goto('/hub#/learn');if(page.viewportSize().width<=1000)await page.getByRole('button',{name:'Workspace menu',exact:true}).click();await page.getByRole('link',{name:'Coaching',exact:true}).click();await page.getByRole('button',{name:'Open coaching workspace'}).click();await page.locator(`[data-coaching-learner="${learnerId}"]`).click();
   await page.getByRole('button',{name:'Open retention preview',exact:true}).click();
   if(own){await expect(page.getByRole('button',{name:'Review disposal',exact:true})).toBeDisabled();await expect(page.getByText('Another TRAINER must approve this request.',{exact:true})).toBeVisible();return;}
   await page.getByRole('button',{name:'Review disposal',exact:true}).click();
@@ -281,7 +352,7 @@ test('ADMIN uploads a private training asset and cannot approve their own upload
   await page.route('**/api/hub/media/uploads',route=>{registration=route.request().postDataJSON();if(!expiredKey){expiredKey=registration.idempotencyKey;return route.fulfill({status:410,contentType:'application/json',body:JSON.stringify({error:{message:'This upload registration expired. Upload a new asset version.'}})});}return json(route,{asset:{id:assetId},uploadUrl:`${new URL(route.request().url()).origin}/fixture-media-upload`});});
   await page.route('**/fixture-media-upload',route=>{uploaded=route.request().method()==='PUT';return json(route,{Key:'private-fixture'});});
   await page.route(`**/api/hub/media/${assetId}/complete`,route=>{assets=[{id:assetId,title:'Account verification guide',version:1,status:'pending_review',file_name:'sample.png',expected_size:13,source_reference:'Approved operator training guide',canReview:false}];return json(route,{asset:assets[0]});});
-  await page.goto('/hub#/learn');await page.getByRole('link',{name:'Media library',exact:true}).click();await page.getByRole('button',{name:'Open media library',exact:true}).click();
+  await page.goto('/hub#/learn');await page.getByRole('link',{name:'Assets',exact:true}).click();
   await page.getByRole('textbox',{name:'Resource code',exact:true}).fill('account-verification');await page.getByRole('textbox',{name:'Asset title',exact:true}).fill('Account verification guide');
   await page.getByLabel('Training file (25 MB maximum)',{exact:true}).setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from('fixture-image')});
   await page.getByRole('textbox',{name:'Alternative text for images',exact:true}).fill('A training diagram of account verification');await page.getByRole('textbox',{name:'Source and approval reference',exact:true}).fill('Approved operator training guide');
@@ -297,10 +368,10 @@ test('ADMIN uploads a private training asset and cannot approve their own upload
 test('ADMIN attaches a published media version to a lesson draft',async({page})=>{
   await staff(page,'ADMIN');let draft;
   const assetId='10000000-0000-4000-8000-000000008802';
-  await page.route('**/api/hub/workspace/catalog',route=>json(route,{courses:[],modules:[{id:'module',title:'Foundations'}],activities:[{id:activityId,module_id:'module',title:'Media lesson',activity_type:'article',content:{summary:'Lesson'}}]}));
+  await page.route('**/api/hub/workspace/catalog',route=>json(route,{courses:[{id:'legacy-course',title:'Foundations'}],modules:[{id:'module',course_id:'legacy-course',title:'Foundations'}],activities:[{id:activityId,module_id:'module',title:'Media lesson',activity_type:'article',content:{summary:'Lesson'}}]}));
   await page.route(`**/api/hub/workspace/activities/${activityId}/versions`,route=>{if(route.request().method()==='POST'){draft=route.request().postDataJSON();return json(route,{contentVersion:{id:'media-version',status:'draft'}});}return json(route,{versions:[]});});
   await page.route('**/api/hub/media',route=>json(route,{assets:[{id:assetId,title:'Approved guide',version:2,status:'published'}]}));
-  await page.goto('/hub#/learn');await page.getByRole('link',{name:'Training content',exact:true}).click();await page.getByRole('button',{name:'Open content catalog',exact:true}).click();await page.getByRole('combobox',{name:'Activity',exact:true}).selectOption(activityId);
+  await page.goto('/hub#/learn');await page.getByRole('link',{name:'Courses',exact:true}).click();await page.getByRole('button',{name:'Edit lessons',exact:true}).click();await page.getByRole('combobox',{name:'Activity',exact:true}).selectOption(activityId);
   await page.getByRole('button',{name:'Choose published training assets',exact:true}).click();await page.getByRole('checkbox',{name:'Approved guide · v2',exact:true}).check();
   await page.getByRole('textbox',{name:'Reason for change',exact:true}).fill('Attach the approved reference guide');await page.getByRole('button',{name:'Create new draft',exact:true}).click();
   await expect(page.getByText('Draft created. Submit it for review.')).toBeVisible();expect(draft.instruction.mediaAssetIds).toEqual([assetId]);
@@ -314,7 +385,7 @@ test('reports and audit policies load on demand and CSV exports the applied repo
     reportCalls++;return json(route,{attempts:[],statistics:{attempts:0},filters:{status:'passed'}});
   });
   await page.route('**/api/hub/assessment/evaluations',route=>{policyCalls++;return json(route,{evaluations:[],gameFamilies:[],attemptSets:[],attempts:[],itemResults:[],reopenEvents:[]});});
-  await page.goto('/hub#/learn');await expect(page.getByRole('heading',{name:'Participant management',exact:true})).toBeVisible();expect(reportCalls).toBe(0);expect(policyCalls).toBe(0);
+  await page.goto('/hub#hub-management');await expect(page.getByRole('heading',{name:'Participant management',exact:true})).toBeVisible();expect(reportCalls).toBe(0);expect(policyCalls).toBe(0);
   await page.getByRole('link',{name:'Reports',exact:true}).click();await expect(page.getByRole('button',{name:'Export filtered report CSV',exact:true})).toBeEnabled();expect(reportCalls).toBe(1);expect(policyCalls).toBe(0);
   const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Export filtered report CSV',exact:true}).click();expect((await downloaded).suggestedFilename()).toBe('training-assessment-report.csv');expect(csvQuery.get('status')).toBe('passed');
 });

@@ -9,6 +9,8 @@ BEGIN
  INSERT INTO hub_role_assignments(identity_id,role_id)
  SELECT i.id,r.id FROM hub_identities i CROSS JOIN hub_roles r WHERE
  (i.id=trainer AND r.code='trainer') OR (i.id IN(learner,other_learner) AND r.code='postulante') OR(i.id=admin AND r.code='admin');
+ INSERT INTO hub_trainer_learner_assignments(trainer_identity_id,learner_identity_id,assigned_by_identity_id)
+ VALUES(trainer,learner,admin),(trainer,other_learner,admin);
  INSERT INTO hub_courses(id,stable_code,title) VALUES(course,'cohort-fixture','Cohort fixture');
  INSERT INTO hub_modules(id,course_id,stable_code,title,position) VALUES(module,course,'lesson','Lesson',1);
  INSERT INTO hub_activities(id,module_id,stable_code,title,activity_type,position) VALUES(activity,module,'read','Read','article',1);
@@ -60,6 +62,8 @@ BEGIN
   SELECT 'cohort-capacity-'||n,'Capacity learner '||n FROM generate_series(1,99) n RETURNING id
  ) SELECT array_agg(id) INTO batch FROM added;
  INSERT INTO hub_role_assignments(identity_id,role_id) SELECT x,r.id FROM unnest(batch) x CROSS JOIN hub_roles r WHERE r.code='postulante';
+ INSERT INTO hub_trainer_learner_assignments(trainer_identity_id,learner_identity_id,assigned_by_identity_id)
+ SELECT trainer,x,admin FROM unnest(batch) x;
  BEGIN
   PERFORM hub_save_cohort('cohort-trainer',cohort,'Too many members',course,NULL,batch,2,'cohort-capacity');
   RAISE EXCEPTION 'cumulative cohort capacity bypassed';

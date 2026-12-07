@@ -74,8 +74,42 @@ export default function HubLearningPath({ path, selectedModuleId, onSelectModule
     return <p className="hub-empty-state">{t("No learning modules are currently assigned.")}</p>;
   }
 
+  const metadata=<div className="hub-module-metadata">
+          {selectedModule.locked?<div><h3>{t("Prerequisites")}</h3><Prerequisites prerequisites={selectedModule.prerequisites}/></div>:<details><summary>{t('Prerequisites satisfied')}</summary><Prerequisites prerequisites={selectedModule.prerequisites}/></details>}
+          <ProgressBar progress={selectedModule.progress || moduleProgress(selectedModule)} label={t("{0} progress", [hubText(selectedModule.title)])} />
+        </div>;
   return (
     <div className="hub-learning-layout">
+
+
+      <section className="hub-module-detail" aria-labelledby="hub-module-title">
+        <span className="hub-eyebrow">{t("Module ")}{selectedModule.order}</span>
+        <h2 id="hub-module-title">{t(selectedModule.title)}</h2>
+        {selectedModule.summary && <p className="hub-module-summary">{t(selectedModule.summary)}</p>}
+
+        {selectedModule.locked&&metadata}
+
+        {(selectedModule.provisional || selectedModule.scored === false) && (
+          <p className="hub-provisional" role="note">
+            {selectedModule.provisional ? t("Provisional learning content") : t("Validated learning content")} · {selectedModule.scored === false ? t("Non-scored") : t("Scoring status assigned by server")}{t(". Business validation is still required before provisional material can be used for formal assessment.")}</p>
+        )}
+
+        {selectedModule.locked ? (
+          <p className="hub-inline-notice" role="status">{t("Complete the listed prerequisites to open this module.")}</p>
+        ) : (
+          <div className="hub-activity-list">
+            {(selectedModule.activities || []).map((activity) => (
+              <HubActivityRenderer
+                key={activity.id}
+                activity={activity}
+                busy={busyActivityId === activity.id}
+                onComplete={(state) => onCompleteActivity(activity, state)}
+              />
+            ))}
+          </div>
+        )}
+        {!selectedModule.locked&&metadata}
+      </section>
       <nav className="hub-module-nav" aria-label={t("Assigned learning path")}>
         <h2>{t("Assigned path")}</h2>
         <ol>
@@ -100,40 +134,6 @@ export default function HubLearningPath({ path, selectedModuleId, onSelectModule
           })}
         </ol>
       </nav>
-
-      <section className="hub-module-detail" aria-labelledby="hub-module-title">
-        <span className="hub-eyebrow">{t("Module ")}{selectedModule.order}</span>
-        <h2 id="hub-module-title">{t(selectedModule.title)}</h2>
-        {selectedModule.summary && <p className="hub-module-summary">{t(selectedModule.summary)}</p>}
-
-        <div className="hub-module-metadata">
-          <div>
-            <h3>{t("Prerequisites")}</h3>
-            <Prerequisites prerequisites={selectedModule.prerequisites} />
-          </div>
-          <ProgressBar progress={selectedModule.progress || moduleProgress(selectedModule)} label={t("{0} progress", [hubText(selectedModule.title)])} />
-        </div>
-
-        {(selectedModule.provisional || selectedModule.scored === false) && (
-          <p className="hub-provisional" role="note">
-            {selectedModule.provisional ? t("Provisional learning content") : t("Validated learning content")} · {selectedModule.scored === false ? t("Non-scored") : t("Scoring status assigned by server")}{t(". Business validation is still required before provisional material can be used for formal assessment.")}</p>
-        )}
-
-        {selectedModule.locked ? (
-          <p className="hub-inline-notice" role="status">{t("Complete the listed prerequisites to open this module.")}</p>
-        ) : (
-          <div className="hub-activity-list">
-            {(selectedModule.activities || []).map((activity) => (
-              <HubActivityRenderer
-                key={activity.id}
-                activity={activity}
-                busy={busyActivityId === activity.id}
-                onComplete={(state) => onCompleteActivity(activity, state)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
     </div>
   );
 }

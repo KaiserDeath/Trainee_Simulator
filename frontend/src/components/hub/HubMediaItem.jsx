@@ -1,8 +1,38 @@
 import {hubServerMessage} from '../../i18n/hubLocale';
 import {hubMessage} from '../../i18n/hubLocale';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {getHubMediaAccess} from '../../api/client';
+
+export function HubMediaThumbnail({assetId,fallback}) {
+  const target=useRef(null);
+  const [image,setImage]=useState(null);
+
+  useEffect(()=>{
+    let mounted=true;
+    let observer;
+    const load=async()=>{
+      try {
+        const {data}=await getHubMediaAccess(assetId);
+        if(mounted&&data.asset.mimeType.startsWith('image/'))setImage({assetId, url:data.url, alt:data.asset.altText});
+      } catch {
+        // Keep the default cover when a private image is unavailable.
+      }
+    };
+    if(typeof IntersectionObserver==='function'){
+      observer=new IntersectionObserver(entries=>{
+        if(entries.some(entry=>entry.isIntersecting)){
+          observer.disconnect();
+          void load();
+        }
+      },{rootMargin:'100px'});
+      observer.observe(target.current);
+    } else void load();
+    return()=>{mounted=false;observer?.disconnect();};
+  },[assetId]);
+
+  return <div ref={target} className="hub-studio-cover">{image?.assetId===assetId?<img src={image.url} alt={image.alt||''} loading="lazy" onError={()=>setImage(null)}/>:fallback}</div>;
+}
 
 export default function HubMediaItem({assetId,label='Open training asset'}){
   const {t} = useHubLocale();

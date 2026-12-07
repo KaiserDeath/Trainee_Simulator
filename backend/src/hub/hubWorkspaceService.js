@@ -101,7 +101,7 @@ export function createHubWorkspaceService({ client }) {
     async catalog(identity) {
       await actor(identity,['admin','trainer']);
       const [courses,modules,activities] = await Promise.all([
-        readAllById(() => client.from('hub_courses').select('id,title,stable_code'),{maxRows:10000}),
+        readAllById(() => client.from('hub_courses').select('id,title,stable_code').not('stable_code','like','studio-%'),{maxRows:10000}),
         readAllById(() => client.from('hub_modules').select('id,course_id,title,stable_code,position'),{maxRows:10000}),
         readAllById(() => client.from('hub_activities').select('id,module_id,title,stable_code,activity_type,content,publication_status'),{maxRows:10000}),
       ]);

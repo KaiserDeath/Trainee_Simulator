@@ -38,7 +38,7 @@ const unused = Object.freeze({
   async createAccount() { throw new Error('unused'); },
   async listAccounts() { throw new Error('unused'); },
   async changeOwnPassword() { throw new Error('unused'); },
-  async resetStaffPassword() { throw new Error('unused'); },
+  async resetAccountPassword() { throw new Error('unused'); },
   async deactivate() { throw new Error('unused'); },
   async assignTrainerLearner() { throw new Error('unused'); },
   async assignCourse() { throw new Error('unused'); },

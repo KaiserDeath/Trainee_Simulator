@@ -1,6 +1,9 @@
 import HubPasswordPanel from './HubPasswordPanel';
 import HubLearnerResults from './HubLearnerResults';
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {getHubStudioLearning} from '../../api/client';
+import HubStudioLearning from './HubStudioLearning';
+import {useHubResource} from './useHubResource';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
 import {courseKey, learnerRoute, moduleHref, moduleState, nextLearningModule} from './hubLearningModel';
 import HubLearningPath, {ProgressBar} from './HubLearningPath';
@@ -49,6 +52,10 @@ export default function HubLearnerWorkspace({paths, busyActivityId, onCompleteAc
   }, []);
 
   const route = learnerRoute(hash);
+  const loadStudio = useCallback(() => getHubStudioLearning(locale), [locale]);
+  const studio = useHubResource(locale,loadStudio,!assessmentOpen && route.kind==='home');
+  const studioCourses = studio.data?.courses || [];
+  const hasStudioResume = studioCourses.some(course=>course.enrolmentId&&!course.completedAt);
   const selectedPath = paths.find(path => courseKey(path) === selection.course) || paths[0];
   const validModuleRoute = route.kind !== 'module' || Boolean(selectionFor(paths, route));
   const studyVisible = ['module', 'learn'].includes(route.kind) && validModuleRoute;
@@ -71,19 +78,21 @@ export default function HubLearnerWorkspace({paths, busyActivityId, onCompleteAc
 
   return <div className="hub-learner-shell">
     <nav className="hub-learner-nav" aria-label={t('Learning navigation')}>
-      {[['#/home', 'My training', 'home'], ['#/practice','Practice','practice'], ['#/results','My results','results'], ['#/catalog', 'Module catalog', 'catalog'], ['#/learn', 'Learning workspace', 'learn'], ['#/evaluations', 'Evaluations', 'evaluations'], ['#/groups', 'My training groups', 'groups']].map(([href, text, kind]) => <a key={kind} href={href} aria-current={(route.kind === kind || (kind === 'learn' && route.kind === 'module')) ? 'page' : undefined} aria-disabled={assessmentOpen || undefined} onClick={event => {if (assessmentOpen) event.preventDefault();}}>{t(text)}</a>)}
+      {[['#/home', 'My training', 'home'], ['#/practice','Practice','practice'], ['#/evaluations', 'Evaluations', 'evaluations'], ['#/results','My results','results']].map(([href, text, kind]) => <a key={kind} href={href} aria-current={(route.kind === kind || (kind === 'home' && ['catalog','learn','module','groups'].includes(route.kind))) ? 'page' : undefined} aria-disabled={assessmentOpen || undefined} onClick={event => {if (assessmentOpen) event.preventDefault();}}>{t(text)}</a>)}
     </nav>
+    {!assessmentOpen&&['home','catalog','learn','module','groups'].includes(route.kind)&&<nav className="hub-secondary-nav" aria-label={t('Training resources')}><a href="#/catalog" aria-current={route.kind==='catalog'?'page':undefined}>{t('Module catalog')}</a><a href="#/groups" aria-current={route.kind==='groups'?'page':undefined}>{t('My training groups')}</a></nav>}
     {!assessmentOpen && route.kind === 'home' && <div data-learner-view>
-      <div className="hub-workspace-intro"><p className="hub-eyebrow">{t('YOUR LEARNING PATH')}</p><h1>{t('A clear next step.')}</h1><p>{t('Continue assigned training or revisit a skill with your Capacitador.')}</p></div>
+      <div className="hub-workspace-intro"><h1>{t('My training')}</h1></div>
+      <HubStudioLearning courses={studioCourses} refreshCourses={studio.refresh}/>
       <div className="hub-home-grid">
         <div>
-          <section className="hub-home-card hub-next-step" aria-labelledby="hub-next-title">
+          {!hasStudioResume&&<section className="hub-home-card hub-next-step" aria-labelledby="hub-next-title">
             <p className="hub-eyebrow">{t('Next learning activity')}</p>
             <h2 id="hub-next-title">{next ? t(next.module.title) : t(paths.length ? 'Your assigned learning is up to date' : 'No training assigned yet')}</h2>
             <p>{next ? t(next.module.summary || 'Continue with the next available module in your assigned path.') : t(paths.length ? 'Review completed modules or check your evaluation status. Learning completion is separate from formal results.' : 'Your Capacitador can assign training for onboarding or reinforcement.')}</p>
             {next && <p className="hub-meta-label">{t(next.path.course.title || 'Assigned course')}</p>}
             <div className="hub-home-actions">{next && <a className="hub-primary-button" href={moduleHref(next.path, next.module)}>{t('Continue module')}</a>}<a className="hub-secondary-button" href="#/catalog">{t('Browse modules')}</a></div>
-          </section>
+          </section>}
           <section className="hub-home-card" aria-labelledby="hub-assigned-title"><h2 id="hub-assigned-title">{t('Assigned training')}</h2>
             {!paths.length && <p className="hub-empty-state">{t('No learning modules are currently assigned.')}</p>}
             {paths.map(path => <article className="hub-assigned-course" key={courseKey(path)}><h3>{t(path.course.title || 'Assigned course')}</h3><p>{t(path.course.description || '')}</p><ProgressBar progress={path.progress} label={t('Course progress')}/><a href={`#/catalog?course=${encodeURIComponent(courseKey(path))}`}>{t('View assigned modules')}</a></article>)}

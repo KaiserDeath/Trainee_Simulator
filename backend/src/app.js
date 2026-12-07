@@ -28,6 +28,7 @@ import { createHubAssessmentService } from './hub/hubAssessmentService.js';
 import { createSupabaseHubFocusedPracticeRepository } from './hub/supabaseHubFocusedPracticeRepository.js';
 import { createHubCsrfProtection } from './auth/hubCsrf.js';
 import { createHubAccountService } from './auth/hubAccountService.js';
+import { createHubRecoveryService } from './auth/hubRecoveryService.js';
 import { getHubAuthConfig } from './config/hubAuthConfig.js';
 import { createSupabaseAuthClient, supabase } from './config/supabase.js';
 import { HubError } from './hub/HubError.js';
@@ -39,6 +40,7 @@ import {createHubMediaService} from './hub/hubMediaService.js';
 import {createHubCohortService} from './hub/hubCohortService.js';
 import {createHubTrainingAssignmentService} from './hub/hubTrainingAssignmentService.js';
 import {createHubContentTranslationService} from './hub/hubContentTranslationService.js';
+import {createHubStudioService} from './hub/hubStudioService.js';
 import { buildSessionReport } from './engine/SessionEngine.js';
 import { getSessionActionLog } from './engine/AuditLogger.js';
 
@@ -58,7 +60,7 @@ function unavailableAccountService() {
     changeOwnPassword: unavailable,
     getAdministratorProfile: unavailable,
     updateAdministratorProfile: unavailable,
-    resetStaffPassword: unavailable,
+    resetAccountPassword: unavailable,
     deactivate: unavailable,
   });
 }
@@ -66,6 +68,7 @@ function unavailableAccountService() {
 function createDefaultHubDependencies() {
   const authConfig = getHubAuthConfig();
   const csrfProtection = createHubCsrfProtection(authConfig);
+  const recoveryService = authConfig.configured ? createHubRecoveryService({ client: supabase }) : null;
   const visibilityResolver = createAssignedTrainerVisibilityResolver();
   const repository = createSupabaseHubRepository({
     client: supabase,
@@ -74,6 +77,7 @@ function createDefaultHubDependencies() {
   const administrationService = createHubAdministrationService({
     client: supabase,
     trainerVisibilityResolver: visibilityResolver,
+    isScopedAssignmentAvailable: recoveryService?.isAvailable,
   });
   const auditorService = createHubAuditorService({
     repository: createSupabaseHubAuditorRepository({
@@ -111,6 +115,7 @@ function createDefaultHubDependencies() {
     identityVerifier: createSupabaseHubIdentityVerifier({
       authClientFactory,
       serviceClient: supabase,
+      recoveryService,
       config: authConfig,
     }),
     accountService: createHubAccountService({
@@ -118,7 +123,9 @@ function createDefaultHubDependencies() {
       serviceClient: supabase,
       authConfig,
       csrfProtection,
+      recoveryService,
     }),
+    recoveryService,
     repository,
     administrationService,
     auditorService,
@@ -133,6 +140,7 @@ export function createApp(options = {}) {
   const hubRepository = options.hubRepository || defaults.repository;
   const hubCsrfProtection = options.hubCsrfProtection || defaults.csrfProtection;
   const hubAccountService = options.hubAccountService || defaults.accountService;
+  const recoveryService = options.hubRecoveryService || (options.hubAccountService ? undefined : defaults.recoveryService);
   const hubAdministrationService = options.hubAdministrationService || defaults.administrationService;
   const hubAuditorService = options.hubAuditorService || defaults.auditorService;
   const focusedPracticeRepository = options.focusedPracticeRepository || defaults.focusedPracticeRepository;
@@ -176,6 +184,7 @@ export function createApp(options = {}) {
   if (defaults.authConfig.configured) {
     app.use('/api/hub/auth', createHubAuthRouter({
       accountService: hubAccountService,
+      recoveryService,
       csrfProtection: hubCsrfProtection,
     }));
   } else {
@@ -197,6 +206,7 @@ export function createApp(options = {}) {
       repository: hubRepository,
       csrfProtection: hubCsrfProtection,
       accountService: hubAccountService,
+      recoveryService,
       administrationService: hubAdministrationService,
       auditorService: hubAuditorService,
       focusedPracticeRepository,
@@ -208,6 +218,7 @@ export function createApp(options = {}) {
       cohortService:options.hubCohortService||createHubCohortService({client:supabase}),
       trainingAssignmentService:options.hubTrainingAssignmentService||createHubTrainingAssignmentService({client:supabase}),
       contentTranslationService:options.hubContentTranslationService||createHubContentTranslationService({client:supabase}),
+      studioService: options.hubStudioService || createHubStudioService({ client: supabase, enabled: process.env.TREZ_HUB_STUDIO_ENABLED === 'true' }),
     })
   );
 

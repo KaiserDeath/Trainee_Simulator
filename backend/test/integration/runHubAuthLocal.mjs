@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 
@@ -22,6 +23,8 @@ const accountInputs = {
 };
 const baseUrl = 'http://localhost:8080/api/hub';
 const clientOrigin = 'http://localhost:5173';
+const databaseContainer = process.env.TREZ_E2E_DATABASE_CONTAINER || 'supabase_db_simulador-dos-local';
+assert.match(databaseContainer, /^supabase_db_[a-z0-9_-]+$/);
 
 function expectData(result, label) {
   if (result.error) throw new Error(`${label}: ${result.error.message}`);
@@ -76,9 +79,23 @@ async function cleanupDatabase() {
   const fixtureEnrolments = `SELECT e.id FROM public.hub_enrolments e WHERE e.identity_id IN (${fixtureIdentities})`;
   const fixtureProgress = `SELECT p.id FROM public.hub_module_progress p WHERE p.enrolment_id IN (${fixtureEnrolments})`;
   const fixtureAttempts = `SELECT a.id FROM public.hub_attempts a WHERE a.module_progress_id IN (${fixtureProgress})`;
+  const studioCourses = `SELECT course_id FROM public.hub_studio_courses WHERE created_by IN (${fixtureIdentities})`;
+  const studioReleases = `SELECT id FROM public.hub_studio_releases WHERE course_id IN (${studioCourses})`;
   const fixtureVersions = `SELECT v.id FROM public.hub_content_versions v WHERE v.author_identity_id IN (${fixtureIdentities}) OR v.reviewed_by_identity_id IN (${fixtureIdentities})`;
   const sql = `BEGIN;
 SET LOCAL session_replication_role = replica;
+DELETE FROM public.hub_studio_notifications WHERE release_id IN (${studioReleases}) OR recipient_id IN (${fixtureIdentities});
+DELETE FROM public.hub_studio_audience_rules WHERE course_id IN (${studioCourses});
+DELETE FROM public.hub_studio_delivery WHERE release_id IN (${studioReleases}) OR learner_id IN (${fixtureIdentities});
+DELETE FROM public.hub_studio_enrolments WHERE release_id IN (${studioReleases}) OR learner_id IN (${fixtureIdentities});
+DELETE FROM public.hub_studio_contributors WHERE release_id IN (${studioReleases}) OR identity_id IN (${fixtureIdentities});
+DELETE FROM public.hub_studio_releases WHERE id IN (${studioReleases});
+DELETE FROM public.hub_courses WHERE id IN (${studioCourses});
+DELETE FROM public.hub_studio_courses WHERE created_by IN (${fixtureIdentities});
+DELETE FROM public.hub_recovery_audit WHERE target_id IN (${fixtureIdentities}) OR actor_id IN (${fixtureIdentities});
+DELETE FROM public.hub_recovery_codes WHERE target_id IN (${fixtureIdentities});
+DELETE FROM public.hub_verified_sessions WHERE identity_id IN (${fixtureIdentities});
+DELETE FROM public.hub_cohort_support_grants WHERE trainer_id IN (${fixtureIdentities}) OR enrolment_id IN (${fixtureEnrolments});
 DELETE FROM public.hub_coaching_retention_events WHERE learner_id IN (${fixtureIdentities});
 DELETE FROM public.hub_coaching_disposal_keys WHERE author_id IN (${fixtureIdentities}) OR request_id IN(SELECT id FROM public.hub_coaching_disposal_requests WHERE learner_id IN (${fixtureIdentities}));
 DELETE FROM public.hub_coaching_disposal_requests WHERE learner_id IN (${fixtureIdentities});
@@ -112,7 +129,7 @@ DELETE FROM public.trainee_sessions
      OR trainee_name = '${accountInputs.postulante.firstName} ${accountInputs.postulante.surname}';
 COMMIT;`;
   const result = spawnSync('docker', [
-    'exec', '-i', 'supabase_db_simulador-dos-local',
+    'exec', '-i', databaseContainer,
     'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-c', sql,
   ], { encoding: 'utf8', shell: false, windowsHide: true });
   if (result.error) throw result.error;
@@ -411,7 +428,14 @@ try {
   await cleanupDatabase();
   await cleanupAuthUsers();
   await verifyGovernanceConcurrency();
+  const studioChecks = readFileSync(new URL('./hubStudioAndRecovery.sql', import.meta.url), 'utf8');
+  const studioResult = spawnSync('docker', ['exec','-i',databaseContainer,'psql','-X','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'], {
+    input: `BEGIN;\n${studioChecks}\nROLLBACK;`, encoding: 'utf8', windowsHide: true,
+  });
+  if (studioResult.status !== 0) throw studioResult.error || new Error(studioResult.stderr);
+  console.log('Studio and recovery database assertions passed.');
   const bootstrap = await createBootstrapAdmin();
+  process.env.TREZ_HUB_STUDIO_ENABLED = 'true';
   server = http.createServer(createApp({simulatorAuthRequired:true}));
   await new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -423,15 +447,6 @@ try {
   assert.equal(adminContext.status, 200);
   assert.deepEqual(adminContext.body.subject.roles, ['ADMIN']);
   assert.equal(adminContext.body.subject.preferredLocale, 'es');
-
-  const adminSelfReset = await request(`/admin/identities/${bootstrap.identityId}/password-reset`, {
-    jar: adminA.jar,
-    csrf: adminA.csrf,
-    method: 'POST',
-    body: {},
-  });
-  assert.equal(adminSelfReset.status, 400);
-  assert.equal(adminSelfReset.body.error.code, 'HUB_VALIDATION_ERROR');
 
   const unknownJar = new CookieJar();
   const unknownCsrf = await issueCsrf(unknownJar);
@@ -445,6 +460,11 @@ try {
 
   const trainer = await createAccount(adminA, accountInputs.trainer);
   const trainee = await createPostulante(trainer.session, accountInputs.postulante);
+  const selectedLearner=await request(`/trainer/postulantes/${trainee.identity.id}`,{jar:trainer.session.jar});
+  assert.equal(selectedLearner.status,200);
+  assert.equal(selectedLearner.body.postulante.username,trainee.identity.username);
+  assert.equal(selectedLearner.body.postulante.status,'active');
+  assert.equal((await request(`/trainer/postulantes/${trainee.identity.id}`,{jar:trainee.session.jar})).status,403);
   const adminB = await createDirectLocalStaff(accountInputs.adminB, 'adminb');
   const auditor = await createDirectLocalStaff(accountInputs.rrhh, 'rrhh');
   const simulatorRequest=async(path,session,method='GET',body,csrf=true)=>{
@@ -517,6 +537,10 @@ try {
   assert.equal(assessmentReport.status, 200, JSON.stringify(assessmentReport.body));
 
   const course = expectData(await supabase.from('hub_courses').select('id').eq('stable_code', 'trez-operator-foundations').single(), 'read course');
+  const trainerGrant = await request(`/admin/trainers/${trainer.identity.id}/postulantes/${trainee.identity.id}`, {
+    jar: adminA.jar, csrf: adminA.csrf, method: 'PUT', body: {},
+  });
+  assert.equal(trainerGrant.status, 200, JSON.stringify(trainerGrant.body));
   const enrolment = await request(`/trainer/postulantes/${trainee.identity.id}/enrolments`, {
     jar: trainer.session.jar,
     csrf: trainer.session.csrf,
@@ -702,10 +726,38 @@ try {
   const notesPath=`/workspace/postulantes/${trainee.identity.id}/notes`;
   const retentionPath=`/workspace/postulantes/${trainee.identity.id}/retention`;
   const staffPost=(session,path,body)=>request(path,{jar:session.jar,csrf:session.csrf,method:'POST',body});
+  const studioCourse = randomUUID();
+  const studioLesson = randomUUID();
+  const studioPath = `/studio/courses/${studioCourse}`;
+  const studioDocument = {
+    title: 'Day 1 orientation', titleEs: 'Orientación del primer día', bilingual: true,
+    modules: [{ id:randomUUID(), title:'Welcome',titleEs:'Bienvenida',lessons:[{
+      id:studioLesson,title:'Checklist',titleEs:'Lista',body:'Start here.',bodyEs:'Empieza aquí.',
+      question:'Ready?',questionEs:'¿Listo?',options:['Yes','No'],optionsEs:['Sí','No'],answer:0,
+    }] }],
+  };
+  const createdStudio = await staffPost(trainer.session,studioPath,{command:'create',document:studioDocument});
+  assert.equal(createdStudio.status,200,JSON.stringify(createdStudio.body));
+  const studioRelease=createdStudio.body.releaseId;
+  const studioSaved=await staffPost(trainer.session,studioPath,{command:'save',releaseId:studioRelease,revision:1,document:studioDocument,
+    audience:{mode:'selected',learnerIds:[trainee.identity.id],cohortIds:[]}});
+  assert.equal(studioSaved.status,200,JSON.stringify(studioSaved.body));
+  const studioSubmitted=await staffPost(trainer.session,studioPath,{command:'submit',releaseId:studioRelease,revision:studioSaved.body.revision,document:studioDocument});
+  assert.equal(studioSubmitted.status,200,JSON.stringify(studioSubmitted.body));
+  const studioPublished=await staffPost(adminB.session,studioPath,{command:'approve',releaseId:studioRelease});
+  assert.equal(studioPublished.status,200,JSON.stringify(studioPublished.body));
+  assert.equal(studioPublished.body.assigned,1);
+  const studioLearning=await request(`/studio/learning/${studioRelease}?locale=es`,{jar:trainee.session.jar});
+  assert.equal(studioLearning.status,200,JSON.stringify(studioLearning.body));
+  assert.equal(studioLearning.body.courses[0].document.title,'Orientación del primer día');
+  assert.equal(Object.hasOwn(studioLearning.body.courses[0].document.modules[0].lessons[0],'answer'),false);
+  const studioCompleted=await staffPost(trainee.session,`/studio/learning/${studioRelease}`,{command:'complete',lessonId:studioLesson,choice:0});
+  assert.deepEqual(studioCompleted.body,{passed:true,courseComplete:true});
+
   const noteBody={noteId:null,attemptId:null,expectedRevision:0,body:'Private real-Auth disposal fixture',status:'closed',verificationAttemptId:null,idempotencyKey:`${runId}:retention-note`};
   const noteCreated=await staffPost(trainer.session,notesPath,noteBody);assert.equal(noteCreated.status,200,JSON.stringify(noteCreated.body));
   const disposedNoteId=noteCreated.body.note.id;
-  const ageNote=id=>{assert.match(id,/^[0-9a-f-]{36}$/);const result=spawnSync('docker',['exec','-i','supabase_db_simulador-dos-local','psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input:`BEGIN;SET LOCAL session_replication_role=replica;UPDATE hub_coaching_notes SET created_at=now()-interval '3 years',retention_until=now()-interval '1 year' WHERE id='${id}';UPDATE hub_coaching_note_revisions SET created_at=now()-interval '3 years' WHERE note_id='${id}';COMMIT;`,encoding:'utf8',windowsHide:true});assert.equal(result.status,0,result.stderr);};
+  const ageNote=id=>{assert.match(id,/^[0-9a-f-]{36}$/);const result=spawnSync('docker',['exec','-i',databaseContainer,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input:`BEGIN;SET LOCAL session_replication_role=replica;UPDATE hub_coaching_notes SET created_at=now()-interval '3 years',retention_until=now()-interval '1 year' WHERE id='${id}';UPDATE hub_coaching_note_revisions SET created_at=now()-interval '3 years' WHERE note_id='${id}';COMMIT;`,encoding:'utf8',windowsHide:true});assert.equal(result.status,0,result.stderr);};
   ageNote(disposedNoteId);
   assert.equal((await request(retentionPath)).status,401);
   for(const session of [adminA,trainee.session])assert.equal((await request(retentionPath,{jar:session.jar})).status,403);
@@ -747,8 +799,46 @@ try {
     body: {},
   });
   assert.equal(resetTrainerPassword.status, 200, JSON.stringify(resetTrainerPassword.body));
-  const trainerAfterReset = await passwordLogin(trainer.identity.username,resetTrainerPassword.body.initialPassword);
-  assert.equal((await request('/context', { jar: trainerAfterReset.jar })).status, 200);
+  assert.equal(resetTrainerPassword.headers.get('cache-control'), 'no-store');
+  assert.match(resetTrainerPassword.body.recoveryCode,/^[A-Za-z0-9_-]{24}$/);
+  assert.equal((await request('/context',{jar:trainer.session.jar})).status,401);
+  async function redeemRecovery(username,code) {
+    const jar=new CookieJar();
+    const csrf=await issueCsrf(jar);
+    const newPassword='Recovery-fixture-'+randomUUID();
+    const body={username,code,newPassword};
+    const result=await request('/auth/recover',{jar,csrf,method:'POST',body});
+    assert.equal(result.status,200,JSON.stringify(result.body));
+    assert.equal((await request('/auth/recover',{jar,csrf,method:'POST',body})).status,400);
+    return passwordLogin(username,newPassword);
+  }
+  const trainerAfterReset=await redeemRecovery(trainer.identity.username,resetTrainerPassword.body.recoveryCode);
+  assert.equal((await request('/context',{jar:trainerAfterReset.jar})).status,200);
+
+  const learnerResetPath = `/admin/identities/${trainee.identity.id}/password-reset`;
+  assert.equal((await staffPost(trainerAfterReset,learnerResetPath,{})).status,403);
+  const trainerLearnerResetPath = `/staff/postulantes/${trainee.identity.id}/password-reset`;
+  assert.equal((await staffPost(trainee.session,trainerLearnerResetPath,{})).status,403);
+  for (const id of [bootstrap.identityId,trainer.identity.id]) {
+    assert.equal((await staffPost(trainerAfterReset,`/staff/postulantes/${id}/password-reset`,{})).status,404);
+    assert.equal((await staffPost(auditor.session,`/staff/postulantes/${id}/password-reset`,{})).status,404);
+  }
+  const resetByTrainer=await staffPost(trainerAfterReset,trainerLearnerResetPath,{});
+  assert.equal(resetByTrainer.status,200,JSON.stringify(resetByTrainer.body));
+  const resetByHr=await staffPost(auditor.session,trainerLearnerResetPath,{});
+  assert.equal(resetByHr.status,200,JSON.stringify(resetByHr.body));
+  assert.notEqual(resetByTrainer.body.recoveryCode,resetByHr.body.recoveryCode);
+  const oldRefresh=new CookieJar();
+  oldRefresh.cookies.set('trez_hub_refresh',trainee.session.jar.cookies.get('trez_hub_refresh'));
+  assert.equal((await request('/context',{jar:trainee.session.jar})).status,401);
+  assert.equal((await request('/context',{jar:oldRefresh})).status,401);
+  const preRecovery=new CookieJar();
+  const recoveryCsrf=await issueCsrf(preRecovery);
+  assert.equal((await request('/auth/login',{jar:preRecovery,csrf:recoveryCsrf,method:'POST',
+    body:{username:trainee.identity.username,password:'NewLearnerPassword123'}})).status,401);
+  assert.equal((await request('/auth/recover',{jar:preRecovery,csrf:recoveryCsrf,method:'POST',
+    body:{username:trainee.identity.username,code:resetByTrainer.body.recoveryCode,newPassword:'New-fixture-'+randomUUID()}})).status,400);
+  const learnerAfterReset=await redeemRecovery(trainee.identity.username,resetByHr.body.recoveryCode);
 
   const deactivated = await request(`/admin/identities/${trainer.identity.id}/deactivate`, {
     jar: adminA.jar,
@@ -759,16 +849,31 @@ try {
   assert.equal(deactivated.status, 200);
   const blockedTrainer = await request('/context', { jar: trainerAfterReset.jar });
   assert.equal(blockedTrainer.status, 403);
+  const resetInactiveTrainer = await request(`/admin/identities/${trainer.identity.id}/password-reset`, {
+    jar: adminA.jar, csrf: adminA.csrf, method: 'POST', body: {},
+  });
+  assert.equal(resetInactiveTrainer.status, 404);
+  const inactiveJar = new CookieJar();
+  const inactiveLogin = await request('/auth/login', {
+    jar: inactiveJar, csrf: await issueCsrf(inactiveJar), method: 'POST',
+    body: { username: trainer.identity.username, password: trainerAfterReset.password },
+  });
+  assert.equal(inactiveLogin.status, 401);
 
   const logout = await request('/auth/logout', {
-    jar: trainee.session.jar,
-    csrf: trainee.session.csrf,
+    jar: learnerAfterReset.jar,
+    csrf: learnerAfterReset.csrf,
     method: 'POST',
     body: {},
   });
   assert.equal(logout.status, 204);
-  const afterLogout = await request('/context', { jar: trainee.session.jar });
+  const afterLogout = await request('/context', { jar: learnerAfterReset.jar });
   assert.equal(afterLogout.status, 401);
+
+  const adminSelfReset = await request(`/admin/identities/${bootstrap.identityId}/password-reset`, {
+    jar: adminA.jar, csrf: adminA.csrf, method: 'POST', body: {},
+  });
+  assert.equal(adminSelfReset.status, 409);
 
   console.log('Local Supabase Auth verification passed: username/password login, HTTP-only JWT cookies, CSRF, generated usernames, exclusive roles, locale policy, global TRAINER/RRHH Postulante visibility, assessment defaults/reporting, staff password controls, course assignment, retention, two-person publishing, read-only RRHH evidence reporting with redaction and explicit lineage, deactivation, and logout.');
 } finally {

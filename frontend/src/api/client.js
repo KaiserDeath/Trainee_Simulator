@@ -15,6 +15,11 @@ api.interceptors.response.use(response=>{
     window.dispatchEvent(new CustomEvent('trez-hub-translation-status',{detail:{scope,unavailable:status==='unavailable'}}));
   }
   return response;
+}, error => {
+  if(error.config?.url?.startsWith('/hub/') && !error.config.url.startsWith('/hub/auth/') && [401,403].includes(error.response?.status)) {
+    window.dispatchEvent(new CustomEvent('trez-hub-access-lost',{detail:{status:error.response.status}}));
+  }
+  return Promise.reject(error);
 });
 
 let hubCsrfToken = null;
@@ -40,12 +45,31 @@ export const loginHub = async (username, password) => {
   return api.post('/hub/auth/login', { username, password }, await withHubCsrf());
 };
 
+export const setHubCohortSupport = async (trainer, cohort, enabled) => api.put(`/hub/admin/trainers/${encodeURIComponent(trainer)}/cohorts/${encodeURIComponent(cohort)}/support`, { enabled }, await withHubCsrf());
+export const setHubLearnerSupport = async (trainer, learner, enabled) => api.request({ method: enabled ? 'put' : 'delete', url: `/hub/admin/trainers/${encodeURIComponent(trainer)}/postulantes/${encodeURIComponent(learner)}`, ...(await withHubCsrf()) });
+export const getHubStudioCourses = () => api.get('/hub/studio/courses');
+export const getHubStudioCourse = id => api.get(`/hub/studio/courses/${encodeURIComponent(id)}`);
+export const getHubStudioAudience = (search = '', selected = '') => api.get('/hub/studio/audience', { params: { search, selected } });
+export const previewHubStudioAudience = async audience => api.post('/hub/studio/audience/preview', audience, await withHubCsrf());
+export const getHubStudioAssignments = cursor => api.get('/hub/studio/assignments', { params: { cursor } });
+export const getHubStudioLearning = locale => api.get('/hub/studio/learning', { params: { locale } });
+export const getHubStudioLesson = (releaseId, locale) => api.get(`/hub/studio/learning/${encodeURIComponent(releaseId)}`, { params: { locale } });
+export const runHubStudioCommand = async (id, body) =>
+  api.post(`/hub/studio/courses/${encodeURIComponent(id)}`, body, await withHubCsrf());
+export const runHubStudioLearning = async (id, body) =>
+  api.post(`/hub/studio/learning/${encodeURIComponent(id)}`, body, await withHubCsrf());
+
+export const getHubRecoveryStatus = () => api.get('/hub/auth/recovery-status');
+
+export const recoverHubPassword = async (username, code, newPassword) =>
+  api.post('/hub/auth/recover', { username, code, newPassword }, await withHubCsrf());
+
 export const changeHubPassword = async (currentPassword, newPassword) =>
   api.post('/hub/auth/password', { currentPassword, newPassword }, await withHubCsrf());
 
 // Selectors request every bounded page; directory screens pass filters for one page.
-const directory = async (url, key, params) => {
-  if(params) return api.get(url,{params});
+const directory = async (url, key, params, signal) => {
+  if(params) return api.get(url,{params, signal});
   const first = await api.get(url); const rows = [...(first.data[key] || [])];
   let cursor = first.data.page?.nextCursor; const seen = new Set();
   while(cursor){
@@ -55,7 +79,7 @@ const directory = async (url, key, params) => {
   }
   return {...first,data:{...first.data,[key]:[...new Map(rows.map(row=>[row.id,row])).values()],page:{...first.data.page,nextCursor:null}}};
 };
-export const getHubAdminAccounts = params => directory('/hub/admin/accounts','accounts',params);
+export const getHubAdminAccounts = (params, signal) => directory('/hub/admin/accounts','accounts',params,signal);
 
 export const getHubAdministratorProfile = () => api.get('/hub/admin/profile');
 export const updateHubAdministratorProfile = async (payload) =>
@@ -64,7 +88,7 @@ export const updateHubAdministratorProfile = async (payload) =>
 export const createHubAccount = async (payload) =>
   api.post('/hub/admin/accounts', payload, await withHubCsrf());
 
-export const resetHubStaffPassword = async (identityId) =>
+export const resetHubAccountPassword = async (identityId) =>
   api.post(`/hub/admin/identities/${identityId}/password-reset`, {}, await withHubCsrf());
 
 export const logoutHub = async () => {
@@ -171,6 +195,8 @@ export const getHubPostulanteAccounts = params => directory('/hub/staff/postulan
 export const createHubPostulante = async (payload) => api.post('/hub/staff/postulantes', payload, await withHubCsrf());
 export const updateHubPostulante = async (identityId, payload) => api.patch(`/hub/staff/postulantes/${identityId}`, payload, await withHubCsrf());
 export const deactivateHubPostulante = async (identityId) => api.post(`/hub/staff/postulantes/${identityId}/deactivate`, {}, await withHubCsrf());
+export const resetHubPostulantePassword = async (identityId) =>
+  api.post(`/hub/staff/postulantes/${encodeURIComponent(identityId)}/password-reset`, {}, await withHubCsrf());
 export const getHubAssignableCourses = async () => api.get('/hub/staff/courses');
 export const assignHubCourse = async (identityId, courseId) => api.post(`/hub/trainer/postulantes/${identityId}/enrolments`, { courseId }, await withHubCsrf());
 export const getHubAssessmentSettings = async () => api.get('/hub/assessment/settings');

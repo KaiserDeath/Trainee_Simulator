@@ -27,7 +27,7 @@ function requireUuid(value, name) {
   return text;
 }
 
-export function createHubAdministrationService({ client, trainerVisibilityResolver }) {
+export function createHubAdministrationService({ client, trainerVisibilityResolver, isScopedAssignmentAvailable }) {
   async function actorRecord(identity) {
     const result = await client
       .from('hub_identities')
@@ -105,6 +105,7 @@ export function createHubAdministrationService({ client, trainerVisibilityResolv
         .from('hub_courses')
         .select('id, stable_code, title, description, publication_status, is_provisional')
         .neq('publication_status', 'archived')
+        .not('stable_code','like','studio-%')
         .order('title', { ascending: true });
       if (result.error) throw dbError(result.error);
       return result.data || [];
@@ -127,10 +128,22 @@ export function createHubAdministrationService({ client, trainerVisibilityResolv
       return result.data;
     },
 
+    async revokeTrainerLearner(identity, trainerIdentityIdValue, learnerIdentityIdValue) {
+      await actorRecord(identity);
+      const result = await client.from('hub_trainer_learner_assignments').update({ revoked_at: new Date().toISOString() })
+        .eq('trainer_identity_id', requireUuid(trainerIdentityIdValue, 'trainerIdentityId'))
+        .eq('learner_identity_id', requireUuid(learnerIdentityIdValue, 'learnerIdentityId')).is('revoked_at', null);
+      if (result.error) throw dbError(result.error);
+      return { revoked: true };
+    },
+
     async assignCourse(identity, learnerIdentityIdValue, courseIdValue) {
-      const actor = await actorRecord(identity);
       const learnerIdentityId = requireUuid(learnerIdentityIdValue, 'learnerIdentityId');
       const courseId = requireUuid(courseIdValue, 'courseId');
+      if (await isScopedAssignmentAvailable?.()) {
+        return rpc('hub_assign_supported_course', { p_subject: identity.subjectId, p_target: learnerIdentityId, p_course: courseId });
+      }
+      const actor = await actorRecord(identity);
       if (!await trainerVisibilityResolver.canViewLearner({ actor, identity, learnerIdentityId, client })) {
         throw new HubError(404, 'HUB_LEARNER_NOT_FOUND', 'The learner was not found.');
       }

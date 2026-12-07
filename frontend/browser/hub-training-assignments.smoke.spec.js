@@ -1,3 +1,4 @@
+import { selectHubLanguage } from './hubProfileControls.js';
 import {test,expect} from '@playwright/test';
 const learner='10000000-0000-4000-8000-000000000001';
 const module='10000000-0000-4000-8000-000000000002';
@@ -27,7 +28,7 @@ async function fixture(page,role){
 }
 test('Capacitador assigns reinforcement with a visible reason and safely retries an uncertain save',async({page})=>{
  const state=await fixture(page,'TRAINER');state.failOnce=true;await page.goto('/hub#hub-coaching');
- await page.getByRole('button',{name:'Open coaching workspace',exact:true}).click();await page.getByRole('combobox',{name:'Participant',exact:true}).selectOption(learner);
+ await page.getByRole('button',{name:'Open coaching workspace',exact:true}).click();await page.locator(`[data-coaching-learner="${learner}"]`).click();
  await page.getByRole('button',{name:'Open targeted training',exact:true}).click();
  await page.getByRole('combobox',{name:'Assigned module',exact:true}).selectOption(module);
  await page.getByRole('textbox',{name:'Reason visible to the learner (omit private credentials)',exact:true}).fill('Review exact customer verification');
@@ -42,12 +43,12 @@ test('learner acknowledgment stays distinct from competency and exposes no assig
  await expect(page.getByRole('button',{name:'Create training assignment',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Confirm I reviewed this assignment',exact:true}).click();await expect(page.getByText('Review recorded. Competency has not been verified by this acknowledgment.',{exact:true})).toBeVisible();
  expect(state.writes).toHaveLength(1);expect(state.writes[0].path).toBe(`/api/hub/training-assignments/${assignment}/acknowledge`);expect(state.writes[0].body.expectedRevision).toBe(1);
- await page.getByRole('button',{name:'Español',exact:true}).click();await expect(page.getByText('Revisión registrada. Esta confirmación no verifica competencia.',{exact:true})).toBeVisible();
+ await selectHubLanguage(page, 'Español');await expect(page.getByText('Revisión registrada. Esta confirmación no verifica competencia.',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Verificar con evidencia posterior',exact:true})).toHaveCount(0);
 });
 test('HR can read targeted assignments without trainer controls',async({page})=>{
  const state=await fixture(page,'RRHH');state.rows=[row];await page.goto('/hub#hub-coaching');
- await page.getByRole('button',{name:'Open coaching workspace',exact:true}).click();await page.getByRole('combobox',{name:'Participant',exact:true}).selectOption(learner);await page.getByRole('button',{name:'Open targeted training',exact:true}).click();
+ await page.getByRole('button',{name:'Open coaching workspace',exact:true}).click();await page.locator(`[data-coaching-learner="${learner}"]`).click();await page.getByRole('button',{name:'Open targeted training',exact:true}).click();
  await expect(page.getByText('Review exact customer verification',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Create training assignment',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Cancel training assignment',exact:true})).toHaveCount(0);expect(state.writes).toHaveLength(0);
 });

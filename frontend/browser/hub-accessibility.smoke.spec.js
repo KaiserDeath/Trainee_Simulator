@@ -1,3 +1,4 @@
+import { openHubProfile } from './hubProfileControls.js';
 import {expect,test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -26,7 +27,7 @@ async function scan(page){
   expect(result.violations.map(({id,nodes})=>({id,targets:nodes.map(node=>node.target)}))).toEqual([]);
 }
 for(const role of ['ADMIN','TRAINER','RRHH','POSTULANTE'])test(`${role} Hub accessibility and 400-percent-equivalent reflow`,async({page})=>{
-  await fixture(page,role);await page.goto('/hub#/learn');await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
+  await fixture(page,role);await page.goto('/hub#/learn');await openHubProfile(page);await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
   await scan(page);
   await page.setViewportSize({width:320,height:900});await scan(page);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -39,20 +40,20 @@ for(const role of ['ADMIN','TRAINER','RRHH','POSTULANTE'])test(`${role} Hub acce
 
 test('keyboard skip link reaches the workspace and hidden tools do not receive focus',async({page})=>{
   await fixture(page,'TRAINER');await page.goto('/hub#/learn');
-  await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
-  await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'Skip to workspace',exact:true})).toBeFocused();await page.keyboard.press('Enter');
+  await openHubProfile(page);await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
+  const skip=page.getByRole('link',{name:'Skip to workspace',exact:true});await skip.focus();await page.keyboard.press('Enter');
   await expect(page.locator('#hub-main-content')).toBeFocused();
-  const curriculum=page.getByRole('link',{name:'Training content',exact:true});await curriculum.focus();await page.keyboard.press('Enter');
+  const curriculum=page.getByRole('link',{name:'Courses',exact:true});await curriculum.focus();await page.keyboard.press('Enter');
   for(let i=0;i<20;i++){await page.keyboard.press('Tab');expect(await page.evaluate(()=>Boolean(document.activeElement.closest('[hidden]')))).toBe(false);}
 });
 
 test('Hub remains usable with doubled text and reduced motion',async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});await fixture(page,'ADMIN');await page.goto('/hub#/learn');
-  await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
+  await openHubProfile(page);await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
   await page.evaluate(()=>{const sizes=[...document.querySelectorAll('.hub-light-theme, .hub-light-theme *')].map(element=>[element,parseFloat(getComputedStyle(element).fontSize)]);for(const [element,size] of sizes)element.style.fontSize=`${size*2}px`;});
   await page.setViewportSize({width:1280,height:900});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();await scan(page);
+  await openHubProfile(page);await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();await scan(page);
 });
 
 const attemptId='10000000-0000-4000-8000-000000000499';

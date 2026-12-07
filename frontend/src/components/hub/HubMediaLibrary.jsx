@@ -2,6 +2,7 @@ import {hubServerMessage} from '../../i18n/hubLocale';
 import {hubMessage} from '../../i18n/hubLocale';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
 import {useRef,useState} from 'react';
+import {useHubResource} from './useHubResource';
 import {getHubMediaLibrary,beginHubMediaUpload,transitionHubMedia} from '../../api/client';
 import HubMediaItem from './HubMediaItem';
 
@@ -9,9 +10,9 @@ const empty={key:'',title:'',altText:'',transcript:'',source:''};
 const types={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',pdf:'application/pdf',mp4:'video/mp4',webm:'video/webm'};
 export default function HubMediaLibrary({canEdit}){
   const {t} = useHubLocale();
-  const [assets,setAssets]=useState(null);const [form,setForm]=useState(empty);const [file,setFile]=useState(null);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [reason,setReason]=useState('');
+  const library=useHubResource('hub-assets',getHubMediaLibrary);const assets=library.data?.assets;const [form,setForm]=useState(empty);const [file,setFile]=useState(null);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [reason,setReason]=useState('');
   const retry=useRef(null);const fileInput=useRef(null);
-  const load=async()=>{setBusy(true);setNotice('');try{setAssets((await getHubMediaLibrary()).data.assets);}catch{setNotice(hubMessage("The private media library could not be loaded."));}finally{setBusy(false);}};
+
   const change=key=>event=>{setForm(current=>({...current,[key]:event.target.value}));retry.current=null;};
   const upload=async event=>{
     event.preventDefault();if(!file){setNotice(hubMessage("Choose a supported training file."));return;}if(file.size<1||file.size>25000000){setNotice(hubMessage("Choose a file between 1 byte and 25 MB."));return;}
@@ -22,12 +23,14 @@ export default function HubMediaLibrary({canEdit}){
       // Completion verifies the stored object even after an uncertain upload response.
       if(!result.alreadyUploaded){try{await fetch(result.uploadUrl,{method:'PUT',headers:{'content-type':mimeType,'x-upsert':'false','cache-control':'max-age=0'},body:file});}catch{/* Resolve the uncertain result through the authoritative completion check. */}}
       await transitionHubMedia(result.asset.id,'complete',{idempotencyKey:`${retry.current}:complete`});
-      setAssets((await getHubMediaLibrary()).data.assets);setForm(empty);setFile(null);if(fileInput.current)fileInput.current.value='';retry.current=null;setNotice(hubMessage("File stored privately. A different ADMIN must review publication."));
+      await library.refresh();setForm(empty);setFile(null);if(fileInput.current)fileInput.current.value='';retry.current=null;setNotice(hubMessage("File stored privately. A different ADMIN must review publication."));
     }catch(error){if(error?.response?.status===410)retry.current=null;setNotice(hubServerMessage(error?.response?.data?.error?.message||hubMessage("The training file could not be uploaded. Retry this upload."), hubMessage("The training file could not be uploaded. Retry this upload.")));}finally{setBusy(false);}
   };
-  const review=async(asset,command)=>{setBusy(true);setNotice('');try{await transitionHubMedia(asset.id,command,{reason,idempotencyKey:crypto.randomUUID()});setAssets((await getHubMediaLibrary()).data.assets);setNotice(hubMessage("Asset publication state updated."));}catch(error){setNotice(hubServerMessage(error?.response?.data?.error?.message||hubMessage("This media action could not be recorded."), hubMessage("This media action could not be recorded.")));}finally{setBusy(false);}};
+  const review=async(asset,command)=>{setBusy(true);setNotice('');try{await transitionHubMedia(asset.id,command,{reason,idempotencyKey:crypto.randomUUID()});await library.refresh();setNotice(hubMessage("Asset publication state updated."));}catch(error){setNotice(hubServerMessage(error?.response?.data?.error?.message||hubMessage("This media action could not be recorded."), hubMessage("This media action could not be recorded.")));}finally{setBusy(false);}};
   return <section className="hub-workspace-panel"><h2>{t("Private training media")}</h2><p>{t("Versioned images, PDFs and videos. Files stay private; lesson access uses expiring links. Images require alternative text and videos require a transcript.")}</p>
-    <button type="button" disabled={busy} onClick={load}>{assets?t("Refresh media library"):t("Open media library")}</button>{notice&&<p role="status">{t(notice)}</p>}
+    {library.busy&&!assets&&<p role="status">{t('Loading assets…')}</p>}
+    {library.error&&<p role="alert">{t('The private media library could not be loaded.')} <button type="button" onClick={library.refresh}>{t('Retry')}</button></p>}
+    {notice&&<p role="status">{t(notice)}</p>}
     {assets&&canEdit&&<form onSubmit={upload}><fieldset disabled={busy}><legend>{t("Upload a new asset version")}</legend>
       <label>{t("Resource code")}<input required pattern="[a-z][a-z0-9-]{2,99}" value={form.key} onChange={change('key')}/></label><label>{t("Asset title")}<input required maxLength={200} value={form.title} onChange={change('title')}/></label>
       <label>{t("Training file (25 MB maximum)")}<input ref={fileInput} required type="file" accept=".png,.jpg,.jpeg,.pdf,.mp4,.webm" onChange={event=>{setFile(event.target.files?.[0]||null);retry.current=null;}}/></label>

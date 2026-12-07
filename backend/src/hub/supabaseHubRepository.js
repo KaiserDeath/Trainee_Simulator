@@ -476,7 +476,7 @@ export function createSupabaseHubRepository({
       const learner = assertNoError(
         await client
           .from('hub_identities')
-          .select('id, display_name')
+          .select('id, display_name, username, status')
           .eq('id', learnerIdentityId)
           .maybeSingle()
       );
@@ -485,6 +485,8 @@ export function createSupabaseHubRepository({
       return {
         id: learner.id,
         displayName: learner.display_name,
+        username: learner.username ?? null,
+        status: learner.status,
         ...(await loadLearnerSnapshot(client, learner))
       };
     },

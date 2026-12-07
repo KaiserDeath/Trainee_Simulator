@@ -1,3 +1,4 @@
+import { openHubProfile, selectHubLanguage } from './hubProfileControls.js';
 import { expect, test } from '@playwright/test';
 
 const identity = {
@@ -151,7 +152,7 @@ test('submits username and password with CSRF when a session is required', async
   await page.getByRole('button', { name: 'Sign in' }).click();
 
   await expect(page.getByText('The username or password is incorrect.')).toBeVisible();
-  await expect(page.getByText('TRAINER and RRHH create Participant accounts; ADMIN creates TRAINER accounts. Email addresses are not used to sign in.')).toBeVisible();
+  await expect(page.getByText('Use the username supplied with your account.')).toBeVisible();
   expect(request.body).toEqual({ username: 'Jperez', password: 'Jperez' });
   expect(request.csrf).toBe('browser-test-csrf');
 });
@@ -181,6 +182,7 @@ test('renders assigned modules, prerequisites, and completes an article through 
   await page.goto('/hub#/learn');
 
   await expect(page.getByRole('heading', { name: 'Learning workspace', exact: true })).toBeVisible();
+  await openHubProfile(page);
   await expect(page.getByRole('button', { name: 'Español' })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Understanding the work' })).toBeVisible();
   await page.getByRole('button', { name: /Complete workflow orientation/ }).click();
@@ -214,7 +216,6 @@ test('POSTULANTE sees numerical scored results without detailed failure evidence
     submittedAttemptId = route.request().url().split('/').at(-2);
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ result: { submitted: true, score: 80 } }) });
   });
-  page.on('dialog', (dialog) => dialog.accept());
 
   await page.goto('/hub#/evaluations');
   await expect(page.getByRole('heading', { name: 'Checkpoint and readiness results' })).toBeVisible();
@@ -223,6 +224,10 @@ test('POSTULANTE sees numerical scored results without detailed failure evidence
   await expect(page.getByRole('button', { name: 'Start next attempt', exact: true })).toBeEnabled();
   await expect(page.getByText('SECRET_FAILURE_DETAIL')).toHaveCount(0);
   await page.getByRole('button', { name: 'Send latest result' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Send the 80% result?' });
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  expect(submittedAttemptId).toBeUndefined();
+  await dialog.getByRole('button', { name: 'Send latest result' }).click();
   await expect(page.getByText('Checkpoint 1 — Game Platforms result submitted.')).toBeVisible();
   expect(submittedAttemptId).toBe('10000000-0000-4000-8000-000000000499');
 });
@@ -616,7 +621,7 @@ test('Module 7 performs one Orion Stars withdrawal and approves the existing Bac
   expect(approvalRequest).toMatchObject({ action: 'APPROVED', accountId: 'orion-account-withdraw', amount: 25, gameActionExecuted: true });
 });
 
-test('ADMIN is limited to debugging and TRAINER account administration', async ({ page }) => {
+test('ADMIN can access account administration without a trainer workspace', async ({ page }) => {
   await page.route('**/api/hub/context', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -630,11 +635,11 @@ test('ADMIN is limited to debugging and TRAINER account administration', async (
   }));
   await page.route('**/api/hub/admin/accounts*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accounts: [] }) }));
 
-  await page.goto('/hub#/learn');
-  await expect(page.getByRole('heading', { name: 'TRAINER account administration' })).toBeVisible();
+  await page.goto('/hub#hub-people');
+  await expect(page.getByRole('heading', { name: 'User accounts' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Learner progress' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Participant management' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Español' }).click();
+  await selectHubLanguage(page, 'Español');
   await expect(page.getByText('Nombre provisional del producto — sujeto a validación de Trez')).toBeVisible();
   await expect(page.locator('.hub-app-shell')).toHaveAttribute('lang', 'es');
 });
@@ -674,16 +679,17 @@ test('ADMIN creates a TRAINER and displays a one-time random temporary password'
     });
   });
 
-  await page.goto('/hub#/learn');
+  await page.goto('/hub#hub-people');
   await page.getByRole('button',{name:'Create staff account',exact:true}).click();
-  await page.getByRole('region',{name:'TRAINER account administration'}).getByLabel('First name').fill('Juan');
-  await page.getByRole('region',{name:'TRAINER account administration'}).getByLabel('First surname').fill('Pérez');
+  const creation = page.getByRole('dialog', { name: 'Create staff account' });
+  await creation.getByLabel('First name').fill('Juan');
+  await creation.getByLabel('First surname').fill('Pérez');
   await page.getByRole('button', { name: 'Create account' }).click();
 
-  await expect(page.getByRole('status')).toHaveText('Account created. Username: Jperez. Temporary password: Fixture-random-password. Share it securely; it is shown only now.');
+  await expect(page.locator('.hub-account-created').getByRole('status')).toHaveText('Account created. Username: Jperez. Temporary password: Fixture-random-password. Share it securely; it is shown only now.');
   expect(createdAccount).toEqual({ firstName: 'Juan', surname: 'Pérez', roles: ['trainer'], preferredLocale: 'en' });
-  await expect(page.getByRole('cell', { name: 'Jperez' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Generate temporary password' })).toBeVisible();
+  await expect(page.getByText('Jperez', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reset password for Jperez' })).toBeVisible();
 });
 
 test('trainer can switch the progress view to Spanish', async ({ page }) => {
@@ -708,7 +714,7 @@ test('trainer can switch the progress view to Spanish', async ({ page }) => {
   await page.getByRole('link',{name:'Learner progress',exact:true}).click();
   await expect(page.getByRole('heading', { name: 'Learner progress' })).toBeVisible();
   await expect(page.getByText('Trainer view')).toBeVisible();
-  await page.getByRole('button', { name: 'Español' }).click();
+  await selectHubLanguage(page, 'Español');
   await expect(page.getByRole('heading', { name: 'Progreso de participantes' })).toBeVisible();
   await expect(page.getByText('Vista de capacitador')).toBeVisible();
   await expect(page.locator('.hub-app-shell')).toHaveAttribute('lang', 'es');
@@ -757,18 +763,19 @@ test('TRAINER manages all Participants, assigns a course, and saves advanced ass
   });
   await page.route('**/api/hub/assessment/report**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ attempts: [], statistics: { attempts: 3, passRate: 67, latestScore: 100, progressOverTime: [{ date: '2026-08-27', attempts: 3, passed: 2 }] } }) }));
 
-  await page.goto('/hub#/learn');
+  await page.goto('/hub#hub-management');
   await expect(page.getByRole('heading', { name: 'Participant management' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Jperez' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Jperez', exact: true })).toBeVisible();
+  await page.getByText('Manage learner', {exact:true}).click();
   await page.getByRole('button', { name: 'Assign', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Course assigned to Juan Pérez.');
   expect(assignedCourse).toEqual({ courseId: 'course-1' });
 
   await page.getByLabel('Search Participants', { exact: true }).fill('nobody');
   await expect(page.getByText('Search changes are not applied yet.')).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Jperez' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Jperez', exact: true })).toBeVisible();
   await page.getByLabel('Search Participants', { exact: true }).fill('jperez');
-  await expect(page.getByRole('cell', { name: 'Jperez' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Jperez', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Evaluations', exact:true }).click();
   await expect(page.getByRole('heading', { name: 'Participant management' })).not.toBeVisible();
   await page.getByLabel('Duration (minutes)').fill('45');
@@ -789,12 +796,12 @@ test('TRAINER manages all Participants, assigns a course, and saves advanced ass
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await clearRequest;
   await expect(page.getByLabel('Minimum score', { exact: true })).toHaveValue('');
-  await page.getByRole('link', { name: 'Learners', exact:true }).click();
+  await page.getByRole('link', { name: 'Team & Roles', exact:true }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: '../outputs/trainer-ux-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button',{name:'Workspace menu',exact:true}).click();
-  await expect(page.getByRole('link', { name: 'Learners', exact:true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Team & Roles', exact:true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: '../outputs/trainer-ux-mobile.png', fullPage: true });
 });
@@ -854,8 +861,8 @@ test('ADMIN does not request TRAINER Participant visibility', async ({ page }) =
   page.on('request', (request) => { if (request.url().includes('/api/hub/trainer/postulantes')) trainerVisibilityRequests += 1; });
   await page.route('**/api/hub/admin/accounts*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accounts: [] }) }));
 
-  await page.goto('/hub#/learn');
-  await expect(page.getByRole('heading', { name: 'TRAINER account administration' })).toBeVisible();
+  await page.goto('/hub#hub-people');
+  await expect(page.getByRole('heading', { name: 'User accounts' })).toBeVisible();
   expect(trainerVisibilityRequests).toBe(0);
 });
 
@@ -1017,6 +1024,7 @@ test('RRHH reads Hub completion and sanitized legacy failure reports without mut
   await expect(page.getByRole('cell', { name: 'Completed', exact: true })).toBeVisible();
   await expect(page.getByText('Unlinked legacy simulator session').first()).toBeVisible();
   await expect(page.getByText(/no Hub identity is inferred/i).first()).toBeVisible();
+  await openHubProfile(page);
   await expect(page.getByRole('button', { name: 'Español' })).toBeVisible();
   await expect(page.getByText('Assigned course')).toHaveCount(0);
 

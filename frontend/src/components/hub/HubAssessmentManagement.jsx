@@ -1,3 +1,6 @@
+import HubDirectorySearch from './HubDirectorySearch';
+import {HubFormError} from './HubUi';
+import {hubFormError} from './hubFormError';
 import {hubText} from '../../i18n/hubLocale';
 import {hubServerMessage} from '../../i18n/hubLocale';
 import {hubMessage} from '../../i18n/hubLocale';
@@ -7,7 +10,10 @@ import HubReportBreakdown from './HubReportBreakdown';
 import HubEvaluationPolicyEditor from './HubEvaluationPolicyEditor';
 import HubQuestionBank from './HubQuestionBank';
 import HubFormalEvidence from './HubFormalEvidence';
+import HubPasswordResetDialog from './HubPasswordResetDialog';
 import { useCallback, useEffect, useRef,useState } from 'react';
+import { KeyRound } from 'lucide-react';
+import { WorkspaceConfirm } from '../layout/WorkspaceDialog';
 
 import {
   assignHubCourse,
@@ -20,6 +26,7 @@ import {
   getHubPostulanteAccounts,
   getHubScoredEvaluationPolicies,
   reopenHubScoredEvaluation,
+  resetHubPostulantePassword,
   updateHubAssessmentSettings,
   updateHubPostulante,
   updateHubScoredEvaluationPolicy,
@@ -28,7 +35,7 @@ import {
 const OPERATION_TYPES = ['ADD CREDITS', 'WITHDRAW CREDITS', 'CREATE ACCOUNT', 'REFRESH BALANCE', 'RESET PASSWORD'];
 const emptyFilters = { postulanteId: '', from: '', to: '', status: '', result: '', scoreMin: '', scoreMax: '', operationType: '', category: '', game: '', failure: '', durationMin: '', durationMax: '', settingsRevision: '' };
 
-export default function HubAssessmentManagement({ canEditEvaluations = false, section, onOpenLearner }) {
+export default function HubAssessmentManagement({ canEditEvaluations = false, canResetPasswords = false, allowNewHire = false, section, onOpenLearner }) {
   const {locale,t} = useHubLocale();
   const [accounts, setAccounts] = useState([]);
   const [accountPage,setAccountPage]=useState(null);
@@ -40,12 +47,16 @@ export default function HubAssessmentManagement({ canEditEvaluations = false, se
   const [report, setReportData] = useState(null);
   const setReport=useCallback(data=>setReportData({...data,retrievedAt:new Date().toISOString()}),[]);
   const [evaluationPolicies, setEvaluationPolicies] = useState({ evaluations: [], gameFamilies: [], attemptSets: [], attempts: [], itemResults: [], reopenEvents: [] });
-  const [newAccount, setNewAccount] = useState({ firstName: '', surname: '' });
+  const [newAccount, setNewAccount] = useState({ firstName: '', surname: '', newHire: false });
   const [editingAccount,setEditingAccount]=useState(null);
+  const [resetTarget, setResetTarget] = useState(null);
+  const [deactivateTarget, setDeactivateTarget] = useState(null);
   const editFirstName=useRef(null);
   const editingId=editingAccount?.id;
   useEffect(()=>{if(editingId)editFirstName.current?.focus();},[editingId]);
   const [notice, setNotice] = useState('');
+  const [formError,setFormError]=useState(null);
+  const [directoryTime,setDirectoryTime]=useState(null);
   const [busy, setBusy] = useState(false);
   const [localWorkspace, setWorkspace] = useState('people');
   const workspace=section||localWorkspace;
@@ -59,7 +70,7 @@ export default function HubAssessmentManagement({ canEditEvaluations = false, se
     const [accountResponse, courseResponse, settingsResponse, reportResponse, policyResponse] = await Promise.all([
       getHubPostulanteAccounts(appliedAccountFilter), getHubAssignableCourses(), getHubAssessmentSettings(), workspace==='reports'?getHubAssessmentReport(filters):null, workspace==='evaluations'?getHubScoredEvaluationPolicies():null,
     ]);
-    setAccounts(accountResponse.data.postulantes || []);setAccountPage(accountResponse.data.page);
+    setAccounts(accountResponse.data.postulantes || []);setAccountPage(accountResponse.data.page);setDirectoryTime(new Date().toISOString());
     setCourses(courseResponse.data.courses || []);
     setSettings(settingsResponse.data.settings);
     if(reportResponse)setReport(reportResponse.data);
@@ -71,7 +82,7 @@ export default function HubAssessmentManagement({ canEditEvaluations = false, se
     Promise.all([getHubPostulanteAccounts({}), getHubAssignableCourses(), getHubAssessmentSettings()])
       .then(([accountResponse, courseResponse, settingsResponse]) => {
         if (!active) return;
-        setAccounts(accountResponse.data.postulantes || []);setAccountPage(accountResponse.data.page);
+        setAccounts(accountResponse.data.postulantes || []);setAccountPage(accountResponse.data.page);setDirectoryTime(new Date().toISOString());
         setCourses(courseResponse.data.courses || []);
         setSettings(settingsResponse.data.settings);
       })
@@ -88,11 +99,11 @@ export default function HubAssessmentManagement({ canEditEvaluations = false, se
   };
 
   useEffect(()=>{if(!section||(section==='reports'&&report))return;let active=true;const query=section==='reports'?getHubAssessmentReport(emptyFilters):section==='evaluations'?getHubScoredEvaluationPolicies():null;if(query){query.then(response=>{if(active){if(section==='reports')setReport(response.data);else setEvaluationPolicies(response.data);}}).catch(()=>{if(active)setNotice(hubMessage("This workspace could not be loaded."));}).finally(()=>{if(active)setBusy(false);});}return()=>{active=false;};},[section,report,setReport]);
-  const findAccounts=async(append=false)=>{setBusy(true);try{const response=await getHubPostulanteAccounts({... (append?appliedAccountFilter:{search:accountSearch,status:accountStatus==='all'?'':accountStatus}),cursor:append?accountPage?.nextCursor:undefined});setAccounts(current=>append?[...new Map([...current,...response.data.postulantes].map(row=>[row.id,row])).values()]:response.data.postulantes);setAccountPage(response.data.page);if(!append)setAppliedAccountFilter({search:accountSearch,status:accountStatus==='all'?'':accountStatus});}catch{setNotice(hubMessage("Accounts could not be loaded."));}finally{setBusy(false);}};
+  const findAccounts=async(append=false)=>{setBusy(true);try{const response=await getHubPostulanteAccounts({... (append?appliedAccountFilter:{search:accountSearch,status:accountStatus==='all'?'':accountStatus}),cursor:append?accountPage?.nextCursor:undefined});setAccounts(current=>append?[...new Map([...current,...response.data.postulantes].map(row=>[row.id,row])).values()]:response.data.postulantes);setAccountPage(response.data.page);setDirectoryTime(new Date().toISOString());if(!append)setAppliedAccountFilter({search:accountSearch,status:accountStatus==='all'?'':accountStatus});}catch{setNotice(hubMessage("Accounts could not be loaded."));}finally{setBusy(false);}};
   const create = async (event) => {
-    event.preventDefault(); setBusy(true); setNotice('');
-    try { const response = await createHubPostulante(newAccount); setNotice(hubMessage("Account created. Username: {0}. Temporary password: {1}. Share it securely; it is shown only now.", [response.data.identity.username, response.data.initialPassword])); setNewAccount({ firstName: '', surname: '' }); await load(); }
-    catch (error) { setNotice(hubServerMessage(error?.response?.data?.error?.message || hubMessage("The Postulante could not be created."), hubMessage("The Postulante could not be created."))); }
+    event.preventDefault(); setBusy(true); setNotice('');setFormError(null);
+    try { const response = await createHubPostulante(newAccount); setNotice(hubMessage("Account created. Username: {0}. Temporary password: {1}. Share it securely; it is shown only now.", [response.data.identity.username, response.data.initialPassword])); setNewAccount({ firstName: '', surname: '', newHire: false }); await load(); }
+    catch (error) { setFormError(hubFormError(error,"The Postulante could not be created.")); }
     finally { setBusy(false); }
   };
 
@@ -107,9 +118,8 @@ export default function HubAssessmentManagement({ canEditEvaluations = false, se
   };
 
   const deactivate = async (account) => {
-    if (!window.confirm(`Deactivate ${account.displayName}?`)) return;
-    setBusy(true);
-    try { await deactivateHubPostulante(account.id); setNotice(hubMessage("Postulante deactivated.")); await load(); }
+    setBusy(true); setNotice('');
+    try { await deactivateHubPostulante(account.id); setDeactivateTarget(null); setNotice(hubMessage("Postulante deactivated.")); await load(); }
     catch (error) { setNotice(hubServerMessage(error?.response?.data?.error?.message || hubMessage("The Postulante could not be deactivated."), hubMessage("The Postulante could not be deactivated."))); }
     finally { setBusy(false); }
   };
@@ -211,6 +221,18 @@ export default function HubAssessmentManagement({ canEditEvaluations = false, se
   const failureText = (failures) => Array.isArray(failures) && failures.length > 0 ? failures.join('; ') : '—';
 
   return <div className="hub-assessment-admin">
+    {workspace === 'people' && canResetPasswords && resetTarget && <HubPasswordResetDialog
+      account={resetTarget}
+      resetPasswordForAccount={resetHubPostulantePassword}
+      onClose={() => setResetTarget(null)}
+    />}
+    {workspace === 'people' && deactivateTarget && <WorkspaceConfirm
+      title={t('Deactivate {0}?', [deactivateTarget.displayName])}
+      description={t('The learner will lose access to the Training Hub.')}
+      dismissLabel={t('Cancel')} confirmLabel={t('Deactivate')} busyLabel={t('Working…')}
+      busy={busy} error={notice ? t(notice) : undefined}
+      onDismiss={() => { setDeactivateTarget(null); setNotice(''); }} onConfirm={() => deactivate(deactivateTarget)}
+    />}
     {!section&&<><header className="hub-workspace-header">
       <div><p className="hub-eyebrow">{t("Training administration")}</p><h2>{t("Trainer workspace")}</h2><p>{t("Manage people, configure evaluations, and review results in one place.")}</p></div>
       <div className="hub-workspace-summary"><strong>{accounts.filter((account) => account.status === 'active').length}</strong><span>{t("Active Postulantes")}</span></div>
@@ -227,7 +249,7 @@ export default function HubAssessmentManagement({ canEditEvaluations = false, se
     <section className="hub-admin-accounts" aria-labelledby="postulante-management-title">
       <p className="hub-eyebrow">{t("TRAINER / RRHH")}</p><h2 id="postulante-management-title">{t("Postulante management")}</h2>
       <button type="button" className="hub-secondary-button" ref={creationButton} aria-expanded={creating} onClick={()=>{setCreating(value=>!value);requestAnimationFrame(()=>creationInput.current?.focus());}}>{t("Create learner")}</button>
-      {creating&&<form className="hub-account-form" onSubmit={create}><label>{t("First name")}<input ref={creationInput} required value={newAccount.firstName} onChange={(event) => setNewAccount((value) => ({ ...value, firstName: event.target.value }))} /></label><label>{t("First surname")}<input required value={newAccount.surname} onChange={(event) => setNewAccount((value) => ({ ...value, surname: event.target.value }))} /></label><button className="hub-primary-button" disabled={busy}>{t("Create Postulante")}</button><button type="button" onClick={()=>{setCreating(false);requestAnimationFrame(()=>creationButton.current?.focus());}}>{t("Close")}</button></form>}
+      {creating&&<form className="hub-account-form" onSubmit={create}><HubFormError error={formError} prefix="learner-create"/><label>{t("First name")}<input ref={creationInput} id="learner-create-firstName" aria-label={t("First name")} aria-invalid={Boolean(formError?.fields.firstName)} aria-describedby={formError?.fields.firstName?"learner-create-firstName-error":undefined} required maxLength={120} value={newAccount.firstName} onChange={(event) => setNewAccount((value) => ({ ...value, firstName: event.target.value }))} />{formError?.fields.firstName&&<span className="hub-field-error" id="learner-create-firstName-error">{t(formError.fields.firstName)}</span>}</label><label>{t("First surname")}<input id="learner-create-surname" aria-label={t("First surname")} aria-invalid={Boolean(formError?.fields.surname)} aria-describedby={formError?.fields.surname?"learner-create-surname-error":undefined} required maxLength={120} value={newAccount.surname} onChange={(event) => setNewAccount((value) => ({ ...value, surname: event.target.value }))} />{formError?.fields.surname&&<span className="hub-field-error" id="learner-create-surname-error">{t(formError.fields.surname)}</span>}</label>{allowNewHire&&<label className="hub-studio-checkbox"><input type="checkbox" checked={newAccount.newHire} onChange={event=>setNewAccount(value=>({...value,newHire:event.target.checked}))}/>{t('Assign new-hire training')}</label>}<button className="hub-primary-button" disabled={busy}>{t("Create Postulante")}</button><button type="button" onClick={()=>{setCreating(false);requestAnimationFrame(()=>creationButton.current?.focus());}}>{t("Close")}</button></form>}
       {editingAccount&&<section className="hub-inline-account-editor" aria-labelledby="hub-edit-account-title">
         <h3 id="hub-edit-account-title">{t("Edit ")}{editingAccount.displayName}</h3>
         <p className="hub-readonly-note">{t("Changing a name preserves the login username, assigned courses and training history.")}</p>
@@ -238,15 +260,36 @@ export default function HubAssessmentManagement({ canEditEvaluations = false, se
           <button className="hub-secondary-button" type="button" disabled={busy} onClick={()=>setEditingAccount(null)}>{t("Cancel name edit")}</button>
         </form>
       </section>}
-      <form className="hub-directory-toolbar" onSubmit={event=>{event.preventDefault();void findAccounts();}}>
-        <label>{t("Search Postulantes")}<input type="search" placeholder={t("Name or username")} value={accountSearch} onChange={(event) => setAccountSearch(event.target.value)} /></label>
-        <label>{t("Account status")}<select value={accountStatus} onChange={(event) => setAccountStatus(event.target.value)}><option value="active">{t("Active")}</option><option value="">{t("All statuses")}</option><option value="deactivated">{t("Deactivated")}</option></select></label>
-        <p>{visibleAccounts.length}{t(" of ")}{accounts.length}{t(" Postulantes")}</p>
-      <button disabled={busy}>{t("Search directory")}</button></form>
-      {(accountSearch!==(appliedAccountFilter.search||'')||accountStatus!==(appliedAccountFilter.status??'active'))&&<p role="status">{t("Search changes are not applied yet.")}</p>}
-      {accountPage&&<p>{t("Loaded {0} of {1} matching accounts.",[accounts.length,accountPage.total])}</p>}
-      {accountPage?.nextCursor&&<button type="button" disabled={busy} onClick={()=>findAccounts(true)}>{t("Load more")}</button>}
-      <div className="hub-account-table-wrap hub-mobile-directory" tabIndex={0} role="region" aria-label={t("Table data")}><table className="hub-trainer-table"><thead><tr><th>{t("Username")}</th><th>{t("Full name")}</th><th>{t("Status")}</th><th>{t("Course assignment")}</th><th>{t("Actions")}</th></tr></thead><tbody>{visibleAccounts.map((account) => <tr key={account.id}><td data-label={t("Username")}>{account.username}</td><td data-label={t("Full name")}><button type="button" className="hub-record-link" onClick={()=>onOpenLearner?.(account.id)}>{account.displayName}</button></td><td data-label={t("Status")}>{t(account.status)}</td><td data-label={t("Course assignment")} className="hub-directory-actions"><select aria-label={t("Course for {0}", [account.displayName])} value={courseSelections[account.id] || courses[0]?.id || ''} onChange={(event) => setCourseSelections((current) => ({ ...current, [account.id]: event.target.value }))}>{courses.map((course) => <option value={course.id} key={course.id}>{t(course.title)}{course.is_provisional ? t(" (provisional)") : ''}</option>)}</select> <button type="button" onClick={() => assignCourse(account)} disabled={busy || account.status !== 'active' || courses.length === 0}>{t("Assign")}</button></td><td data-label={t("Actions")} className="hub-directory-actions"><button type="button" onClick={() => edit(account)} disabled={busy || account.status !== 'active'}>{t("Edit")}</button> <button type="button" onClick={() => deactivate(account)} disabled={busy || account.status !== 'active'}>{t("Deactivate")}</button></td></tr>)}{visibleAccounts.length === 0 && <tr><td colSpan="5" className="hub-empty-state">{t("No Postulantes match. Try another name or account status.")}</td></tr>}</tbody></table></div>
+      <HubDirectorySearch search={accountSearch} onSearch={setAccountSearch} status={accountStatus} onStatus={setAccountStatus} busy={busy} onSubmit={()=>findAccounts()} onMore={()=>findAccounts(true)} page={accountPage} count={accounts.length} retrievedAt={directoryTime} pending={accountSearch!==(appliedAccountFilter.search||'')||accountStatus!==(appliedAccountFilter.status??'active')}/>
+      <div className="hub-account-table-wrap hub-mobile-directory" tabIndex={0} role="region" aria-label={t("Table data")}>
+        <table className="hub-trainer-table">
+          <thead><tr><th>{t("Username")}</th><th>{t("Full name")}</th><th>{t("Status")}</th><th>{t("Actions")}</th></tr></thead>
+          <tbody>
+            {visibleAccounts.map((account) => <tr key={account.id}>
+              <td data-label={t("Username")}>{account.username}</td>
+              <td data-label={t("Full name")}><button type="button" className="hub-record-link" onClick={() => onOpenLearner?.(account.id)}>{account.displayName}</button></td>
+              <td data-label={t("Status")}>{t(account.status)}</td>
+              <td data-label={t("Actions")} className="hub-directory-actions">
+                {canResetPasswords && account.status === 'active' && account.username && account.canResetPassword !== false && <button
+                  type="button" className="work-button hub-account-reset-trigger"
+                  aria-label={t('Reset password for {0}', [account.username])}
+                  disabled={busy} onClick={() => setResetTarget(account)}
+                ><KeyRound size={17} aria-hidden="true" /> {t('Reset password')}</button>}
+                <details>
+                  <summary>{t("Manage learner")}</summary>
+                  <select aria-label={t("Course for {0}", [account.displayName])} value={courseSelections[account.id] || courses[0]?.id || ''} onChange={(event) => setCourseSelections((current) => ({ ...current, [account.id]: event.target.value }))}>
+                    {courses.map((course) => <option value={course.id} key={course.id}>{t(course.title)}{course.is_provisional ? t(" (provisional)") : ''}</option>)}
+                  </select>
+                  <button type="button" onClick={() => assignCourse(account)} disabled={busy || account.status !== 'active' || courses.length === 0}>{t("Assign")}</button>
+                  <button type="button" onClick={() => edit(account)} disabled={busy || account.status !== 'active'}>{t("Edit")}</button>
+                  <button type="button" onClick={() => { setNotice(''); setDeactivateTarget(account); }} disabled={busy || account.status !== 'active'}>{t("Deactivate")}</button>
+                </details>
+              </td>
+            </tr>)}
+            {visibleAccounts.length === 0 && <tr><td colSpan="4" className="hub-empty-state">{t("No Postulantes match. Try another name or account status.")}</td></tr>}
+          </tbody>
+        </table>
+      </div>
     </section>
 
     </div>

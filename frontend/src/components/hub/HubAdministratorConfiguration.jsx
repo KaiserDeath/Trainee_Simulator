@@ -12,10 +12,14 @@ export default function HubAdministratorConfiguration({ onSaved }) {
 
   useEffect(() => {
     let cancelled = false;
-    getHubAdministratorProfile().then(({ data }) => {
-      if (!cancelled) setProfile(data);
-    }).catch(() => {
-      if (!cancelled) setNotice(hubMessage("Administrator configuration could not be loaded."));
+    queueMicrotask(async () => {
+      if (cancelled) return;
+      try {
+        const { data } = await getHubAdministratorProfile();
+        if (!cancelled) setProfile(data);
+      } catch {
+        if (!cancelled) setNotice(hubMessage('Administrator configuration could not be loaded.'));
+      }
     });
     return () => { cancelled = true; };
   }, []);

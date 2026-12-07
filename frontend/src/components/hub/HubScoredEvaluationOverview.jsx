@@ -3,6 +3,7 @@ import {hubServerMessage} from '../../i18n/hubLocale';
 import {hubMessage} from '../../i18n/hubLocale';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { WorkspaceConfirm } from '../layout/WorkspaceDialog';
 
 import {
   getMyHubScoredEvaluations,
@@ -24,6 +25,7 @@ export default function HubScoredEvaluationOverview({onActiveChange}) {
   const [evaluations, setEvaluations] = useState([]);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [submission, setSubmission] = useState(null);
   const startKeys = useRef(new Map());
   const [activeAttemptId,setActiveAttemptId]=useState(null);
   useEffect(()=>{onActiveChange?.(Boolean(activeAttemptId));},[activeAttemptId,onActiveChange]);
@@ -54,13 +56,13 @@ export default function HubScoredEvaluationOverview({onActiveChange}) {
     finally { setBusy(false); }
   };
 
-  const submit = async (evaluation) => {
-    const latest = evaluation.attempts?.[0];
-    if (!latest || !window.confirm(`Send the ${latest.score}% result? This closes the evaluation and forfeits unused attempts.`)) return;
+  const submit = async () => {
+    const { attempt, title } = submission;
     setBusy(true); setNotice('');
     try {
-      await submitHubScoredEvaluationAttempt(latest.id);
-      setNotice(hubMessage("{0} result submitted.", [hubText(evaluation.title)]));
+      await submitHubScoredEvaluationAttempt(attempt.id);
+      setSubmission(null);
+      setNotice(hubMessage("{0} result submitted.", [hubText(title)]));
       await load();
     } catch (error) { setNotice(hubServerMessage(error?.response?.data?.error?.message || hubMessage("The result could not be submitted."), hubMessage("The result could not be submitted."))); }
     finally { setBusy(false); }
@@ -68,6 +70,13 @@ export default function HubScoredEvaluationOverview({onActiveChange}) {
 
   if(activeAttemptId)return <HubEvaluationRuntime key={activeAttemptId} attemptId={activeAttemptId} onReturn={async()=>{setActiveAttemptId(null);try{await load();}catch{setNotice(hubMessage("Checkpoint results could not be refreshed. Reload to see the recorded result."));}finally{requestAnimationFrame(()=>document.getElementById('postulante-evaluations-title')?.focus());}}}/>;
   return <section className="hub-scored-evaluations" aria-labelledby="postulante-evaluations-title">
+    {submission && <WorkspaceConfirm
+      title={t('Send the {0}% result?', [submission.attempt.score])}
+      description={t('Submitting closes the evaluation and forfeits any unused attempts.')}
+      dismissLabel={t('Cancel')} confirmLabel={t('Send latest result')} busyLabel={t('Working…')}
+      busy={busy} error={notice ? t(notice) : undefined}
+      onDismiss={() => { setSubmission(null); setNotice(''); }} onConfirm={submit}
+    />}
     <p className="hub-eyebrow">{t("Scored evaluations")}</p>
     <h2 id="postulante-evaluations-title" tabIndex={-1}>{t("Checkpoint and readiness results")}</h2>
     <p>{t("Each evaluation allows three attempts. You may send the latest numerical result after any completed attempt; attempt three is submitted automatically. Detailed failure evidence is available only to TRAINER and RRHH.")}</p>
@@ -82,12 +91,12 @@ export default function HubScoredEvaluationOverview({onActiveChange}) {
           : <p>{t("The evaluation policy and rubric remain hidden until TRAINER publishes this evaluation.")}</p>}
         {evaluation.attempts?.length > 0 && <ol className="hub-attempt-summary">{[...evaluation.attempts].sort((a, b) => a.attempt_in_set - b.attempt_in_set).map((attempt) => <li key={attempt.id}>{t("Attempt ")}{attempt.attempt_in_set}: {attemptLabel(attempt,t)}</li>)}</ol>}
         {available&&<p>{t('Duration')}: {evaluation.duration_minutes??'—'} {t('minutes')} · {t('Starting an attempt starts the timer. Opening this page does not.')}</p>}
-        {evaluation.canSubmit && <button className="hub-primary-button" type="button" disabled={busy} onClick={() => submit(evaluation)}>{t("Send latest result")}</button>}
+        {evaluation.canSubmit && latest && <button className="hub-primary-button" type="button" disabled={busy} onClick={() => { setNotice(''); setSubmission({ title: evaluation.title, attempt: latest }); }}>{t("Send latest result")}</button>}
         {latest?.status==='in_progress'&&<button className="hub-primary-button" type="button" disabled={busy} onClick={()=>setActiveAttemptId(latest.id)}>{t("Open assessment")}</button>}
         {available && evaluation.attemptSet?.status !== 'closed' && !latest?.status?.includes('in_progress') && <button className="hub-primary-button" type="button" disabled={busy || evaluation.attemptsRemaining === 0} onClick={() => start(evaluation)}>{t("Start next attempt")}</button>}
         {evaluation.requiresTrainerReopen && <p className="hub-inline-notice" role="status">{t("This evaluation is closed. TRAINER must reopen it before another set of three attempts is available.")}</p>}
       </article>;
     })}</div>
-    {notice && <p className="hub-page-notice" role="status">{t(notice)}</p>}
+    {notice && !submission && <p className="hub-page-notice" role="status">{t(notice)}</p>}
   </section>;
 }
