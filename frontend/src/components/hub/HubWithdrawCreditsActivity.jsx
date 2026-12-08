@@ -46,8 +46,8 @@ export default function HubWithdrawCreditsActivity({ activity, disabled, onCompl
     finally { setBusy(false); }
   };
   return <div className="hub-focused-balance">
-    <nav className="hub-game-tabs" aria-label={t("Game practice")}><span className="hub-game-tabs-label">{t("Game")}</span><div className="hub-game-tab-list" role="tablist" aria-label={t("Available games")}>
-      {tabs.map((game) => <button key={game.id} className={`hub-game-tab${game.id === 'orion-stars' ? ' is-active' : ''}`} type="button" role="tab" aria-selected={game.id === 'orion-stars'} disabled={disabled || game.status !== 'available'}><span>{t(game.label)}</span>{game.status !== 'available' && <small className="hub-game-tab-status">{t("Coming soon")}</small>}</button>)}
+    <nav className="hub-game-tabs" aria-label={t("Game practice")}><span className="hub-game-tabs-label">{t("Game")}</span><div className="hub-game-tab-list" role="group" aria-label={t("Available games")}>
+      {tabs.map((game) => <button key={game.id} className={`hub-game-tab${game.id === 'orion-stars' ? ' is-active' : ''}`} type="button" aria-pressed={game.id === 'orion-stars'} disabled={disabled || game.status !== 'available'}><span>{t(game.label)}</span>{game.status !== 'available' && <small className="hub-game-tab-status">{t("Coming soon")}</small>}</button>)}
     </div></nav>
     <div className="hub-focused-instructions"><h4>{t("What to do")}</h4><ol>{(activity.content?.instructions || []).map((item, index) => <li key={`${item}-${index}`}>{t(item)}</li>)}</ol></div>
     {!view && <button className="hub-primary-button" type="button" disabled={disabled || busy} onClick={start}>{busy ? t("Opening Orion Stars…") : t("Open focused Orion Stars Withdraw Credits view")}</button>}

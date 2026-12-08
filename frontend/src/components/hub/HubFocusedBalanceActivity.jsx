@@ -1,5 +1,6 @@
 import {hubMessage} from '../../i18n/hubLocale';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
+import {useHubContentText} from '../../i18n/HubContentContext';
 import { useMemo, useState } from 'react';
 
 import {
@@ -31,7 +32,7 @@ const gameTabsFor = (activity) => {
   });
 };
 
-const instructionsFor = (activity) => activity.content?.instructions || [
+const defaultInstructions = [
   'Open the focused game surface and locate the assigned player.',
   'Read the game-side Credit and Available Balance values.',
   'Enter those values in the Trez Backend update form.'
@@ -39,6 +40,9 @@ const instructionsFor = (activity) => activity.content?.instructions || [
 
 export default function HubFocusedBalanceActivity({ activity, disabled, onComplete }) {
   const {t} = useHubLocale();
+  const ct = useHubContentText();
+  const instructions = activity.content?.instructions;
+  const authoredInstructions = Array.isArray(instructions) ? instructions : [instructions].filter(Boolean);
   const [view, setView] = useState(null);
   const [selectedGame, setSelectedGame] = useState('orion-stars');
   const [selectedAccountId, setSelectedAccountId] = useState('');
@@ -76,11 +80,12 @@ export default function HubFocusedBalanceActivity({ activity, disabled, onComple
     setBusy(true);
     setError('');
     try {
-      await onComplete({
+      const saved = await onComplete({
         accountId: selectedAccount.id,
         observedCredit: Number(observedCredit),
         observedAvailableBalance: Number(observedAvailableBalance),
       });
+      if (saved === null) setError(hubMessage('The submitted values do not match the current game-side balance. Check both values and submit again.'));
     } catch (submitError) {
       setError(submitError?.response?.data?.error?.message || hubMessage("The observed balance could not be recorded."));
     } finally {
@@ -92,7 +97,7 @@ export default function HubFocusedBalanceActivity({ activity, disabled, onComple
     <div className="hub-focused-balance">
       <nav className="hub-game-tabs" aria-label={t("Game practice")}>
         <span className="hub-game-tabs-label">{t("Game")}</span>
-        <div className="hub-game-tab-list" role="tablist" aria-label={t("Available games")}>
+        <div className="hub-game-tab-list" role="group" aria-label={t("Available games")}>
           {gameTabs.map((game) => {
             const available = game.status === 'available';
             const active = selectedGame === game.id;
@@ -102,10 +107,7 @@ export default function HubFocusedBalanceActivity({ activity, disabled, onComple
                 id={`hub-game-tab-${game.id}`}
                 className={`hub-game-tab${active ? ' is-active' : ''}`}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                aria-controls={available ? `hub-game-panel-${game.id}` : undefined}
-                aria-label={`${game.label}${available ? '' : ' (coming soon)'}`}
+                aria-pressed={active}
                 disabled={disabled || !available}
                 onClick={() => {
                   if (available && !disabled) setSelectedGame(game.id);
@@ -122,7 +124,8 @@ export default function HubFocusedBalanceActivity({ activity, disabled, onComple
       <div className="hub-focused-instructions">
         <h4>{t("What to do")}</h4>
         <ol>
-          {instructionsFor(activity).map((instruction, index) => <li key={`${instruction}-${index}`}>{instruction}</li>)}
+          {(authoredInstructions.length ? authoredInstructions.map(ct) : defaultInstructions.map(instruction => t(instruction)))
+            .map((instruction, index) => <li key={index}>{instruction}</li>)}
         </ol>
       </div>
 
@@ -136,7 +139,6 @@ export default function HubFocusedBalanceActivity({ activity, disabled, onComple
         <>
           <section
             className="hub-game-surface"
-            id="hub-game-panel-orion-stars"
             aria-label={t("{0} balance page", [view.game])}
           >
             <header>

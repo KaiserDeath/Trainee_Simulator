@@ -7,7 +7,7 @@ import { createHubCsrfProtection } from '../../backend/src/auth/hubCsrf.js';
 import { readHubCookies, setHubSessionCookies } from '../../backend/src/auth/hubCookies.js';
 
 // Exercise the built app and actual cookie/CSRF helpers, without hosted credentials.
-test('production login uses same-origin API cookies and survives reload', async () => {
+test('production login refreshes a changed CSRF cookie and survives reload', async () => {
   const requests = [];
   let origin;
   let csrf;
@@ -62,11 +62,20 @@ test('production login uses same-origin API cookies and survives reload', async 
       const url = new URL(request.url());
       if (url.origin !== origin && (url.pathname.startsWith('/api/') || url.pathname.includes('socket.io'))) foreignRequests.push(request.url());
     });
-    await page.goto(`${origin}/hub`);
+    await page.goto(`${origin}/hub#/learn`);
     await page.getByLabel('Username', { exact: true }).fill('FixtureAdmin');
+    await page.getByLabel('Password', { exact: true }).fill('WrongPassword');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByText('The username or password is incorrect.', { exact: true }).waitFor();
+
+    const csrfCookie = (await page.context().cookies()).find((row) => row.name === 'trez_hub_csrf');
+    assert.ok(csrfCookie);
+    // Another tab can rotate the shared cookie while this page still has its previous token in memory.
+    await page.context().addCookies([{ ...csrfCookie, value: 'R'.repeat(43) }]);
     await page.getByLabel('Password', { exact: true }).fill('FixturePassword');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await page.getByRole('heading', { name: 'Courses', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Courses', exact: true }).waitFor({ timeout: 8000 });
+    assert.equal(new URL(page.url()).hash, '#/learn');
     await page.getByRole('link', { name: 'Team & Roles', exact: true }).click();
     await page.getByRole('heading', { name: 'User accounts', exact: true }).waitFor();
     await page.reload();
@@ -74,7 +83,7 @@ test('production login uses same-origin API cookies and survives reload', async 
     const cookie = (await page.context().cookies()).find((row) => row.name === 'trez_hub_access');
     assert.equal(cookie.httpOnly, true);
     assert.equal(cookie.sameSite, 'Lax');
-    assert.equal(requests.filter((row) => row.path === '/api/hub/auth/login').length, 1);
+    assert.equal(requests.filter((row) => row.path === '/api/hub/auth/login').length, 2);
     assert.deepEqual(foreignRequests, []);
   } finally {
     await browser?.close();

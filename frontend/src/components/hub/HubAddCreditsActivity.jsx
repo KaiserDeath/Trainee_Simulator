@@ -99,7 +99,7 @@ export default function HubAddCreditsActivity({ activity, disabled, onComplete }
     <div className="hub-focused-balance">
       <nav className="hub-game-tabs" aria-label={t("Game practice")}>
         <span className="hub-game-tabs-label">{t("Game")}</span>
-        <div className="hub-game-tab-list" role="tablist" aria-label={t("Available games")}>
+        <div className="hub-game-tab-list" role="group" aria-label={t("Available games")}>
           {gameTabs.map((game) => {
             const available = game.status === 'available';
             const active = selectedGame === game.id;
@@ -109,9 +109,7 @@ export default function HubAddCreditsActivity({ activity, disabled, onComplete }
                 id={`hub-game-tab-add-credits-${game.id}`}
                 className={`hub-game-tab${active ? ' is-active' : ''}`}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={`${game.label}${available ? '' : ' (coming soon)'}`}
+                aria-pressed={active}
                 disabled={disabled || !available}
               >
                 <span>{t(game.label)}</span>

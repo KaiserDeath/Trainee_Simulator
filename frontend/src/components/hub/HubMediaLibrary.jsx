@@ -8,18 +8,39 @@ import HubMediaItem from './HubMediaItem';
 
 const empty={key:'',title:'',altText:'',transcript:'',source:''};
 const types={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',pdf:'application/pdf',mp4:'video/mp4',webm:'video/webm'};
+const captionChoices=[['en','English captions (.vtt)'],['es','Spanish captions (.vtt)']];
+const mediaType = file => file?.type || types[file?.name.split('.').at(-1).toLowerCase()];
 export default function HubMediaLibrary({canEdit}){
   const {t} = useHubLocale();
   const library=useHubResource('hub-assets',getHubMediaLibrary);const assets=library.data?.assets;const [form,setForm]=useState(empty);const [file,setFile]=useState(null);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [reason,setReason]=useState('');
   const retry=useRef(null);const fileInput=useRef(null);
+  const [captionPicker,setCaptionPicker]=useState(0);
 
   const change=key=>event=>{setForm(current=>({...current,[key]:event.target.value}));retry.current=null;};
   const upload=async event=>{
     event.preventDefault();if(!file){setNotice(hubMessage("Choose a supported training file."));return;}if(file.size<1||file.size>25000000){setNotice(hubMessage("Choose a file between 1 byte and 25 MB."));return;}
-    const mimeType=file.type||types[file.name.split('.').at(-1).toLowerCase()];
+    const mimeType=mediaType(file);
+    const fields=new FormData(event.currentTarget);
     setBusy(true);setNotice('');retry.current ||= crypto.randomUUID();
     try{
-      const result=(await beginHubMediaUpload({...form,fileName:file.name,mimeType,size:file.size,idempotencyKey:retry.current})).data;
+      const captions={};
+      if(mimeType?.startsWith('video/')){
+        for(const [locale] of captionChoices){
+          const track=fields.get(`caption-${locale}`);
+          if(!(track instanceof File)||!track.name)continue;
+          if(!/\.vtt$/i.test(track.name)||!track.size||track.size>30000){
+            setNotice(hubMessage('Choose valid WebVTT caption files of up to 30 KB each.'));
+            return;
+          }
+          captions[locale]=await track.text();
+        }
+      }
+      const body={...form,fileName:file.name,mimeType,size:file.size,idempotencyKey:retry.current,...(Object.keys(captions).length>0&&{captions})};
+      if(Object.keys(captions).length&&new TextEncoder().encode(JSON.stringify(body)).length>100000){
+        setNotice(hubMessage('The transcript and captions exceed the upload limit together.'));
+        return;
+      }
+      const result=(await beginHubMediaUpload(body)).data;
       // Completion verifies the stored object even after an uncertain upload response.
       if(!result.alreadyUploaded){try{await fetch(result.uploadUrl,{method:'PUT',headers:{'content-type':mimeType,'x-upsert':'false','cache-control':'max-age=0'},body:file});}catch{/* Resolve the uncertain result through the authoritative completion check. */}}
       await transitionHubMedia(result.asset.id,'complete',{idempotencyKey:`${retry.current}:complete`});
@@ -33,8 +54,15 @@ export default function HubMediaLibrary({canEdit}){
     {notice&&<p role="status">{t(notice)}</p>}
     {assets&&canEdit&&<form onSubmit={upload}><fieldset disabled={busy}><legend>{t("Upload a new asset version")}</legend>
       <label>{t("Resource code")}<input required pattern="[a-z][a-z0-9-]{2,99}" value={form.key} onChange={change('key')}/></label><label>{t("Asset title")}<input required maxLength={200} value={form.title} onChange={change('title')}/></label>
-      <label>{t("Training file (25 MB maximum)")}<input ref={fileInput} required type="file" accept=".png,.jpg,.jpeg,.pdf,.mp4,.webm" onChange={event=>{setFile(event.target.files?.[0]||null);retry.current=null;}}/></label>
+      <label>{t("Training file (25 MB maximum)")}<input ref={fileInput} required type="file" accept=".png,.jpg,.jpeg,.pdf,.mp4,.webm" onChange={event=>{setFile(event.target.files?.[0]||null);setCaptionPicker(previous=>previous+1);retry.current=null;}}/></label>
       <label>{t("Alternative text for images")}<textarea maxLength={2000} value={form.altText} onChange={change('altText')}/></label><label>{t("Transcript for video")}<textarea maxLength={50000} value={form.transcript} onChange={change('transcript')}/></label>
+      {mediaType(file)?.startsWith('video/')&&<fieldset key={captionPicker} className="hub-video-caption-fields">
+        <legend>{t('Video captions (optional)')}</legend>
+        <p>{t('Add an English or Spanish WebVTT file up to 30 KB per language.')}</p>
+        {captionChoices.map(([locale,label])=><label key={locale}>{t(label)}
+          <input type="file" accept=".vtt,text/vtt" name={`caption-${locale}`} onChange={()=>{retry.current=null;}}/>
+        </label>)}
+      </fieldset>}
       <label>{t("Source and approval reference")}<textarea required minLength={5} maxLength={2000} value={form.source} onChange={change('source')}/></label><button type="submit">{t("Upload private asset")}</button>
     </fieldset></form>}
     {assets&&canEdit&&<label>{t("Media review reason")}<input minLength={5} maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)} disabled={busy}/></label>}

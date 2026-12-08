@@ -12,6 +12,20 @@ test('instruction editor accepts plain text and rejects execution-policy fields 
   }
 });
 
+test('balance readiness drafts preserve the ordered lab instructions', () => {
+  const instruction = {
+    instructions: ['Open the assigned practice.', 'Read both balances.'],
+    learningObjectives: ['Identify both balances.'],
+    keyPoints: ['Confirm the assigned player.'],
+  };
+  assert.deepEqual(validateInstruction({ title: 'Balance lab', instruction }).instruction, instruction);
+  assert.equal(validateInstruction({ title: 'Balance lab', instruction: { instructions: 'Read both balances.' } }).instruction.instructions, 'Read both balances.');
+  assert.throws(
+    () => validateInstruction({ title: 'Balance lab', instruction: { instructions: [{ label: 'Read both balances.' }] } }),
+    error => error.statusCode === 400
+  );
+});
+
 test('workspace role matrix rejects learner/private access, RRHH writes and trainer publication',async()=>{
   const calls=[];
   const service=new Proxy({}, {get:(_,key)=>async()=>{calls.push(key);return {};}});

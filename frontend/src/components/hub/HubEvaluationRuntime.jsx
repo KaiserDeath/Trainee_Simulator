@@ -4,6 +4,7 @@ import {useHubLocale} from '../../i18n/HubLocaleContext';
 import {questionStemText,questionChoiceText} from '../../i18n/hubContent';
 import {useEffect,useRef,useState} from 'react';
 import {commandHubEvaluation} from '../../api/client';
+import { HubKioskField } from './HubPracticeKiosk.jsx';
 
 const labels={CREATE_ACCOUNT:'Create Account',SEARCH_USER:'Search User',VERIFY_BALANCE:'Verify Balance',ADD_CREDITS:'Add Credits',WITHDRAW_CREDITS:'Withdraw Credits',REVIEW_TRANSACTION_RECORDS:'Review Transaction Records',RESET_PASSWORD_EDIT_INFORMATION:'Reset Password / Edit Information'};
 
@@ -27,11 +28,11 @@ export function HubPracticeActionForm({task,busy,execute,history}){
       {password&&<label>{t("Game password")}<input type="password" autoComplete="off" value={form.password} onChange={update('password')} maxLength={200}/></label>}
       {movement&&<label>{t("Credits")}<input type="number" step="any" value={form.amount} onChange={update('amount')}/></label>}
       {balance&&<label>{t("Observed game credit")}<input type="number" step="any" value={form.credit} onChange={update('credit')}/></label>}
-      {backend&&!backendMovement&&<label>{t("Kiosk")}<input value={form.kiosk} onChange={update('kiosk')} maxLength={200}/></label>}
+      {backend&&!backendMovement&&<HubKioskField game={task.game} value={form.kiosk} onChange={update('kiosk')}/>}
       {backend&&<><label>{t("Backend decision")}<select required value={form.decision} onChange={update('decision')}><option value="">{t("Select a decision")}</option><option value="APPROVED">{t("Approve")}</option><option value="CANCELLED">{t("Cancel")}</option></select></label><label>{t("Decision reason")}<input value={form.reason} onChange={update('reason')} maxLength={200}/></label></>}
       {customer&&<><label>{t("Response approach")}<select required value={form.responseCode} onChange={update('responseCode')}><option value="">{t("Select an approach")}</option><option value="recorded-outcome">{t("Explain the recorded outcome, reference and balance using verified evidence")}</option><option value="promise-success">{t("Promise success before checking the recorded outcome")}</option><option value="repeat-movement">{t("Repeat the game movement to resolve uncertainty")}</option></select></label><label>{t("Customer balance in response")}<input type="number" step="any" value={form.credit} onChange={update('credit')}/></label><label>{t("Operation reference in response")}<input value={form.reference} onChange={update('reference')}/></label></>}
-      {(review||reconciliation)&&<><button type="button" onClick={async()=>{const result=await history();if(result)setRows(result.history||[]);}}>{t("Game history")}</button><div className="hub-account-table-wrap" role="region" aria-label={t("Account transaction records")} tabIndex={0}><table><caption>{t("Account transaction records")}</caption><thead><tr>{review&&<th>{t("Reviewed")}</th>}<th>{t("Action")}</th><th>{t("Credits")}</th><th>{t("Time")}</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}>{review&&<td><input type="checkbox" aria-label={t("Reviewed record {0}", [row.id])} checked={selected.includes(row.id)} onChange={event=>setSelected(current=>event.target.checked?[...current,row.id]:current.filter(id=>id!==row.id))}/></td>}<td>{t(row.type)}</td><td>{row.amount}</td><td>{new Date(row.createdAt).toLocaleString(locale==='es'?'es-PE':'en-US')}</td></tr>)}</tbody></table></div></>}
-      <button type="submit">{t("Record action")}</button>
+      {(review||reconciliation)&&<><button className="hub-secondary-button" type="button" onClick={async()=>{const result=await history();if(result)setRows(result.history||[]);}}>{t("Game history")}</button><div className="hub-account-table-wrap" role="region" aria-label={t("Account transaction records")} tabIndex={0}><table><caption>{t("Account transaction records")}</caption><thead><tr>{review&&<th>{t("Reviewed")}</th>}<th>{t("Action")}</th><th>{t("Credits")}</th><th>{t("Time")}</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}>{review&&<td><input type="checkbox" aria-label={t("Reviewed record {0}", [row.id])} checked={selected.includes(row.id)} onChange={event=>setSelected(current=>event.target.checked?[...current,row.id]:current.filter(id=>id!==row.id))}/></td>}<td>{t(row.type)}</td><td>{row.amount}</td><td>{new Date(row.createdAt).toLocaleString(locale==='es'?'es-PE':'en-US')}</td></tr>)}</tbody></table></div></>}
+      <button className="hub-primary-button" type="submit">{t("Record action")}</button>
     </fieldset>
   </form>;
 }
@@ -68,7 +69,7 @@ export default function HubEvaluationRuntime({attemptId,onReturn}){
   return <section className="hub-workspace-panel" aria-labelledby="hub-formal-runtime-title">
     <h2 id="hub-formal-runtime-title" ref={heading} tabIndex={-1}>{t("Formal assessment")}</h2>
     {notice&&<p role="alert" ref={errorNotice} tabIndex={-1}>{t(notice)}</p>}
-    {locale==='es'&&contentTranslationIssues?.runtime&&<button type="button" disabled={busy} onClick={()=>execute('read')}>{t('Refresh content translations')}</button>}
+    {locale==='es'&&contentTranslationIssues?.runtime&&<button className="hub-secondary-button" type="button" disabled={busy} onClick={()=>execute('read')}>{t('Refresh content translations')}</button>}
     <p role="status" aria-live="polite" aria-atomic="true" id="hub-assessment-time-notice">{t(timeNotice)}</p>
     {!view&&!notice&&<p role="status">{t("Opening assigned assessment…")}</p>}
     {view?.status==='in_progress'&&<>
@@ -76,7 +77,7 @@ export default function HubEvaluationRuntime({attemptId,onReturn}){
       <p role="timer" aria-live="off" aria-label={t("Assessment time remaining")}>{expired?t("Time remaining: 0:00"):t("Time remaining: {0}:{1}", [Math.floor(remaining/60), String(remaining%60).padStart(2,'0')])}</p>
       {!view.theorySubmitted&&<form onSubmit={event=>{event.preventDefault();execute('theory',{answers});}}><fieldset disabled={busy||expired}><legend>{t("Theory")}</legend>
         {view.questions.map(question=><fieldset key={question.code}><legend>{questionStemText(locale,question,t)}</legend>{question.choices.map(choice=><label key={choice.id}><input required type="radio" name={question.code} value={choice.id} checked={answers[question.code]===choice.id} onChange={()=>setAnswers(current=>({...current,[question.code]:choice.id}))}/>{questionChoiceText(locale,question,choice,t)}</label>)}</fieldset>)}
-        <button type="submit">{t("Record theory responses")}</button>
+        <button className="hub-primary-button" type="submit">{t("Record theory responses")}</button>
       </fieldset></form>}
       {view.theorySubmitted&&<p>{t("Theory responses recorded.")}</p>}
       <p>{t("Practical actions recorded: ")}{view.completedActions} / {view.totalActions}</p>
@@ -84,6 +85,6 @@ export default function HubEvaluationRuntime({attemptId,onReturn}){
       {!view.task&&<p>{t("Practical actions recorded. Complete any remaining theory responses.")}</p>}
     </>}
     {view&&view.status!=='in_progress'&&<p role="status">{t("Result: ")}{view.score}% · {view.result==='successful'?t("Successful"):t("Unsuccessful")} · {view.status==='submitted'?t("Submitted"):t("Awaiting result submission")}</p>}
-    <button type="button" ref={returnButton} aria-describedby={expired?'hub-assessment-time-notice':undefined} disabled={busy} onClick={onReturn}>{t("Return to checkpoint results")}</button>
+    <button className="hub-secondary-button" type="button" ref={returnButton} aria-describedby={expired?'hub-assessment-time-notice':undefined} disabled={busy} onClick={onReturn}>{t("Return to checkpoint results")}</button>
   </section>;
 }

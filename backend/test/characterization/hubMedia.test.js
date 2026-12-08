@@ -4,6 +4,7 @@ import http from 'node:http';
 import express from 'express';
 import {createHubMediaRouter} from '../../src/routes/hubMediaRoutes.js';
 import {createHubMediaService} from '../../src/hub/hubMediaService.js';
+import {normalizeMediaCaptions} from '../../src/hub/hubMediaCaptions.js';
 import {validateInstruction} from '../../src/hub/hubWorkspaceService.js';
 
 test('media mutations remain ADMIN-only while access still passes through entitlement checks',async()=>{
@@ -24,6 +25,21 @@ test('private media is never signed before server entitlement succeeds',async()=
 test('lesson media references are bounded UUIDs and cannot become arbitrary URLs',()=>{
   const id='10000000-0000-4000-8000-000000000001';assert.deepEqual(validateInstruction({title:'Lesson',instruction:{mediaAssetIds:[id,id]}}).instruction.mediaAssetIds,[id]);
   for(const mediaAssetIds of ['https://external.example/file',['https://external.example/file'],Array.from({length:21},()=>id)])assert.throws(()=>validateInstruction({title:'Lesson',instruction:{mediaAssetIds}}),error=>error.statusCode===400);
+});
+
+test('caption validation accepts ordinary English and Spanish WebVTT tracks',()=>{
+  const en='WEBVTT\n\n1\n00:00.000 --> 00:01.000 align:start\nCheck the account.\n';
+  const es='WEBVTT\n\nNOTE Sample Spanish track\n\n00:00:00.000 --> 00:00:01.000\nComprueba la cuenta.\n';
+  assert.deepEqual(normalizeMediaCaptions({en:`\uFEFF${en.replaceAll('\n','\r\n')}`,es},'video/mp4'),{en,es});
+  assert.deepEqual(normalizeMediaCaptions(undefined,'video/webm'),{});
+});
+
+test('caption validation rejects malformed timing, unsupported languages, and captions on other media',()=>{
+  const cue='WEBVTT\n\n00:00.000 --> 00:01.000\nCheck the account.\n';
+  for(const captions of [{en:'Not a WebVTT file'},{en:cue.replace('00:01.000','00:00.000')},{en:cue+'x'.repeat(30001)},{fr:cue},{en:2}]){
+    assert.throws(()=>normalizeMediaCaptions(captions,'video/webm'),error=>error.statusCode===400);
+  }
+  assert.throws(()=>normalizeMediaCaptions({en:cue},'application/pdf'),error=>error.statusCode===400);
 });
 
 test('cached upload registration cannot reach the signer after authoritative expiry',async()=>{

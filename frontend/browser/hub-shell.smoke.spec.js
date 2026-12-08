@@ -157,6 +157,30 @@ test('submits username and password with CSRF when a session is required', async
   expect(request.csrf).toBe('browser-test-csrf');
 });
 
+test('sign-in retries a rejected CSRF token once and stops on an invalid password', async ({ page }) => {
+  let requests = 0;
+  const tokens = [];
+  await page.route('**/api/hub/context', route => route.fulfill({
+    status: 401,
+    json: { error: { message: 'Authentication is required.' } },
+  }));
+  await page.route('**/api/hub/auth/csrf', route => route.fulfill({
+    json: { csrfToken: `fixture-csrf-${++requests}` },
+  }));
+  await page.route('**/api/hub/auth/login', route => {
+    tokens.push(route.request().headers()['x-trez-csrf']);
+    return tokens.length === 1
+      ? route.fulfill({ status: 403, json: { error: { code: 'HUB_CSRF_REJECTED', message: 'The Hub CSRF token is missing or invalid.' } } })
+      : route.fulfill({ status: 401, json: { error: { message: 'The username or password is incorrect.' } } });
+  });
+  await page.goto('/hub');
+  await page.getByLabel('Username', { exact: true }).fill('Fixturelearner');
+  await page.getByLabel('Password', { exact: true }).fill('WrongFixturePassword');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByText('The username or password is incorrect.', { exact: true })).toBeVisible();
+  expect(tokens).toEqual(['fixture-csrf-1', 'fixture-csrf-2']);
+});
+
 test('renders assigned modules, prerequisites, and completes an article through the API', async ({ page }) => {
   let pathReadCount = 0;
   let completionRequest;
@@ -181,10 +205,11 @@ test('renders assigned modules, prerequisites, and completes an article through 
 
   await page.goto('/hub#/learn');
 
-  await expect(page.getByRole('heading', { name: 'Learning workspace', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Understanding the work', exact: true, level: 1 })).toBeVisible();
   await openHubProfile(page);
   await expect(page.getByRole('button', { name: 'Español' })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Understanding the work' })).toBeVisible();
+  await page.getByText('Course syllabus', { exact: true }).click();
   await page.getByRole('button', { name: /Complete workflow orientation/ }).click();
   await expect(page.getByText('Provisional learning content')).toBeVisible();
   await expect(page.getByText('Complete the listed prerequisites')).toBeVisible();
@@ -232,6 +257,80 @@ test('POSTULANTE sees numerical scored results without detailed failure evidence
   expect(submittedAttemptId).toBe('10000000-0000-4000-8000-000000000499');
 });
 
+test('the assigned checkpoint explains draft availability and links to the server-unlocked next module after submission', async ({page}) => {
+  const checkpoint = 'checkpoint-game-platforms';
+  const path = singleActivityPath(
+    {id:'module-9', code:'checkpoint', position:9, title:'Checkpoint module'},
+    {id:'checkpoint-activity', type:'article', title:'Game platforms checkpoint', content:{executionKind:'official_evaluation', evaluationCode:checkpoint}},
+  );
+  const respond = (route, data, status = 200) => route.fulfill({status, json:data});
+  let phase = 'draft';
+  let launches = 0;
+  await page.route('**/api/hub/context', route => respond(route, identity));
+  await page.route('**/api/hub/learning-path', route => {
+    const snapshot = structuredClone(path);
+    const [module] = snapshot.enrolments[0].modules;
+    const submitted = phase === 'submitted';
+    if (submitted) {
+      module.status = 'completed';
+      module.activities[0].status = 'completed';
+    }
+    snapshot.enrolments[0].modules.push({
+      id:'module-10', title:'Next practice', position:10, available:submitted, prerequisiteModuleIds:['module-9'],
+      activities:[{id:'next-activity', type:'article', title:'Next lesson', content:{body:'Next lesson instructions.'}}],
+    });
+    return respond(route, snapshot);
+  });
+  await page.route('**/api/hub/scored-evaluations', route => {
+    const attempted = ['running','scored','submitted'].includes(phase);
+    const status = phase === 'running' ? 'in_progress' : phase;
+    return respond(route, {evaluations:[
+      {id:'checkpoint-id', stable_code:checkpoint, title:'Checkpoint 1 — Game Platforms', position:1,
+        publication_status:phase === 'draft' ? 'draft' : 'published', is_provisional:false,
+        attemptsRemaining:attempted ? 2 : 3, canSubmit:phase === 'scored', theory_weight:20, practical_weight:80,
+        attempts:attempted ? [{id:'attempt-id', attempt_in_set:1, status, result_status:'successful', score:100}] : []},
+      {id:'other-id', stable_code:'other-checkpoint', title:'Unrelated checkpoint', position:2, publication_status:'draft'},
+    ]});
+  });
+  await page.route('**/scored-evaluations/checkpoint-id/attempts', route => {
+    launches++;
+    phase = 'running';
+    return respond(route, {attempt:{attemptId:'attempt-id'}}, 201);
+  });
+  await page.route('**/scored-evaluations/attempts/attempt-id/runtime/start', route => respond(route, {
+    status:'in_progress', expiresAt:new Date(Date.now() + 30 * 60 * 1000).toISOString(), theorySubmitted:false,
+    questions:[], completedActions:0, totalActions:1,
+  }));
+  await page.route('**/scored-evaluations/attempts/attempt-id/submit', route => {
+    phase = 'submitted';
+    return respond(route, {result:{submitted:true, score:100}});
+  });
+
+  await page.goto('/hub#/courses/course-1/modules/module-9?activity=checkpoint-activity');
+  await page.getByRole('link', {name:'View evaluation status'}).click();
+  await expect(page).toHaveURL(new RegExp('checkpoint=' + checkpoint + '$'));
+  await expect(page.getByText('Your trainer needs to publish this checkpoint before you can start an attempt.')).toBeVisible();
+  await expect(page.getByRole('heading', {name:'Unrelated checkpoint'})).toHaveCount(0);
+  await expect(page.getByRole('button', {name:'Start next attempt'})).toHaveCount(0);
+  expect(launches).toBe(0);
+
+  phase = 'published';
+  await page.reload();
+  await page.getByRole('button', {name:'Start next attempt'}).click();
+  await expect(page.getByRole('heading', {name:'Formal assessment', exact:true})).toBeFocused();
+  expect(launches).toBe(1);
+  await page.getByRole('button', {name:'Return to checkpoint results'}).click();
+  await expect(page.getByRole('button', {name:'Open assessment'})).toBeVisible();
+  await page.getByRole('button', {name:'Open assessment'}).click();
+  phase = 'scored';
+  await page.getByRole('button', {name:'Return to checkpoint results'}).click();
+  await page.getByRole('button', {name:'Send latest result'}).click();
+  await page.getByRole('dialog').getByRole('button', {name:'Send latest result'}).click();
+  await expect(page.getByText('Your official result is recorded.')).toBeVisible();
+  await page.getByRole('link', {name:'Next module'}).click();
+  await expect(page).toHaveURL(/modules\/module-10\?activity=next-activity$/);
+});
+
 test('POSTULANTE records theory and a game action without sending a client verdict',async({page})=>{
   const attemptId='10000000-0000-4000-8000-000000000499';let received;
   const respond=(route,data)=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(data)});
@@ -247,9 +346,9 @@ test('POSTULANTE records theory and a game action without sending a client verdi
   });
   await page.goto('/hub#/evaluations');await page.getByRole('button',{name:'Open assessment'}).click();
   await expect(page.getByRole('heading',{name:'Formal assessment',exact:true})).toBeVisible();
-  await page.screenshot({path:'../outputs/hub-formal-assessment-desktop.png',fullPage:true});
+  await page.screenshot({path:test.info().outputPath('hub-formal-assessment-desktop.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});
-  await page.screenshot({path:'../outputs/hub-formal-assessment-mobile.png',fullPage:true});
+  await page.screenshot({path:test.info().outputPath('hub-formal-assessment-mobile.png'),fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.getByRole('radio',{name:'Exact assigned player'}).check();await page.getByRole('button',{name:'Record theory responses'}).click();
   await expect(page.getByText('Theory responses recorded.')).toBeVisible();
@@ -271,7 +370,13 @@ test('completed mixed practice can be repeated without resetting learning or con
     if(stage===3)return respond(route,{runId,status:'completed',result:true,learningCompletionRecorded:false});
     return respond(route,{runId,status:'in_progress',completedActions:stage-1,totalActions:2,lastStageCorrect:stage===1?null:true,task:{action:stage===1?'ADD_CREDITS':'BACKEND_ADD_CREDITS',worldId,stage,game:'Orion Stars',identifier:'OS_Assess123',customerUsername:'AssessmentPlayer',credit:stage===1?100:150,availableBalance:20000,amount:50,operation:{id:'operation-fixture',type:'ADD CREDITS',amount:50,status:'PENDING'}}});
   });
-  await page.goto('/hub#/learn');await page.getByRole('button',{name:'Start another practice run'}).click();
+  await page.goto('/hub#/learn');
+  const startRun = page.getByRole('button', {name:'Start another practice run'});
+  await expect(startRun).toHaveClass('hub-primary-button');
+  const primaryBackground = await startRun.evaluate(button => getComputedStyle(button).backgroundColor);
+  await startRun.click();
+  await expect(page.getByRole('button', {name:'End this practice run'})).toHaveClass('hub-secondary-button');
+  await expect(page.getByRole('button', {name:'Record action'})).toHaveCSS('background-color', primaryBackground);
   await page.getByRole('textbox',{name:'Game ID',exact:true}).fill('OS_Assess123');await page.getByRole('spinbutton',{name:'Credits',exact:true}).fill('50');await page.getByRole('button',{name:'Record action'}).click();
   await page.getByRole('combobox',{name:'Backend decision',exact:true}).selectOption('APPROVED');await page.getByRole('textbox',{name:'Decision reason',exact:true}).fill('Verified the recorded movement');await page.getByRole('button',{name:'Record action'}).click();
   await expect(page.getByText('Practice completed successfully.')).toBeVisible();expect(commands.map(([command])=>command)).toEqual(['start','action','action']);
@@ -350,6 +455,29 @@ test('reuses an activity idempotency key after an uncertain completion response'
   expect(receivedKeys[1]).toBe(receivedKeys[0]);
 });
 
+test('refreshes the completion receipt without repeating a committed write', async ({ page }) => {
+  let writes = 0;
+  let reads = 0;
+  await page.route('**/api/hub/context', route => route.fulfill({json:identity}));
+  await page.route('**/api/hub/activities/article-1/complete', route => {
+    writes++;
+    return route.fulfill({json:{saved:true}});
+  });
+  await page.route('**/api/hub/learning-path', route => {
+    reads++;
+    if (reads === 2) return route.fulfill({status:503, json:{message:'Progress could not be loaded.'}});
+    const response = structuredClone(learningPath);
+    if (writes) response.enrolments[0].modules[0].activities[0].status = 'completed';
+    return route.fulfill({json:response});
+  });
+  await page.goto('/hub#/learn');
+  await page.getByRole('button', {name:'Mark article complete'}).click();
+  await expect(page.getByRole('alert').filter({hasText:'Progress could not be confirmed.'})).toBeVisible();
+  await page.getByRole('button', {name:'Refresh progress',exact:true}).click();
+  await expect(page.locator('[data-active-activity] .hub-activity-header').getByRole('status')).toHaveText('Completed');
+  expect(writes).toBe(1);
+});
+
 test('Module 3 rule lab fails closed without an approved game policy', async ({ page }) => {
   await page.route('**/api/hub/context', (route) => route.fulfill({
     status: 200,
@@ -402,10 +530,23 @@ test('Module 3 native rule lab submits only the server-assigned policy version a
   });
 
   await page.goto('/hub#/learn');
-  await page.getByLabel('Constructed identifier').fill('Tplayer1');
-  await page.getByRole('button', { name: 'Check identifier' }).click();
+  const input = page.getByLabel('Constructed identifier');
+  const check = page.getByRole('button', { name: 'Check identifier' });
+  const complete = page.getByRole('button', { name: 'Complete rule practice' });
+  await expect(check).toBeDisabled();
+  await input.fill('wrong');
+  await expect(check).toHaveClass('hub-primary-button');
+  await expect(check).toHaveCSS('border-top-width', '1px');
+  expect((await check.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await check.click();
+  await expect(page.getByText('Identifier does not match the assigned policy.')).toBeVisible();
+  await expect(complete).toBeDisabled();
+  await input.fill('Tplayer1');
+  await check.click();
   await expect(page.getByText('Identifier matches the assigned policy.')).toBeVisible();
-  await page.getByRole('button', { name: 'Complete rule practice' }).click();
+  await expect(check).toHaveClass('hub-secondary-button');
+  await expect(complete).toHaveClass('hub-primary-button');
+  await complete.click();
   await expect(page.getByText('Account ID Lab progress was saved.')).toBeVisible();
 
   expect(completionState).toEqual({
@@ -415,6 +556,192 @@ test('Module 3 native rule lab submits only the server-assigned policy version a
     answer: 'Tplayer1',
     validation: { correct: true, policyCorrect: true, valueCorrect: true },
   });
+});
+
+test('Module 3 linked account forms expose labeled fields and reflow through confirmation', async ({ page }) => {
+  const path = singleActivityPath(
+    { id: 'module-3', code: 'account-creation', position: 3, title: 'Account Creation' },
+    { id: 'linked-account', type: 'quick_simulation', position: 3, title: 'Create the linked training account',
+      status: 'not_started', content: { executionKind: 'account_creation' } },
+  );
+  let linkedAccount;
+  let confirmation;
+  let completed = false;
+  const practice = { customerUsername: 'PracticeAccount', game: 'Orion Stars', labVerified: true,
+    operation: { type: 'CREATE ACCOUNT', status: 'PENDING' } };
+  await page.route('**/api/hub/context', route => route.fulfill({ json: identity }));
+  await page.route('**/api/hub/learning-path', route => {
+    const response = structuredClone(path);
+    if (completed) response.enrolments[0].modules[0].activities[0].status = 'completed';
+    return route.fulfill({ json: response });
+  });
+  await page.route('**/api/hub/activities/linked-account/account-practice/start', route => route.fulfill({ json: practice }));
+  await page.route('**/api/hub/activities/linked-account/account-practice/create', route => {
+    linkedAccount = route.request().postDataJSON();
+    return route.fulfill({ json: { ...practice, account: { identifier: linkedAccount.identifier } } });
+  });
+  await page.route('**/api/hub/activities/linked-account/account-practice/confirm', route => {
+    confirmation = route.request().postDataJSON();
+    if (confirmation.password !== 'FixturePassword1') {
+      return route.fulfill({ status: 409, json: {
+        error: { code: 'HUB_ACCOUNT_CONFIRMATION_MISMATCH', message: 'Game ID, password and kiosk must match the created account.' },
+      } });
+    }
+    completed = true;
+    return route.fulfill({ json: { ...practice, account: { identifier: linkedAccount.identifier }, artifactId: 'confirmed-fixture' } });
+  });
+
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.goto('/hub#/courses/course-1/modules/module-3?activity=linked-account');
+  await page.getByRole('button', { name: 'Open linked Orion account practice' }).click();
+  const surface = page.getByRole('region', { name: 'Practice workspace' });
+  await expect(surface.getByRole('heading', { name: 'Orion Stars — Create player' })).toBeFocused();
+  const gameId = surface.getByLabel('Game ID', { exact: true });
+  const password = surface.getByLabel('Game password', { exact: true });
+  await expect(gameId).toHaveCSS('border-top-width', '1px');
+  await expect(password).toHaveCSS('border-top-width', '1px');
+  const desktopIdBox = await gameId.boundingBox();
+  const desktopPasswordBox = await password.boundingBox();
+  expect(desktopPasswordBox.x).toBeGreaterThan(desktopIdBox.x);
+  expect(desktopIdBox.height).toBeGreaterThanOrEqual(44);
+  await surface.screenshot({ path: test.info().outputPath('linked-account-desktop.png') });
+
+  await page.setViewportSize({ width: 320, height: 850 });
+  const phoneIdBox = await gameId.boundingBox();
+  const phonePasswordBox = await password.boundingBox();
+  expect(phonePasswordBox.x).toBe(phoneIdBox.x);
+  expect(phonePasswordBox.y).toBeGreaterThan(phoneIdBox.y + phoneIdBox.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await gameId.fill('OS_Practi123');
+  await password.fill('FixturePassword1');
+  await surface.getByRole('button', { name: 'Create player', exact: true }).click();
+
+  const source = surface.getByRole('region', { name: 'Orion Stars account details' });
+  const confirmationForm = surface.getByRole('group', { name: 'Confirm in Trez Backend' });
+  await expect(source.getByRole('heading')).toBeFocused();
+  expect((await source.boundingBox()).y).toBeLessThan((await confirmationForm.boundingBox()).y);
+  const createdId = surface.getByLabel('Created Game ID', { exact: true });
+  const createdPassword = surface.getByLabel('Created password', { exact: true });
+  const kiosk = surface.getByLabel('Kiosk', { exact: true });
+  await expect(kiosk).toHaveAccessibleDescription('OrionStars');
+  await expect(createdPassword).toHaveValue('FixturePassword1');
+  await expect(kiosk).toHaveCSS('border-top-width', '1px');
+  expect((await kiosk.boundingBox()).y).toBeGreaterThan((await createdPassword.boundingBox()).y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await surface.screenshot({ path: test.info().outputPath('linked-account-confirm-mobile.png') });
+  await page.setViewportSize({ width: 1440, height: 960 });
+  expect((await source.boundingBox()).x).toBeLessThan((await confirmationForm.boundingBox()).x);
+  await surface.screenshot({ path: test.info().outputPath('linked-account-confirm-desktop.png') });
+
+  await source.getByRole('button', { name: 'Copy created Game ID' }).click();
+  await expect(surface.getByText('Created Game ID copied.', { exact: true })).toBeVisible();
+  await createdId.press('Control+V');
+  await expect(createdId).toHaveValue('OS_Practi123');
+  await source.getByRole('button', { name: 'Copy kiosk' }).click();
+  await expect(surface.getByText('Kiosk copied.', { exact: true })).toBeVisible();
+  await kiosk.press('Control+V');
+  await expect(kiosk).toHaveValue('OrionStars');
+  await createdPassword.fill('WrongFixturePassword');
+  const confirm = surface.getByRole('button', { name: 'Confirm Backend request' });
+  await confirm.click();
+  await expect(surface.getByText('The Game ID and kiosk match. Re-enter the game password you chose when you created the player.')).toBeVisible();
+  await createdPassword.fill('FixturePassword1');
+  await confirm.click();
+  await expect(page.getByText('Create the linked training account progress was saved.')).toBeVisible();
+  expect(linkedAccount).toMatchObject({ identifier: 'OS_Practi123', password: 'FixturePassword1' });
+  expect(confirmation).toMatchObject({ identifier: 'OS_Practi123', password: 'FixturePassword1', kiosk: 'OrionStars' });
+});
+
+test('Module 8 password reset actions look like buttons and fields stay usable at 320px', async ({ page }) => {
+  const path = singleActivityPath(
+    { id: 'module-8', code: 'reset-password', position: 8, title: 'Reset Password' },
+    { id: 'reset-fixture', position: 3, type: 'quick_simulation', title: 'Reset the assigned password',
+      status: 'not_started', content: { executionKind: 'reset_current_account', mediaAssetIds: ['fixture-reset-guide'] } }
+  );
+  const practice = { game: 'Orion Stars', identifier: 'OS_Fixture321', operation: { type: 'RESET PASSWORD', status: 'PENDING' } };
+  const commands = [];
+  await page.route('**/api/hub/context', route => route.fulfill({ json: identity }));
+  await page.route('**/api/hub/learning-path', route => {
+    const response = structuredClone(path);
+    if (commands.includes('confirm')) response.enrolments[0].modules[0].activities[0].status = 'completed';
+    return route.fulfill({ json: response });
+  });
+  await page.route('**/api/hub/activities/reset-fixture/credential-practice/*', route => {
+    const command = new URL(route.request().url()).pathname.split('/').at(-1);
+    commands.push(command);
+    return route.fulfill({ json: { ...practice, resetPerformed: command !== 'start', confirmed: command === 'confirm' } });
+  });
+
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.goto('/hub#/courses/course-1/modules/module-8?activity=reset-fixture');
+  await expect(page.getByRole('link', { name: 'Back to catalog', exact: true })).toHaveCSS('text-decoration-line', 'underline');
+  const reference = page.getByRole('button', { name: 'Open training asset 1', exact: true });
+  await expect(reference).toHaveCSS('border-top-style', 'solid');
+  expect((await reference.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const open = page.getByRole('button', { name: 'Open assigned password reset practice' });
+  await expect(open).toHaveClass('hub-primary-button');
+  await expect(open).toHaveCSS('border-top-width', '1px');
+  expect((await open.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await open.press('Enter');
+
+  const surface = page.getByRole('region', { name: 'Practice workspace' });
+  const gameId = surface.getByLabel('Exact Game ID');
+  const password = surface.getByLabel('New game password');
+  await expect(gameId).not.toBeFocused();
+  await expect(gameId).toHaveCSS('border-top-width', '1px');
+  await expect(password).toHaveCSS('border-top-width', '1px');
+  expect((await gameId.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect((await password.boundingBox()).y).toBeGreaterThan((await gameId.boundingBox()).y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await gameId.fill('OS_Fixture321');
+  await password.fill('FixtureReset321');
+  const reset = surface.getByRole('button', { name: 'Reset game password', exact: true });
+  await expect(reset).toHaveClass('hub-primary-button');
+  await reset.click();
+
+  await expect(surface.getByRole('heading', { name: 'Backend — password reset confirmation' })).toBeVisible();
+  await surface.getByLabel('Password entered in the game').fill('FixtureReset321');
+  const kiosk = surface.getByLabel('Kiosk', {exact:true});
+  await expect(kiosk).toHaveAccessibleDescription('OrionStars');
+  await surface.getByRole('button', {name:'Copy kiosk',exact:true}).click();
+  await expect(surface.getByText('Kiosk copied.', {exact:true})).toBeVisible();
+  await kiosk.press('Control+V');
+  await expect(kiosk).toHaveValue('OrionStars');
+  const confirm = surface.getByRole('button', { name: 'Confirm Backend reset request' });
+  await expect(confirm).toHaveClass('hub-primary-button');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await confirm.click();
+  await expect(surface.getByText('Completed with server-verified game and Backend evidence.')).toBeVisible();
+  expect(commands).toEqual(['start', 'reset', 'confirm']);
+});
+
+test('Module 10 exception practice makes both evidence decisions visible without favoring either', async ({ page }) => {
+  const path = singleActivityPath(
+    { id: 'module-10', code: 'exceptional-advanced-operations', position: 10, title: 'Exceptional operations' },
+    { id: 'exception-fixture', type: 'quick_simulation', title: 'Review an exception', status: 'not_started',
+      content: { executionKind: 'exception_decision' } }
+  );
+  await page.route('**/api/hub/context', route => route.fulfill({ json: identity }));
+  await page.route('**/api/hub/learning-path', route => route.fulfill({ json: path }));
+  await page.route('**/api/hub/activities/exception-fixture/exception-practice/start', route => route.fulfill({ json: {
+    scenario: 'PENDING_RECONCILIATION', identifier: 'OS_Fixture321', amount: 5,
+    creditAtRequest: 25, credit: 25, status: 'PENDING', history: [],
+  } }));
+  await page.goto('/hub#/courses/course-1/modules/module-10?activity=exception-fixture');
+  const start = page.getByRole('button', { name: 'Start exception practice' });
+  await expect(start).toHaveClass('hub-primary-button');
+  await start.click();
+  const applied = page.getByRole('button', { name: 'It applied', exact: true });
+  const didNotApply = page.getByRole('button', { name: 'It did not apply', exact: true });
+  await expect(applied).toBeDisabled();
+  const reason = page.getByLabel('Evidence-based reason');
+  await expect(reason).toHaveCSS('border-top-style', 'solid');
+  await reason.fill('Compared the assigned account and its history.');
+  for (const decision of [applied, didNotApply]) {
+    await expect(decision).toBeEnabled();
+    await expect(decision).toHaveClass('hub-secondary-button');
+    await expect(decision).toHaveCSS('border-top-width', '1px');
+  }
 });
 
 test('Module 4 records application-controlled Ctrl+F and real paste evidence for the exact artifact target', async ({ page, context }) => {
@@ -458,7 +785,7 @@ test('Module 4 records application-controlled Ctrl+F and real paste evidence for
 
 test('Module 5 uses an embedded untimed Orion balance surface and submits the observed values to the Hub', async ({ page }) => {
   let refreshRequest;
-  let pathReads = 0;
+  let saved = false;
   const path = singleActivityPath(
     { id: 'module-5', code: 'refresh-balance', position: 5, title: 'Refresh Balance', summary: 'Focused balance practice.' },
     {
@@ -473,14 +800,25 @@ test('Module 5 uses an embedded untimed Orion balance surface and submits the ob
           { id: 'golden-dragon', label: 'Golden Dragon', status: 'not_ready' },
         ],
         instructions: ['Open the focused Orion Stars practice surface.', 'Read the game-side Credit and Available Balance values.'],
+        learningObjectives: ['Read both balances for the assigned player.'],
+        keyPoints: ['Check that the selected account matches the assignment.'],
       },
     }
   );
+  path.enrolments[0].modules.push({
+    id: 'module-6', title: 'Add Credits', position: 6, status: 'not_started', available: false,
+    prerequisiteModuleIds: ['module-5'],
+    activities: [{ id: 'add-credits-brief', title: 'Prepare to add credits', type: 'article', status: 'not_started', content: { paragraphs: ['Review the assigned workflow.'] } }],
+  });
   await page.route('**/api/hub/context', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(identity) }));
   await page.route('**/api/hub/learning-path', (route) => {
-    pathReads += 1;
     const response = structuredClone(path);
-    if (pathReads > 1) response.enrolments[0].modules[0].activities[0].status = 'completed';
+    if (saved) {
+      const [completedModule, nextModule] = response.enrolments[0].modules;
+      completedModule.status = 'completed';
+      completedModule.activities[0].status = 'completed';
+      nextModule.available = true;
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(response) });
   });
   let startRequests = 0;
@@ -495,29 +833,79 @@ test('Module 5 uses an embedded untimed Orion balance surface and submits the ob
   });
   await page.route('**/api/hub/activities/orion-refresh/focused-practice/refresh-balance', async (route) => {
     refreshRequest = route.request().postDataJSON();
+    if (refreshRequest.observedAvailableBalance !== 20000) {
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: {
+        code: 'HUB_BALANCE_OBSERVATION_MISMATCH',
+        message: 'The submitted values do not match the current game-side balance.',
+      } }) });
+    }
+    saved = true;
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ verified: true }) });
   });
 
   await page.goto('/hub#/learn');
+  await page.getByText('Course syllabus', { exact: true }).click();
   await page.getByRole('button', { name: /Refresh Balance/ }).click();
-  await expect(page.getByRole('tab', { name: 'Orion Stars' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tab', { name: /Vblink/ })).toBeDisabled();
-  await expect(page.getByRole('tab', { name: /Golden Dragon/ })).toBeDisabled();
+  const brief = page.getByRole('complementary', { name: 'Lab instructions' });
+  const surface = page.getByRole('region', { name: 'Practice workspace' });
+  const check = brief.getByRole('checkbox', { name: 'Check that the selected account matches the assignment.' });
+  const opener = surface.getByRole('button', { name: 'Open focused Orion Stars view' });
+  await expect(brief.getByText('Read both balances for the assigned player.')).toBeVisible();
+  await expect(brief.getByText('Completion is recorded after the Hub verifies both values.')).toBeVisible();
+  await check.focus();
+  await page.keyboard.press('Space');
+  await expect(check).toBeChecked();
+  expect(startRequests).toBe(0);
+  await check.uncheck();
+  await expect(opener).toBeEnabled();
+  await expect(brief.getByText('Read the game-side Credit and Available Balance values.')).toBeVisible();
+  await page.setViewportSize({width:1440,height:1000});
+  expect((await brief.boundingBox()).x).toBeLessThan((await surface.boundingBox()).x);
+  await brief.getByText('Lab briefing', { exact: true }).click();
+  expect((await brief.boundingBox()).x).toBe((await surface.boundingBox()).x);
+  await brief.getByText('Lab briefing', { exact: true }).click();
+  await page.setViewportSize({width:320,height:850});
+  await brief.getByText('Lab briefing', { exact: true }).click();
+  await expect(brief.getByText('Read the game-side Credit and Available Balance values.')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({width:1440,height:1000});
+  await brief.getByText('Lab briefing', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Orion Stars', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /Vblink.*Coming soon/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Golden Dragon.*Coming soon/ })).toBeDisabled();
   await page.evaluate(() => document.getElementById('hub-game-tab-vblink')?.click());
-  await expect(page.getByRole('tab', { name: 'Orion Stars' })).toHaveAttribute('aria-selected', 'true');
-  await page.getByRole('button', { name: 'Open focused Orion Stars view' }).click();
+  await expect(page.getByRole('button', { name: 'Orion Stars', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await opener.click();
   await expect(page.getByRole('region', { name: 'Orion Stars balance page' })).toBeVisible();
+  await page.locator('[data-active-activity]').screenshot({path:test.info().outputPath('lab-desktop.png')});
   expect(startRequests).toBe(1);
   await expect(page.getByText('This is a focused game surface. It does not start the timed simulator.')).toBeVisible();
   await page.getByLabel('Observed Credit').fill('100');
+  await page.getByLabel('Observed Available Balance').fill('19999');
+  await page.getByRole('button', { name: 'Update Trez Backend' }).click();
+  await expect(page.getByText('The submitted values do not match the current game-side balance.')).toBeVisible();
+  await expect(surface.getByRole('button', { name: 'Refresh progress' })).toHaveCount(0);
+  await expect(surface.getByRole('heading', { name: 'Practice completed' })).toHaveCount(0);
+  await expect(page.getByLabel('Observed Credit')).toHaveValue('100');
   await page.getByLabel('Observed Available Balance').fill('20000');
   await page.getByRole('button', { name: 'Update Trez Backend' }).click();
 
   await expect(page.getByText('Check the Orion Stars balance and update Trez Backend progress was saved.')).toBeVisible();
+  await expect(page.locator('[data-active-activity]').getByRole('status', { name: '' }).filter({ hasText: /^Completed$/ })).toBeVisible();
+  await expect(surface.getByRole('heading', { name: 'Practice completed' })).toBeFocused();
+  await expect(surface.getByText('The Hub verified the Credit and Available Balance you submitted.')).toBeVisible();
+  await expect(opener).toHaveCount(0);
   expect(refreshRequest).toMatchObject({
     accountId: 'orion-account-5', observedCredit: 100, observedAvailableBalance: 20000,
   });
   expect(refreshRequest.idempotencyKey).toEqual(expect.any(String));
+  const nextModule = page.getByRole('navigation', { name: 'Activity navigation' }).getByRole('link', { name: 'Next module' });
+  await expect(nextModule).toHaveAttribute('href', '#/courses/course-1/modules/module-6?activity=add-credits-brief');
+  await page.reload();
+  await expect(surface.getByText('The Hub recorded your practice completion.')).toBeVisible();
+  await nextModule.click();
+  await expect(page.getByRole('heading', { name: 'Prepare to add credits' })).toBeVisible();
+  expect(startRequests).toBe(1);
 });
 
 test('Module 6 reserves Add Credits, performs one game action, and approves the existing Backend movement', async ({ page }) => {
@@ -577,8 +965,9 @@ test('Module 6 reserves Add Credits, performs one game action, and approves the 
   });
 
   await page.goto('/hub#/learn');
+  await page.getByText('Course syllabus', { exact: true }).click();
   await page.getByRole('button', { name: 'Add Credits Available' }).click();
-  await expect(page.getByRole('tab', { name: /Vblink/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Vblink.*Coming soon/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Open focused Orion Stars Add Credits view' }).click();
   await expect(page.getByText('Customer balance after reservation')).toBeVisible();
   await expect(page.getByText('475')).toBeVisible();
@@ -606,8 +995,9 @@ test('Module 7 performs one Orion Stars withdrawal and approves the existing Bac
   await page.route('**/api/hub/activities/orion-withdraw-credits/focused-practice/withdraw-credits/redeem', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state(true)) }));
   await page.route('**/api/hub/activities/orion-withdraw-credits/focused-practice/withdraw-credits/approve', async (route) => { approvalRequest = route.request().postDataJSON(); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...state(true, true), completion: { activityStatus: 'completed' } }) }); });
   await page.goto('/hub#/learn');
+  await page.getByText('Course syllabus', { exact: true }).click();
   await page.getByRole('button', { name: 'Withdraw Credits Available' }).click();
-  await expect(page.getByRole('tab', { name: /Vblink/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Vblink.*Coming soon/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Open focused Orion Stars Withdraw Credits view' }).click();
   await expect(page.getByText('Customer balance at request')).toBeVisible();
   await page.getByRole('button', { name: 'Withdraw 25 credits in Orion Stars' }).click();
@@ -737,7 +1127,7 @@ test('trainer searches learner progress without changing course totals', async (
   await expect(progress.getByText('Search changes are not applied yet.')).toBeVisible();
   await page.getByLabel('Search learner progress').fill('');
   await expect(progress.getByRole('progressbar')).toHaveAttribute('value', '1');
-  await page.screenshot({ path: '../outputs/trainer-progress-desktop.png', fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('trainer-progress-desktop.png'), fullPage: true });
 });
 
 test('TRAINER manages all Participants, assigns a course, and saves advanced assessment settings', async ({ page }) => {
@@ -798,12 +1188,12 @@ test('TRAINER manages all Participants, assigns a course, and saves advanced ass
   await expect(page.getByLabel('Minimum score', { exact: true })).toHaveValue('');
   await page.getByRole('link', { name: 'Team & Roles', exact:true }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: '../outputs/trainer-ux-desktop.png', fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('trainer-ux-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button',{name:'Workspace menu',exact:true}).click();
   await expect(page.getByRole('link', { name: 'Team & Roles', exact:true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: '../outputs/trainer-ux-mobile.png', fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('trainer-ux-mobile.png'), fullPage: true });
 });
 
 test('trainer reports keep account histories separate and expose chronological attempt evidence', async ({ page }) => {
@@ -835,10 +1225,10 @@ test('trainer reports keep account histories separate and expose chronological a
   await page.getByText('By game', { exact: true }).click();
   await expect(page.locator('.hub-report-breakdowns').getByRole('cell', { name: '0%', exact: true })).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: '../outputs/trainer-reports-desktop.png', fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('trainer-reports-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: '../outputs/trainer-reports-mobile.png', fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('trainer-reports-mobile.png'), fullPage: true });
 });
 
 test('ADMIN does not request TRAINER Participant visibility', async ({ page }) => {

@@ -49,11 +49,11 @@ for(const role of ['ADMIN','TRAINER'])test(`${role} workspace uses readable ligh
   await expect(page.locator(role==='ADMIN'?'a[href="#hub-people"]':'a[href="#hub-management"]')).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('button',{name:'Open content catalog',exact:true})).toBeHidden();
   await expectReadableWorkspace(page);
-  await page.screenshot({path:`../outputs/hub-light-${role.toLowerCase()}-desktop.png`,fullPage:true});
+  await page.screenshot({path:test.info().outputPath(`hub-light-${role.toLowerCase()}-desktop.png`),fullPage:true});
   await page.setViewportSize({width:390,height:844});
   await expectReadableWorkspace(page);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-  await page.screenshot({path:`../outputs/hub-light-${role.toLowerCase()}-mobile.png`,fullPage:true});
+  await page.screenshot({path:test.info().outputPath(`hub-light-${role.toLowerCase()}-mobile.png`),fullPage:true});
   await page.getByRole('button',{name:'Workspace menu',exact:true}).click();
   await page.getByRole('link',{name:'Courses',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Courses',exact:true})).toBeVisible();
@@ -72,11 +72,11 @@ test('learner lessons use readable surfaces on desktop and mobile',async({page})
   await page.goto('/hub#/learn');
   await expect(page.getByRole('heading',{name:'Verification comes first'})).toBeVisible();
   await expectReadableWorkspace(page);
-  await page.screenshot({path:'../outputs/hub-light-learner-desktop.png',fullPage:true});
+  await page.screenshot({path:test.info().outputPath('hub-light-learner-desktop.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});
   await expectReadableWorkspace(page);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.screenshot({path:'../outputs/hub-light-learner-mobile.png',fullPage:true});
+  await page.screenshot({path:test.info().outputPath('hub-light-learner-mobile.png'),fullPage:true});
 });
 
 test('trainer can restore an active learner password directly from the mobile directory', async ({page}) => {
@@ -187,7 +187,7 @@ test('mobile trainer assigns a course and retries an inline name edit without lo
   await expect(page.getByText('Participant updated.',{exact:true})).toBeVisible();
   await expect(directory.getByText('Revised Learner',{exact:true})).toBeVisible();
   expect(patched).toEqual({firstName:'Revised',surname:'Learner'});
-  await page.screenshot({path:'../outputs/hub-mobile-learner-account-cards.png',fullPage:true});
+  await page.screenshot({path:test.info().outputPath('hub-mobile-learner-account-cards.png'),fullPage:true});
 });
 
 test('TRAINER creates a cohort and safely revises its date after reload',async({page})=>{
@@ -219,7 +219,7 @@ test('TRAINER creates a cohort and safely revises its date after reload',async({
   await page.getByRole('button',{name:'Save cohort',exact:true}).click();
   await expect(page.getByText(/December 15, 2026/)).toBeVisible();
   expect(submissions[1].expectedRevision).toBe(1);expect(submissions[1].learnerIds).toEqual([]);
-  await page.getByRole('region',{name:'Cohort management',exact:true}).screenshot({path:'../outputs/hub-cohorts-desktop.png'});
+  await page.getByRole('region',{name:'Cohort management',exact:true}).screenshot({path:test.info().outputPath('hub-cohorts-desktop.png')});
 });
 
 test('learner sees own cohort date on mobile without membership or assignment controls',async({page})=>{
@@ -232,7 +232,7 @@ test('learner sees own cohort date on mobile without membership or assignment co
   await expect(page.getByRole('button',{name:'Save cohort',exact:true})).toHaveCount(0);
   await expect(page.getByText('View cohort members',{exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-  await page.getByRole('region',{name:'My training groups',exact:true}).screenshot({path:'../outputs/hub-cohorts-mobile.png'});
+  await page.getByRole('region',{name:'My training groups',exact:true}).screenshot({path:test.info().outputPath('hub-cohorts-mobile.png')});
 });
 
 test('cohort dates follow the selected Hub language across browser locale and time zone',async({browser})=>{
@@ -303,7 +303,7 @@ for(const own of [true,false])test(`coaching retention ${own?'prevents self-appr
   await page.getByRole('button',{name:'Review disposal',exact:true}).click();
   const reason=page.getByRole('textbox',{name:'Brief reason (do not copy coaching text)',exact:true});await expect(reason).toBeFocused();await reason.fill('Independent review of eligibility completed');
   await expectReadableWorkspace(page);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-  await page.screenshot({path:'../outputs/hub-coaching-retention-mobile.png',fullPage:true});
+  await page.screenshot({path:test.info().outputPath('hub-coaching-retention-mobile.png'),fullPage:true});
   await page.getByRole('button',{name:'Approve and dispose',exact:true}).click();await expect(page.getByText('The retention action could not be recorded. Retry.',{exact:true})).toBeVisible();
   await expect(reason).toHaveValue('Independent review of eligibility completed');
   await page.getByRole('button',{name:'Approve and dispose',exact:true}).click();await expect(page.getByText('Retention action recorded.',{exact:true})).toBeVisible();
@@ -375,6 +375,44 @@ test('ADMIN attaches a published media version to a lesson draft',async({page})=
   await page.getByRole('button',{name:'Choose published training assets',exact:true}).click();await page.getByRole('checkbox',{name:'Approved guide · v2',exact:true}).check();
   await page.getByRole('textbox',{name:'Reason for change',exact:true}).fill('Attach the approved reference guide');await page.getByRole('button',{name:'Create new draft',exact:true}).click();
   await expect(page.getByText('Draft created. Submit it for review.')).toBeVisible();expect(draft.instruction.mediaAssetIds).toEqual([assetId]);
+});
+
+test('ADMIN drafts and previews balance objectives and readiness without editing the lab configuration', async ({ page }) => {
+  await staff(page, 'ADMIN');
+  const instructions = ['Open the assigned practice.', 'Read both balances.'];
+  const activity = {
+    id: activityId, module_id: 'module', title: 'Balance lab', activity_type: 'focused_practice',
+    content: { surface: 'balance', game: 'Orion Stars', instructions },
+  };
+  await page.route('**/api/hub/workspace/catalog', route => json(route, {
+    courses: [{ id: 'legacy-course', title: 'Foundations' }],
+    modules: [{ id: 'module', course_id: 'legacy-course', title: 'Refresh Balance' }],
+    activities: [activity],
+  }));
+  let draft;
+  let versions = [];
+  await page.route('**/api/hub/workspace/activities/*/versions', route => {
+    if (route.request().method() !== 'POST') return json(route, { versions });
+    draft = route.request().postDataJSON();
+    const contentVersion = { id: 'balance-version', version_number: 1, locale: 'en', status: 'draft', content: { title: draft.title, instruction: draft.instruction } };
+    versions = [contentVersion];
+    return json(route, { contentVersion });
+  });
+  await page.goto('/hub#/learn');
+  await page.getByRole('link', { name: 'Courses', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit lessons', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Activity', exact: true }).selectOption(activityId);
+  await page.getByRole('textbox', { name: 'Learning objectives (one per line)' }).fill('Identify both balances.');
+  await page.getByRole('textbox', { name: 'Readiness checks (one per line)' }).fill('Confirm the assigned player.\nRecognize both values.');
+  await page.getByRole('textbox', { name: 'Reason for change', exact: true }).fill('Prepare learners for the balance lab');
+  await page.getByRole('button', { name: 'Create new draft', exact: true }).click();
+  await expect(page.getByText('Draft created. Submit it for review.')).toBeVisible();
+  expect(draft.instruction).toMatchObject({ instructions, learningObjectives: ['Identify both balances.'], keyPoints: ['Confirm the assigned player.', 'Recognize both values.'] });
+  expect(draft.instruction).not.toHaveProperty('surface');
+  expect(draft.instruction).not.toHaveProperty('game');
+  await page.getByText('Preview version', { exact: true }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: /^Confirm the assigned player\.$/ })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: /^Identify both balances\.$/ })).toBeVisible();
 });
 
 test('reports and audit policies load on demand and CSV exports the applied report filters',async({page})=>{

@@ -28,10 +28,10 @@ export default function HubMixedPracticeActivity({activity,busy:parentBusy,onCom
     {view?.status==='in_progress'?<><p>{t("Actions recorded: ")}{view.completedActions} / {view.totalActions}</p>
       {view.lastStageCorrect!==null&&<p role="status">{view.lastStageCorrect?t("The previous action matched the assigned operation."):t("The previous action did not match. Review the player, amount and histories before your next decision.")}</p>}
       {view.task&&<HubPracticeActionForm key={`${view.runId}:${view.completedActions}`} task={view.task} busy={busy||parentBusy} execute={execute} history={()=>execute('history')}/>}
-      <button type="button" disabled={busy||parentBusy} onClick={()=>execute('abandon')}>{t("End this practice run")}</button>
+      <button className="hub-secondary-button" type="button" disabled={busy||parentBusy} onClick={()=>execute('abandon')}>{t("End this practice run")}</button>
     </>:view&&<>
       {view.status!=='not_started'&&<p>{view.result?t("Practice completed successfully."):t("This run is saved. Start another run to practice again.")}</p>}
-      <button type="button" disabled={busy||parentBusy} onClick={()=>execute('start')}>{view.status==='not_started'?t("Start mixed practice"):t("Start another practice run")}</button>
+      <button className="hub-primary-button" type="button" disabled={busy||parentBusy} onClick={()=>execute('start')}>{view.status==='not_started'?t("Start mixed practice"):t("Start another practice run")}</button>
     </>}
   </section>;
 }

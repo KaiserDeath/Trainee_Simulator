@@ -340,7 +340,7 @@
   background: rgba(5, 17, 26, 0.4);
 }
 
-.hub-module-metadata h3 {
+.hub-module-metadata h2 {
   margin: 0 0 8px;
   color: #f2f7fa;
   font-size: 0.78rem;
@@ -412,7 +412,7 @@
   gap: 16px;
 }
 
-.hub-activity-header h3 {
+.hub-activity-header h2 {
   margin: 6px 0 0;
   color: #f4f8fb;
   font-size: 1.2rem;
@@ -1007,7 +1007,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid #9fb1c3;
   border-radius: 8px;
   background: #f7fafc;
@@ -1019,7 +1019,7 @@
   padding: 8px 14px;
 }
 
-.hub-game-tab:hover:not(:disabled) {
+.hub-game-tab:hover:not(.is-active, :disabled) {
   border-color: #007dce;
   background: #edf8ff;
 }
@@ -1030,8 +1030,8 @@
 }
 
 .hub-game-tab.is-active {
-  border-color: #007dce;
-  background: #007dce;
+  border-color: #005b94;
+  background: #005b94;
   color: #fff;
 }
 

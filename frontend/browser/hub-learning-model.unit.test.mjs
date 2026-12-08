@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {courseKey, learnerRoute, moduleHref, normaliseLearningPaths, nextLearningModule} from '../src/components/hub/hubLearningModel.js';
+import {courseKey, learnerRoute, moduleHref, normaliseLearningPaths, nextLearningModule, studioLessonHref} from '../src/components/hub/hubLearningModel.js';
 import {hubActivityHandler, HUB_MODULE_CONTRACT_VERSION} from '../src/components/hub/hubModuleContract.js';
 
 test('every active enrollment keeps its course, prerequisites and independent progress', () => {
@@ -14,9 +14,20 @@ test('every active enrollment keeps its course, prerequisites and independent pr
 test('module links round-trip exact IDs and malformed/foreign routes do not fall through to learning',()=>{
   const path={course:{id:'course / ?'}};const module={id:'module #%'};
   assert.deepEqual(learnerRoute(moduleHref(path,module)),{kind:'module',course:'course / ?',module:'module #%'});
+  assert.deepEqual(learnerRoute(moduleHref(path,module,'activity +/?&')), {kind:'module',course:'course / ?',module:'module #%',activity:'activity +/?&'});
   assert.equal(learnerRoute('#/courses/%zz/modules/x').kind,'missing');
   assert.equal(learnerRoute('#/unknown').kind,'missing');assert.equal(learnerRoute('#hub-learning').kind,'learn');
   assert.deepEqual(learnerRoute('#/catalog?q=saldo&course=second&state=locked'),{kind:'catalog',query:'saldo',course:'second',state:'locked'});
+});
+test('resume prefers a started, available module over an earlier untouched module', () => {
+  const paths = [{modules:[{id:'untouched'}, {id:'locked', locked:true, status:'in_progress'}]},
+    {modules:[{id:'started', activities:[{status:'completed'}, {status:'assigned'}]}]}];
+  assert.equal(nextLearningModule(paths).module.id, 'started');
+});
+test('Studio links round-trip the release and lesson and reject malformed release IDs', () => {
+  assert.deepEqual(learnerRoute(studioLessonHref('release / %')), {kind:'studio',release:'release / %'});
+  assert.deepEqual(learnerRoute(studioLessonHref('release-v1', 'lesson +/?&')), {kind:'studio',release:'release-v1',lesson:'lesson +/?&'});
+  assert.equal(learnerRoute('#/studio/releases/%zz').kind, 'missing');
 });
 test('empty or withdrawn training never invents a next module',()=>{
   assert.deepEqual(normaliseLearningPaths({enrolments:[]}),[]);

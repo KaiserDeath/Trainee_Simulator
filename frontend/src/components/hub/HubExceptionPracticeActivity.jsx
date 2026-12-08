@@ -16,9 +16,9 @@ export default function HubExceptionPracticeActivity({activity,disabled,onComple
     }catch(error){setNotice(hubServerMessage(error?.response?.data?.error?.message||hubMessage("The exception practice could not complete this action."), hubMessage("The exception practice could not complete this action.")));}finally{setBusy(false);}
   };
   const reconcile=context?.scenario==='PENDING_RECONCILIATION';
-  return <div className="hub-workspace-form">
+  return <div className="hub-workspace-panel">
     <p>{t("Inspect the game evidence before deciding. Do not repeat an already-applied movement or operate a pending reconciliation.")}</p>
-    {(!context||context.result===false)&&<button type="button" disabled={busy||disabled} onClick={()=>{pending.current=null;setReason('');act('start');}}>{context?t("Try another practice case"):t("Start exception practice")}</button>}
+    {(!context||context.result===false)&&<button className="hub-primary-button" type="button" disabled={busy||disabled} onClick={()=>{pending.current=null;setReason('');act('start');}}>{context?t("Try another practice case"):t("Start exception practice")}</button>}
     {notice&&<p role="status">{t(notice)}</p>}
     {context&&<>
       <dl><div><dt>{t("Scenario")}</dt><dd>{context.scenario.replaceAll('_',' ')}</dd></div><div><dt>{t("Exact player")}</dt><dd>{context.identifier}</dd></div><div><dt>{t("Requested credits")}</dt><dd>{context.amount}</dd></div><div><dt>{t("Game credit at request / current")}</dt><dd>{context.creditAtRequest} / {context.credit}</dd></div></dl>
@@ -26,8 +26,10 @@ export default function HubExceptionPracticeActivity({activity,disabled,onComple
       {context.history.length===0&&<p>{t("No matching game action is recorded.")}</p>}
       {context.status==='PENDING'&&<fieldset disabled={busy||disabled}>
         <legend>{t("Backend decision")}</legend><label>{t("Evidence-based reason")}<textarea required maxLength={1000} value={reason} onChange={event=>{setReason(event.target.value);pending.current=null;}}/></label>
-        <button type="button" disabled={!reason.trim()} onClick={()=>act('answer','APPROVED')}>{reconcile?t("It applied"):t("Approve existing movement")}</button>
-        <button type="button" disabled={!reason.trim()} onClick={()=>act('answer','CANCELLED')}>{reconcile?t("It did not apply"):t("Cancel movement")}</button>
+        <div className="hub-inline-actions">
+          <button className="hub-secondary-button" type="button" disabled={!reason.trim()} onClick={()=>act('answer','APPROVED')}>{reconcile?t("It applied"):t("Approve existing movement")}</button>
+          <button className="hub-secondary-button" type="button" disabled={!reason.trim()} onClick={()=>act('answer','CANCELLED')}>{reconcile?t("It did not apply"):t("Cancel movement")}</button>
+        </div>
       </fieldset>}
     </>}
   </div>;

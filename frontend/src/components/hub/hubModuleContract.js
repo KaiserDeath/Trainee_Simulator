@@ -9,6 +9,9 @@ const executionHandlers = Object.freeze({
 });
 const typeHandlers = Object.freeze({article: 'article', checklist: 'checklist', acknowledgement: 'acknowledgement', interactive_rule_lab: 'ruleLab'});
 const surfaceHandlers = Object.freeze({balance: 'balance', add_credits: 'addCredits', withdraw_credits: 'withdrawCredits'});
+const practiceHandlers = new Set(['account', 'password', 'exception', 'mixed', 'ruleLab', 'balance', 'addCredits', 'withdrawCredits', 'search']);
+
+export const isHubPracticeHandler = handler => practiceHandlers.has(handler);
 
 export function hubActivityHandler(activity) {
   const content = activity?.content || {};

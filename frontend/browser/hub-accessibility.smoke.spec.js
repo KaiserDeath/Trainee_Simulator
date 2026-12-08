@@ -83,6 +83,24 @@ test('assessment keyboard transitions and readable retry errors retain entered d
   await expect(page.getByRole('heading',{name:'Formal assessment',exact:true})).toBeFocused();await expect(page.getByText('Practical actions recorded: 1 / 7')).toBeVisible();expect(writes[0].idempotencyKey).toBe(writes[1].idempotencyKey);
 });
 
+test('the shared practical assessment form exposes the assigned kiosk without entering a response', async ({page}) => {
+  const view = await assessment(page, new Date());
+  view.theorySubmitted = true;
+  view.task.action = 'BACKEND_RESET_PASSWORD';
+  await page.route(`**/api/hub/scored-evaluations/attempts/${attemptId}/runtime/start`, route => answer(route, view));
+  await page.goto('/hub#/evaluations');
+  await page.getByRole('button', {name:'Open assessment', exact:true}).click();
+  const kiosk = page.getByLabel('Kiosk', {exact:true});
+  await expect(page.getByRole('combobox', {name:'Backend decision',exact:true})).toHaveCSS('border-top-style', 'solid');
+  await expect(kiosk).toHaveAccessibleDescription('OrionStars');
+  await expect(kiosk).toHaveValue('');
+  await page.getByRole('button', {name:'Copy kiosk',exact:true}).click();
+  await expect(page.getByText('Kiosk copied.', {exact:true})).toBeVisible();
+  await expect(kiosk).toHaveValue('');
+  await kiosk.press('Control+V');
+  await expect(kiosk).toHaveValue('OrionStars');
+});
+
 test('deadline warnings are announced at milestones and expiry cannot submit extra actions',async({page})=>{
   const start=new Date('2026-11-04T12:00:00Z');await page.clock.install({time:start});const view=await assessment(page,start);let writes=0;
   await page.route(`**/api/hub/scored-evaluations/attempts/${attemptId}/runtime/*`,route=>{if(!route.request().url().endsWith('/start'))writes++;return answer(route,view);});

@@ -39,6 +39,61 @@ versions, attempt IDs and trainer receipt in private evidence. Record a
 sanitized evidence reference in the acceptance configuration. Never include
 passwords, session cookies or answer keys in committed evidence.
 
+## Local learner rehearsal
+
+Use a disposable loopback stack with the current migration chain and fixture learners.
+The local Auth gate exercises resume authorization, bilingual Studio lessons,
+and fallback after a lesson is completed. The Hub browser suite includes a
+two-context check that moves between an assigned module and a Studio release.
+
+Use this sequence for an observed rehearsal with the Capacitador.
+
+1. From My training, open an assigned activity. In another browser session for
+   the same fixture learner, resume and verify the exact activity title.
+2. Repeat with a Studio lesson. Include a narrow screen and switch to Spanish.
+   Confirm that the lesson stays selected and the next-action copy updates.
+   Open Course reference with the keyboard, search for an assigned lesson, and
+   read the excerpt while remaining in practice. Check that locked material is
+   absent from search results.
+   For video lessons, review the transcript and play the approved English or
+   Spanish caption track in the lesson player. Check timing, language, and
+   continued playback after refreshing private access.
+3. Complete the lesson, reload, and confirm the completion receipt and next
+   eligible action. During the fixture exercise, simulate an uncertain save and
+   confirm that refreshing progress recovers the receipt without a second write.
+4. Open the Orion Stars balance lab. Review the objective, use the optional
+   checklist, and open practice with a check still unchecked. Submit a mismatched
+   value and confirm the lab stays open with the entries available for correction.
+   Submit the observed values, confirm the saved recap and next eligible action,
+   and reload to confirm the completion is still recorded.
+5. Record the revision, course release, browser, viewport, language, result,
+   and any assistance needed. Use fixture identifiers and exclude credentials.
+
+Keep local rehearsal evidence separate from the hosted journey and supervised
+pilot records. Enter real learner and dated supervisor evidence only after the
+corresponding session takes place.
+
+### Orion Stars balance lab observation
+
+Start at My training with a fresh fixture learner whose prior modules are
+complete. Ask the learner to open the assigned balance practice, explain what
+counts as completion, and continue after submitting a mismatched value. Ask
+where they would go next once completion is saved. Give the prompt without
+naming the controls. Observe the 320 px layout or keyboard navigation in at
+least one run.
+
+Record the locale, browser and viewport, along with the revision, supervisor,
+session date and fixture label. Use `independent`, `prompted` or `blocked` for
+each item and note where the learner hesitated or needed help.
+
+| Observe | Evidence to record |
+| --- | --- |
+| Locate the lab from My training | First action and whether the learner opens the assigned lab |
+| Read the brief and start with an unchecked item | How the learner explains what is optional and what the Hub verifies |
+| Recover after a mismatched value | Whether the learner corrects the value without re-opening the lab |
+| Read the recap and continue | Whether the learner notices the completion and locates the next action |
+| Reload the completed lab | Whether the saved recap is still visible |
+
 ## Supervised pilot
 
 The Hub serves new learners **and existing employees receiving reinforcement**.

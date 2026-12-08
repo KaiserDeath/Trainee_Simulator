@@ -1,5 +1,5 @@
 import {useHubLocale} from '../../i18n/HubLocaleContext';
-import {hubActivityHandler} from './hubModuleContract';
+import {hubActivityHandler, isHubPracticeHandler} from './hubModuleContract';
 import HubContentScope from '../../i18n/HubContentScope';
 import {useHubContentText} from '../../i18n/HubContentContext';
 import { useMemo, useState } from 'react';
@@ -14,6 +14,10 @@ import HubPasswordResetActivity from './HubPasswordResetActivity';
 import HubExceptionPracticeActivity from './HubExceptionPracticeActivity';
 import HubMixedPracticeActivity from './HubMixedPracticeActivity';
 import HubMediaItem from './HubMediaItem';
+import HubLabWorkspace from './HubLabWorkspace';
+import { evaluationHref, readingMinutes } from './hubLearningModel';
+
+const activityLabels = { article: 'Reading', checklist: 'Self-check', acknowledgement: 'Acknowledgement', official: 'Official evaluation' };
 
 const normaliseItems = (items = []) => items.map((item, index) => ({
   id: typeof item === 'string' ? `item-${index}` : item.id || `item-${index}`,
@@ -38,13 +42,13 @@ function ArticleContent({ content }) {
       {content?.summary && <p>{ct(content.summary)}</p>}
       {lists.map(([title, items]) => (
         <section key={title}>
-          <h4>{t(title)}</h4>
+          <h3>{t(title)}</h3>
           <ul>{items.map((item, index) => <li key={`${title}-${index}`}>{ct(item)}</li>)}</ul>
         </section>
       ))}
       {sections.map((section, index) => (
         <section key={section.id || `section-${index}`}>
-          {section.title && <h4>{ct(section.title)}</h4>}
+          {section.title && <h3>{ct(section.title)}</h3>}
           {(section.paragraphs || []).map((paragraph, paragraphIndex) => (
             <p key={`section-${index}-paragraph-${paragraphIndex}`}>{ct(paragraph)}</p>
           ))}
@@ -155,24 +159,35 @@ function PolicyBlockedContent({ activity }) {
 }
 
 export default function HubActivityRenderer(props){return <HubContentScope translation={props.activity.displayTranslation}><HubActivityBody {...props}/></HubContentScope>;}
-function HubActivityBody({ activity, busy, onComplete }) {
+function HubActivityBody({ activity, busy, saveFailed, syncing, onReloadProgress, onComplete, reference }) {
   const {t} = useHubLocale();
   const ct=useHubContentText();
   const type = activity.type?.toLowerCase();
   const handler = hubActivityHandler(activity);
-  const disabled = busy || activity.completed || activity.readOnly;
+  const [balanceVerified, setBalanceVerified] = useState(false);
+  const disabled = busy || syncing || activity.completed || activity.readOnly;
+  const isLab = isHubPracticeHandler(handler);
+  const minutes = readingMinutes(activity);
+  const resources = (activity.content?.mediaAssetIds || []).map((id, index) => <HubMediaItem key={id} assetId={id} label={t('Open training asset {0}', [index + 1])}/>);
+  const status = busy ? 'Saving progress…' : syncing ? 'Refreshing progress…' : activity.completed ? 'Completed'
+    : activity.readOnly ? 'Read only' : activity.status === 'in_progress' ? 'In progress' : 'Assigned';
 
   return (
-    <article className="hub-activity-card" data-hub-activity-id={activity.id} aria-labelledby={`activity-${activity.id}-title`}>
+    <article className={`hub-activity-card${isLab ? ' hub-lab-activity' : ''}`} data-hub-activity-id={activity.id} aria-labelledby={`activity-${activity.id}-title`}>
       <header className="hub-activity-header">
         <div>
-          <span className="hub-eyebrow">{t(type || t("Activity"))}</span>
-          <h3 id={`activity-${activity.id}-title`}>{ct(activity.title)}</h3>
+          <span className="hub-eyebrow">{t(isLab ? 'Hands-on practice' : activityLabels[handler] || type || 'Activity')}</span>
+          <h2 id={`activity-${activity.id}-title`}>{ct(activity.title)}</h2>
+          {minutes && <p className="hub-meta-label">{t('About {0} min of reading', [minutes])}</p>}
         </div>
-        <span className={`hub-status ${activity.completed ? 'is-complete' : ''}`}>
-          {activity.completed ? t("Completed") : t("Assigned")}
+        <span className={`hub-status ${activity.completed ? 'is-complete' : ''}`} role="status">
+          {t(status)}
         </span>
       </header>
+      {saveFailed && <div className="hub-inline-notice">
+        <p role="alert">{t('Progress could not be confirmed. Refresh to check what was saved.')}</p>
+        <button type="button" className="hub-secondary-button" disabled={syncing} onClick={onReloadProgress}>{t('Refresh progress')}</button>
+      </div>}
 
       {(activity.provisional || activity.scored === false) && (
         <p className="hub-content-classification">
@@ -180,9 +195,13 @@ function HubActivityBody({ activity, busy, onComplete }) {
         </p>
       )}
 
-      {activity.summary && <p className="hub-activity-summary">{ct(activity.summary)}</p>}
-      {(activity.content?.mediaAssetIds||[]).map((id,index)=><HubMediaItem key={id} assetId={id} label={t("Open training asset {0}", [index+1])}/>)}
-      {handler==='official'&&<p className="hub-inline-notice">{t("Open the corresponding assessment in Checkpoint and readiness results. This module completes after an official successful result is submitted.")}</p>}
+      {!isLab && activity.summary && <p className="hub-activity-summary">{ct(activity.summary)}</p>}
+      {!isLab && reference}
+      {!isLab && resources}
+      {handler==='official'&&<div className="hub-inline-notice">
+        <p>{t('This module completes after a successful official result is submitted.')}</p>
+        <a className="hub-primary-button" href={evaluationHref(activity.content?.evaluationCode)}>{t('View evaluation status')}</a>
+      </div>}
 
       {handler === 'article' && (
         <>
@@ -198,29 +217,27 @@ function HubActivityBody({ activity, busy, onComplete }) {
       {handler === 'acknowledgement' && (
         <AcknowledgementContent activity={activity} disabled={disabled} onComplete={onComplete} />
       )}
-      {handler === 'account' && <HubAccountPracticeActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
-      {handler === 'password' && <HubPasswordResetActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
-      {handler === 'exception' && <HubExceptionPracticeActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
-      {handler === 'mixed'&&<HubMixedPracticeActivity activity={activity} busy={busy} onComplete={onComplete}/>}
-      {handler === 'ruleLab' && (
-        <HubAccountIdLabActivity activity={activity} disabled={disabled} onComplete={onComplete} />
-      )}
-      {['balance','addCredits','withdrawCredits','search'].includes(handler) && (
-        handler === 'balance'
-          ? <HubFocusedBalanceActivity activity={activity} disabled={disabled} onComplete={onComplete} />
-          : handler === 'addCredits'
-            ? <HubAddCreditsActivity activity={activity} disabled={disabled} onComplete={onComplete} />
-            : handler === 'withdrawCredits'
-              ? <HubWithdrawCreditsActivity activity={activity} disabled={disabled} onComplete={onComplete} />
-            : <HubExactPlayerSearchActivity activity={activity} disabled={disabled} onComplete={onComplete} />
-      )}
+      {isLab && <HubLabWorkspace activity={activity} handler={handler} balanceVerified={balanceVerified} resources={resources} reference={reference}>
+        {handler === 'account' && <HubAccountPracticeActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+        {handler === 'password' && <HubPasswordResetActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+        {handler === 'exception' && <HubExceptionPracticeActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+        {handler === 'mixed' && <HubMixedPracticeActivity activity={activity} busy={busy || syncing} onComplete={onComplete}/>}
+        {handler === 'ruleLab' && <HubAccountIdLabActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+        {handler === 'balance' && <HubFocusedBalanceActivity activity={activity} disabled={disabled} onComplete={async state => {
+          const saved = await onComplete(state);
+          if (saved) setBalanceVerified(true);
+          return saved;
+        }} />}
+        {handler === 'addCredits' && <HubAddCreditsActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+        {handler === 'withdrawCredits' && <HubWithdrawCreditsActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+        {handler === 'search' && <HubExactPlayerSearchActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+      </HubLabWorkspace>}
       {handler === 'policyBlocked' && (
         <PolicyBlockedContent activity={activity} />
       )}
       {handler === 'unsupported' && (
         <p className="hub-inline-notice" role="status">{t("This assigned activity type is not available in the current Hub foundation.")}</p>
       )}
-      {busy && <p className="hub-saving" role="status">{t("Saving progress…")}</p>}
     </article>
   );
 }

@@ -1,6 +1,7 @@
 import {HubError} from './HubError.js';
 import {workspaceUuid} from './hubWorkspaceService.js';
 import {hubMigrationCapability} from './hubMigrationCapability.js';
+import {normalizeMediaCaptions} from './hubMediaCaptions.js';
 
 export function createHubMediaService({client}){
   const studioAvailable=hubMigrationCapability(client,'studio_new_hire');
@@ -28,6 +29,11 @@ export function createHubMediaService({client}){
       await actor(identity,['admin']);
       if(!Number.isInteger(body.size)||body.size<1||body.size>25000000)throw new HubError(400,'HUB_VALIDATION_ERROR','Choose a file between 1 byte and 25 MB.');
       const metadata={};for(const key of ['key','title','fileName','mimeType','altText','transcript','source']){if(body[key]!==undefined&&typeof body[key]!=='string')throw new HubError(400,'HUB_VALIDATION_ERROR','Asset descriptions must be text.');metadata[key]=body[key]??'';}metadata.size=body.size;
+      const captions=normalizeMediaCaptions(body.captions,metadata.mimeType);
+      if(Object.keys(captions).length){
+        checked(await client.from('hub_media_captions').select('asset_id').limit(0));
+        metadata.captions=captions;
+      }
       const registered=await command(identity,null,'create',metadata,body.idempotencyKey);
       const asset=checked(await client.rpc('hub_media_upload_grant',{p_external_subject:identity.subjectId,p_asset_id:registered.id}));
       if(asset.status!=='awaiting_upload')return {asset,alreadyUploaded:true};
@@ -50,8 +56,13 @@ export function createHubMediaService({client}){
       const asset=checked(legacy.error?.message?.includes('HUB_ACCESS_DENIED')&&identity.roles?.includes('POSTULANTE')&&await studioAvailable()
         ? await client.rpc('hub_studio_media_access',{p_subject:identity.subjectId,p_asset:id}) : legacy);
       if(asset.status==='expired')throw new HubError(410,'HUB_MEDIA_UPLOAD_EXPIRED','This upload registration expired. Upload a new asset version.');
+      let captions=[];
+      if(asset.mime_type.startsWith('video/')){
+        const result=await client.from('hub_media_captions').select('locale,vtt').eq('asset_id',asset.id).order('locale');
+        if(!['42P01','PGRST205'].includes(result.error?.code))captions=checked(result);
+      }
       const signed=checked(await client.storage.from(asset.bucket).createSignedUrl(asset.object_path,900));
-      return {asset:{id:asset.id,title:asset.title,version:asset.version,mimeType:asset.mime_type,fileName:asset.file_name,altText:asset.alt_text,transcript:asset.transcript},url:signed.signedUrl,expiresIn:900};
+      return {asset:{id:asset.id,title:asset.title,version:asset.version,mimeType:asset.mime_type,fileName:asset.file_name,altText:asset.alt_text,transcript:asset.transcript,...(captions.length>0&&{captions})},url:signed.signedUrl,expiresIn:900};
     },
   });
 }

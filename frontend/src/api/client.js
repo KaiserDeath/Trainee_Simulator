@@ -42,7 +42,19 @@ api.interceptors.request.use(async request=>{
 });
 
 export const loginHub = async (username, password) => {
-  return api.post('/hub/auth/login', { username, password }, await withHubCsrf());
+  const submit = async () => {
+    const { data } = await getHubCsrf();
+    return api.post('/hub/auth/login', { username, password }, {
+      headers: { 'x-trez-csrf': data.csrfToken },
+    });
+  };
+  try {
+    return await submit();
+  } catch (error) {
+    if (error.response?.status !== 403 || error.response.data?.error?.code !== 'HUB_CSRF_REJECTED') throw error;
+    // CSRF middleware rejects the request before the authentication handler runs.
+    return submit();
+  }
 };
 
 export const setHubCohortSupport = async (trainer, cohort, enabled) => api.put(`/hub/admin/trainers/${encodeURIComponent(trainer)}/cohorts/${encodeURIComponent(cohort)}/support`, { enabled }, await withHubCsrf());
@@ -137,6 +149,9 @@ export const saveHubCohort=async(id,body)=>api.post(id?`/hub/cohorts/${id}`:'/hu
 export const getHubLearningPath = async () => {
   return api.get('/hub/learning-path');
 };
+
+export const getHubLearningResume = locale => api.get('/hub/learning-resume', {params: {locale}, timeout: 3500});
+export const saveHubLearningResume = async pointer => api.put('/hub/learning-resume', pointer, {...await withHubCsrf(), timeout: 3500});
 
 export const completeHubActivity = async (activityId, payload) => {
   return api.post(`/hub/activities/${activityId}/complete`, payload, await withHubCsrf());

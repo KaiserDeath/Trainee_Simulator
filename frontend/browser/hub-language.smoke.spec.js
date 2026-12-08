@@ -1,8 +1,6 @@
 import { openHubProfile, selectHubLanguage } from './hubProfileControls.js';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import fs from 'node:fs';
-fs.mkdirSync(new URL('../../outputs/hub-language-2026-11-04/',import.meta.url),{recursive:true});
 const respond=(route,data)=>route.fulfill({json:data});
 const paragraph="A customer's general balance and each individual game balance are separate records.";
 const title='Understanding the Work';
@@ -49,12 +47,12 @@ for(const role of ['ADMIN','TRAINER','RRHH','POSTULANTE'])test(`${role} uses a c
   await page.locator('.hub-system-menu summary').click();
   await page.locator('#hub-tools a[href="#hub-policies"]').click();
   await openHubProfile(page);await page.locator('.hub-profile-options a[href="#hub-profile"]').click();
-  await page.screenshot({path:new URL('../../outputs/hub-language-2026-11-04/spanish-admin.png',import.meta.url).pathname.replace(/^\/([A-Z]:)/,'$1'),fullPage:true});
+  await page.screenshot({path:test.info().outputPath('spanish-admin.png'),fullPage:true});
  }else if(role==='POSTULANTE'){
   await expect(page.getByRole('heading',{name:'Comprender el trabajo',exact:true}).first()).toBeVisible();
   await expect(page.getByText(translations[paragraph],{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Marcar artículo como completado',exact:true})).toBeVisible();
-  await page.setViewportSize({width:390,height:844});await page.screenshot({path:new URL('../../outputs/hub-language-2026-11-04/spanish-learner-mobile.png',import.meta.url).pathname.replace(/^\/([A-Z]:)/,'$1'),fullPage:true});
+  await page.setViewportSize({width:390,height:844});await page.screenshot({path:test.info().outputPath('spanish-learner-mobile.png'),fullPage:true});
  }else{
   await expect(page.getByRole('heading',{name:'Administración de participantes',exact:true})).toBeVisible();
   await page.locator('a[href="#hub-reports"]').click();await expect(page.getByRole('button',{name:'Aplicar filtros',exact:true})).toBeVisible();

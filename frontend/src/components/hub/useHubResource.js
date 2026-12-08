@@ -9,9 +9,12 @@ export function useHubResource(key,load,active=true) {
     setState(previous=>({...previous,key,data:previous.key===key?previous.data:null,error:false,busy:true,retrievedAt:previous.key===key?previous.retrievedAt:null}));
     try {
       const response=await load();
-      if(current===generation.current)setState({key,data:response.data,error:false,busy:false,retrievedAt:new Date().toISOString()});
+      if(current!==generation.current)return null;
+      setState({key,data:response.data,error:false,busy:false,retrievedAt:new Date().toISOString()});
+      return response.data;
     } catch {
       if(current===generation.current)setState(previous=>({...previous,error:true,busy:false}));
+      return null;
     }
   },[key,load]);
   useEffect(()=>{

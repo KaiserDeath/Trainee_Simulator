@@ -3,6 +3,7 @@ import {hubMessage} from '../../i18n/hubLocale';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
 import { useRef,useState } from 'react';
 import { commandHubCredentialPractice } from '../../api/client';
+import { HubKioskField } from './HubPracticeKiosk.jsx';
 
 export default function HubPasswordResetActivity({activity,disabled,onComplete}){
   const {t} = useHubLocale();
@@ -20,19 +21,48 @@ export default function HubPasswordResetActivity({activity,disabled,onComplete})
     }catch(error){setNotice(hubServerMessage(error?.response?.data?.error?.message||hubMessage("Password practice could not complete the action."), hubMessage("Password practice could not complete the action.")));}
     finally{setBusy(false);}
   };
-  return <div className="hub-workspace-form">
-    {!context&&<button type="button" disabled={busy||(disabled&&!activity.completed)} onClick={()=>act('start')}>{t("Open assigned password reset practice")}</button>}
-    {notice&&<p role="status">{t(notice)}</p>}
-    {context&&<>
-      <dl><div><dt>{t("Assigned game")}</dt><dd>{context.game}</dd></div><div><dt>{t("Exact player")}</dt><dd>{context.identifier}</dd></div><div><dt>{t("Backend request")}</dt><dd>{t(context.operation.type)} · {t(context.operation.status)}</dd></div></dl>
-      {!context.confirmed&&<form onSubmit={event=>{event.preventDefault();act(context.resetPerformed?'confirm':'reset');}}><fieldset disabled={disabled||busy}>
-        <legend>{context.resetPerformed?t("Backend — password reset confirmation"):t("Orion Stars — reset assigned player password")}</legend>
-        <label>{t("Exact Game ID")}<input required value={form.identifier} onChange={update('identifier')}/></label>
-        <label>{context.resetPerformed?t("Password entered in the game"):t("New game password")}<input required type="password" autoComplete="off" value={form.password} onChange={update('password')} maxLength={200}/></label>
-        {context.resetPerformed&&<label>{t("Kiosk")}<input required value={form.kiosk} onChange={update('kiosk')}/></label>}
-        <button type="submit">{context.resetPerformed?t("Confirm Backend reset request"):t("Reset game password")}</button>
-      </fieldset></form>}
-      {context.confirmed&&<p>{t("Completed with server-verified game and Backend evidence.")}</p>}
-    </>}
-  </div>;
+  const formTitle = `password-practice-${activity.id}`;
+  return (
+    <div className="hub-account-practice">
+      {!context && (
+        <button
+          className={activity.completed ? 'hub-secondary-button' : 'hub-primary-button'}
+          type="button"
+          disabled={busy || (disabled && !activity.completed)}
+          onClick={() => act('start')}
+        >
+          {t('Open assigned password reset practice')}
+        </button>
+      )}
+      {notice && <p className="hub-inline-notice" role="status">{t(notice)}</p>}
+      {context && (
+        <>
+          <dl className="hub-account-practice-context">
+            <div><dt>{t('Assigned game')}</dt><dd>{context.game}</dd></div>
+            <div><dt>{t('Exact player')}</dt><dd>{context.identifier}</dd></div>
+            <div><dt>{t('Backend request')}</dt><dd>{t(context.operation.type)} · {t(context.operation.status)}</dd></div>
+          </dl>
+          {!context.confirmed && (
+            <form className="hub-account-practice-panel" onSubmit={event => { event.preventDefault(); act(context.resetPerformed ? 'confirm' : 'reset'); }}>
+              <h3 id={formTitle}>{t(context.resetPerformed ? 'Backend — password reset confirmation' : 'Orion Stars — reset assigned player password')}</h3>
+              <fieldset aria-labelledby={formTitle} disabled={disabled || busy}>
+                <div className="hub-account-practice-fields">
+                  <label>{t('Exact Game ID')}<input required value={form.identifier} onChange={update('identifier')}/></label>
+                  <label>
+                    {t(context.resetPerformed ? 'Password entered in the game' : 'New game password')}
+                    <input required type="password" autoComplete="off" value={form.password} onChange={update('password')} maxLength={200}/>
+                  </label>
+                  {context.resetPerformed && <HubKioskField game={context.game} required value={form.kiosk} onChange={update('kiosk')}/>}
+                </div>
+                <button className="hub-primary-button" type="submit">
+                  {t(context.resetPerformed ? 'Confirm Backend reset request' : 'Reset game password')}
+                </button>
+              </fieldset>
+            </form>
+          )}
+          {context.confirmed && <p>{t('Completed with server-verified game and Backend evidence.')}</p>}
+        </>
+      )}
+    </div>
+  );
 }

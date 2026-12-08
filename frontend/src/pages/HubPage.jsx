@@ -481,10 +481,11 @@ function HubScreen() {
     setNotice('');
     const idempotencyKey = pendingCompletionKeys.current.get(activity.id) || crypto.randomUUID();
     pendingCompletionKeys.current.set(activity.id, idempotencyKey);
+    const isBalanceLab = activity.type === 'focused_practice' && activity.content?.surface === 'balance';
     try {
       if (['account_id_lab','account_creation','reset_current_account','exception_decision','mixed_practice'].includes(activity.content?.executionKind) && activityState.serverCompleted) {
         // The dedicated command already committed server-verified completion.
-      } else if (activity.type === 'focused_practice' && activity.content?.surface === 'balance') {
+      } else if (isBalanceLab) {
         await submitHubRefreshBalance(activity.id, {
           ...activityState,
           idempotencyKey,
@@ -511,11 +512,17 @@ function HubScreen() {
         });
       }
       const savedPaths=await loadPath();
+      const savedActivity=savedPaths.flatMap(path=>path.modules.flatMap(module=>module.activities)).find(item=>item.id===activity.id);
+      if (isBalanceLab && !savedActivity?.completed) return false;
       pendingCompletionKeys.current.delete(activity.id);
-      const savedActivity=savedPaths.flatMap(path=>path.modules.flatMap(module=>module.activities)).find(item=>item.id===activity.id)||activity;
-      setNotice(hubMessage("{0} progress was saved.", [hubText(savedActivity.title,savedActivity.displayTranslation?.es)]));
+      const displayedActivity = savedActivity || activity;
+      setNotice(hubMessage("{0} progress was saved.", [hubText(displayedActivity.title,displayedActivity.displayTranslation?.es)]));
       return true;
     } catch (completionError) {
+      if (isBalanceLab && completionError.response?.data?.error?.code === 'HUB_BALANCE_OBSERVATION_MISMATCH') {
+        pendingCompletionKeys.current.delete(activity.id);
+        return null;
+      }
       setNotice(
         hubServerMessage(completionError?.response?.data?.error?.message ||
         completionError?.response?.data?.message ||
@@ -527,13 +534,26 @@ function HubScreen() {
     }
   };
 
+  async function reloadActivityProgress(activity) {
+    try {
+      const savedPaths = await loadPath();
+      const savedActivity = savedPaths.flatMap(path => path.modules.flatMap(module => module.activities)).find(item => item.id === activity.id);
+      if (!savedActivity?.completed) return false;
+      pendingCompletionKeys.current.delete(activity.id);
+      setNotice(hubMessage('{0} progress was saved.', [hubText(savedActivity.title, savedActivity.displayTranslation?.es)]));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   const handleLogin = async (event) => {
     event.preventDefault();
     setSigningIn(true);
     setLoginStatus('');
     try {
       await loginHub(username, password);
-      window.location.assign(`/hub${window.location.hash}`);
+      window.location.reload();
     } catch (loginError) {
       setLoginStatus(hubServerMessage(loginError?.response?.data?.error?.message || hubMessage("The username or password is incorrect."), hubMessage("The username or password is incorrect.")));
     } finally {
@@ -768,7 +788,7 @@ function HubScreen() {
           </section>
         )}
 
-        {!isTrainer && !isAuditor && !isAdministrator && <HubLearnerWorkspace paths={paths} busyActivityId={busyActivityId} onCompleteActivity={handleCompleteActivity} assessmentOpen={assessmentOpen} onActiveChange={setAssessmentOpen}/ >}
+        {!isTrainer && !isAuditor && !isAdministrator && <HubLearnerWorkspace paths={paths} busyActivityId={busyActivityId} onCompleteActivity={handleCompleteActivity} onReloadProgress={reloadActivityProgress} onRefreshProgress={loadPath} assessmentOpen={assessmentOpen} onActiveChange={setAssessmentOpen}/>}
 
         {(isTrainer || isAuditor || isAdministrator) && <HubWorkspacePanel id="hub-profile" active={activeSection==='profile'} className="hub-section-anchor">
           <div className="hub-profile-grid">

@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { selectHubLanguage } from './hubProfileControls.js';
 
 const audience={mode:'selected',learnerIds:[],cohortIds:[],futureMembers:false,allLearners:false};
 const learner={id:'learner-test',label:'Alex Learner'};
@@ -83,9 +85,10 @@ test('HR opens one recovery dialog from a learner record',async({page})=>{
   await expect(page.getByText('fictional-browser-code')).toBeVisible();
 });
 
-test('learner keeps prior in-progress training and can start a required updated release',async({page})=>{
+test('learner resumes a release, recovers a saved lesson, and continues without repeating the write',async({page})=>{
   const old={courseId:'course',releaseId:'v1',version:1,enrolmentId:'enrolment1',studiedAt:'2026-12-01',requiredLessons:5,completedRequired:2,completedLessons:[],document:{title:'Day 1 Orientation'}};
-  const updated={...old,releaseId:'v2',version:2,enrolmentId:'enrolment2',studiedAt:null,completedRequired:0};
+  const updated={...old,releaseId:'v2',version:2,enrolmentId:'enrolment2',studiedAt:null,requiredLessons:3,completedRequired:1};
+  const completed=['first'];
   const commands=[];
   await page.route('**/api/hub/**',async route=>{
     const path=new URL(route.request().url()).pathname.replace('/api/hub','');
@@ -94,8 +97,20 @@ test('learner keeps prior in-progress training and can start a required updated 
     if(path==='/auth/csrf')return route.fulfill({json:{csrfToken:'studio-test'}});
     if(path==='/studio/learning')return route.fulfill({json:{courses:[old,updated]}});
     if(path==='/studio/learning/v2'){
-      if(route.request().method()==='POST'){commands.push(route.request().postDataJSON());return route.fulfill({json:{enrolmentId:updated.enrolmentId}});}
-      return route.fulfill({json:{courses:[{...updated,document:{title:'Day 1 Orientation',modules:[]}}]}});
+      if(route.request().method()==='POST'){
+        const command=route.request().postDataJSON();
+        commands.push(command);
+        if(command.command==='start')return route.fulfill({json:{enrolmentId:updated.enrolmentId}});
+        if(!completed.includes(command.lessonId))completed.push(command.lessonId);
+        if(command.lessonId==='next')return route.fulfill({status:503,json:{}});
+        updated.completedAt='2026-12-07';
+        return route.fulfill({json:{passed:true,courseComplete:true}});
+      }
+      return route.fulfill({json:{courses:[{...updated,completedLessons:completed,document:{title:'Day 1 Orientation',minutes:15,modules:[{id:'module',title:'First module',lessons:[
+        {id:'first',title:'Orientation review',body:'Already completed.'},
+        {id:'next',title:'Next required lesson',body:'Resume here.'},
+        {id:'final',title:'Final required lesson',body:'Finish here.'},
+      ]}]}}]}});
     }
     return route.fulfill({json:{}});
   });
@@ -104,8 +119,50 @@ test('learner keeps prior in-progress training and can start a required updated 
   await expect(page.getByText('40% complete').first()).toBeVisible();
   await expect(page.getByText('System settings')).toHaveCount(0);
   await page.getByRole('button',{name:'Start required update v2'}).click();
-  await expect(page.getByRole('heading',{name:'Day 1 Orientation'})).toBeVisible();
-  await expect.poll(()=>commands).toEqual([{command:'start'}]);
+  await expect(page).toHaveURL(/#\/studio\/releases\/v2$/);
+  await expect(page.getByRole('heading',{name:'Next required lesson',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Day 1 Orientation',exact:true,level:1})).toBeVisible();
+  await expect(page.getByText('About 15 min',{exact:true})).toBeVisible();
+  await expect(page.getByText('Already completed.',{exact:true})).toBeHidden();
+  await page.getByRole('link',{name:'Previous activity',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Orientation review',exact:true})).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole('heading',{name:'Next required lesson',exact:true})).toBeFocused();
+  await page.getByRole('button',{name:'Mark complete',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('Progress could not be confirmed.');
+  await expect(page.getByRole('button',{name:'Mark complete',exact:true})).toBeDisabled();
+  await page.getByRole('button',{name:'Refresh progress',exact:true}).click();
+  await expect(page.getByText('Lesson completed.',{exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Continue to Final required lesson',exact:true}).click();
+  await expect(page).toHaveURL(/\?lesson=final$/);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Final required lesson',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Mark complete',exact:true}).click();
+  await expect(page.getByText('Course completed.',{exact:true})).toBeVisible();
+  await selectHubLanguage(page, 'Español');
+  await page.setViewportSize({width:320,height:850});
+  await expect(page.getByText('Curso completado.',{exact:true})).toBeVisible();
+  const results=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+  expect(results.violations.map(({id,nodes})=>[id,nodes.map(node=>node.target)])).toEqual([]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.getByRole('link',{name:'Volver a mi capacitación',exact:true}).click();
+  await expect(page).toHaveURL(/#\/home$/);
+  expect(commands).toEqual([{command:'start'},{command:'complete',lessonId:'next',choice:null},{command:'complete',lessonId:'final',choice:null}]);
+});
+
+test('a Studio deep link can open only an enrolled release and does not enroll the learner',async({page})=>{
+  const writes=[];
+  await page.route('**/api/hub/**',route=>{
+    const pathname=new URL(route.request().url()).pathname;
+    if(route.request().method()==='POST')writes.push(pathname);
+    if(pathname.endsWith('/context'))return route.fulfill({json:{subject:{id:'studio-learner',roles:['POSTULANTE']}}});
+    if(pathname.endsWith('/learning/preview'))return route.fulfill({json:{courses:[{releaseId:'preview',document:{title:'Optional course preview',modules:[]}}]}});
+    return route.fulfill({json:{courses:[],enrolments:[]}});
+  });
+  await page.goto('/hub#/studio/releases/preview?lesson=foreign');
+  await expect(page.getByRole('alert')).toContainText('This course could not be opened.');
+  await expect(page.getByText('Optional course preview',{exact:true})).toHaveCount(0);
+  expect(writes).toEqual([]);
 });
 
 test('sign-in recovery uses one form and returns the learner to sign-in',async({page})=>{

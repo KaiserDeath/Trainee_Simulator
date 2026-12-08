@@ -13,6 +13,7 @@ import {
   sendHubError
 } from '../hub/hubAuthorization.js';
 import { createHubService } from '../hub/hubService.js';
+import { createHubLearningResumeService } from '../hub/hubLearningResumeService.js';
 import { createHubFocusedPracticeService } from '../hub/hubFocusedPracticeService.js';
 import { createHubWorkspaceRouter } from './hubWorkspaceRoutes.js';
 import {createHubMediaRouter} from './hubMediaRoutes.js';
@@ -54,6 +55,7 @@ export function createHubRouter({
 }) {
   const router = Router();
   const service = createHubService(repository);
+  const resume = createHubLearningResumeService(repository, studioService);
   const focusedPracticeService = focusedPracticeRepository
     ? createHubFocusedPracticeService({
         practiceRepository: focusedPracticeRepository,
@@ -118,6 +120,14 @@ export function createHubRouter({
       res.json(learningPath);
     })
   );
+
+  router.get('/learning-resume', requireHubRole(HUB_ROLES.POSTULANTE), asyncRoute(async (req, res) => {
+    res.json(await resume.read(req.hubIdentity, req.query.locale === 'es' ? 'es' : 'en'));
+  }));
+  router.put('/learning-resume', requireHubRole(HUB_ROLES.POSTULANTE), asyncRoute(async (req, res) => {
+    await resume.save(req.hubIdentity, req.body);
+    res.sendStatus(204);
+  }));
 
   router.post(
     '/activities/:activityId/complete',

@@ -120,16 +120,15 @@ async function findIdentity(client, externalSubject) {
   return identity;
 }
 
-async function loadLearnerSnapshot(client, identity) {
-  const enrolments = assertNoError(
-    await client
+async function loadLearnerSnapshot(client, identity, courseId) {
+  const query = client
       .from('hub_enrolments')
       .select(
         'id, course_id, status, assigned_at, started_at, completed_at'
       )
       .eq('identity_id', identity.id)
-      .order('assigned_at', { ascending: true })
-  );
+      .order('assigned_at', { ascending: true });
+  const enrolments = assertNoError(await (courseId ? query.eq('course_id', courseId) : query));
 
   if (enrolments.length === 0) {
     return { enrolments: [] };
@@ -379,9 +378,29 @@ export function createSupabaseHubRepository({
   }
 
   return Object.freeze({
-    async getLearningPath(identity) {
+    async getLearningPath(identity, courseId) {
       const learner = await findIdentity(client, identity.subjectId);
-      return loadLearnerSnapshot(client, learner);
+      return loadLearnerSnapshot(client, learner, courseId);
+    },
+
+    async listLearningResume(identity) {
+      const learner = await findIdentity(client, identity.subjectId);
+      const result = await client.from('hub_learning_resume').select('kind,scope_id,module_id,item_id')
+        .eq('identity_id', learner.id).order('updated_at', {ascending: false}).limit(5);
+      if (['42P01', 'PGRST205'].includes(result.error?.code)) return [];
+      return assertNoError(result).map(row => ({kind: row.kind, scopeId: row.scope_id, moduleId: row.module_id, itemId: row.item_id}));
+    },
+
+    async saveLearningResume(identity, pointer) {
+      const learner = await findIdentity(client, identity.subjectId);
+      assertNoError(await client.from('hub_learning_resume').upsert({
+        identity_id: learner.id,
+        kind: pointer.kind,
+        scope_id: pointer.scopeId,
+        module_id: pointer.moduleId,
+        item_id: pointer.itemId,
+        updated_at: new Date().toISOString(),
+      }, {onConflict: 'identity_id,kind,scope_id'}));
     },
 
     async completeActivity({

@@ -90,6 +90,7 @@ DELETE FROM public.hub_studio_delivery WHERE release_id IN (${studioReleases}) O
 DELETE FROM public.hub_studio_enrolments WHERE release_id IN (${studioReleases}) OR learner_id IN (${fixtureIdentities});
 DELETE FROM public.hub_studio_contributors WHERE release_id IN (${studioReleases}) OR identity_id IN (${fixtureIdentities});
 DELETE FROM public.hub_studio_releases WHERE id IN (${studioReleases});
+DELETE FROM public.hub_learning_resume WHERE identity_id IN (${fixtureIdentities});
 DELETE FROM public.hub_courses WHERE id IN (${studioCourses});
 DELETE FROM public.hub_studio_courses WHERE created_by IN (${fixtureIdentities});
 DELETE FROM public.hub_recovery_audit WHERE target_id IN (${fixtureIdentities}) OR actor_id IN (${fixtureIdentities});
@@ -568,6 +569,18 @@ try {
   const path = await request('/learning-path', { jar: trainee.session.jar });
   assert.equal(path.status, 200);
   assert.equal(path.body.enrolments.length, 1);
+  const firstModule = path.body.enrolments[0].modules[0];
+  const legacyPointer = {kind:'module', courseId:course.id, moduleId:firstModule.id, activityId:firstModule.activities[0].id};
+  const resume = () => request('/learning-resume', {jar:trainee.session.jar});
+  const recordResume = body => request('/learning-resume', {method:'PUT', jar:trainee.session.jar, csrf:trainee.session.csrf, body});
+  assert.deepEqual((await resume()).body, {target:null});
+  assert.equal((await request('/learning-resume', {jar:trainer.session.jar})).status, 403);
+  assert.equal((await request('/learning-resume', {method:'PUT', jar:trainee.session.jar, body:legacyPointer})).status, 403);
+  assert.equal((await recordResume({...legacyPointer, activityId:randomUUID()})).status, 404);
+  assert.equal((await recordResume({...legacyPointer, courseId:randomUUID()})).status, 404);
+  assert.equal((await recordResume({...legacyPointer, moduleId:'invalid'})).status, 400);
+  assert.equal((await recordResume(legacyPointer)).status, 204);
+  assert.deepEqual((await resume()).body.target, legacyPointer);
   for (const [index, activity] of path.body.enrolments[0].modules[0].activities.entries()) {
     const completed = await request(`/activities/${activity.id}/complete`, {
       jar: trainee.session.jar,
@@ -751,8 +764,16 @@ try {
   assert.equal(studioLearning.status,200,JSON.stringify(studioLearning.body));
   assert.equal(studioLearning.body.courses[0].document.title,'Orientación del primer día');
   assert.equal(Object.hasOwn(studioLearning.body.courses[0].document.modules[0].lessons[0],'answer'),false);
+  assert.equal((await recordResume({kind:'studio',releaseId:studioRelease,lessonId:randomUUID()})).status,404);
+  assert.equal((await recordResume({kind:'studio',releaseId:studioRelease,lessonId:studioLesson})).status,204);
+  assert.deepEqual((await request('/learning-resume?locale=es',{jar:trainee.session.jar})).body.target,
+    {kind:'studio',releaseId:studioRelease,lessonId:studioLesson,title:'Lista'});
   const studioCompleted=await staffPost(trainee.session,`/studio/learning/${studioRelease}`,{command:'complete',lessonId:studioLesson,choice:0});
   assert.deepEqual(studioCompleted.body,{passed:true,courseComplete:true});
+  const afterStudio = (await resume()).body.target;
+  assert.equal(afterStudio?.kind, 'module');
+  assert.notEqual(afterStudio.activityId, legacyPointer.activityId);
+  console.log('Cross-device resume API passed: scope validation, CSRF, locale and advancement after completion.');
 
   const noteBody={noteId:null,attemptId:null,expectedRevision:0,body:'Private real-Auth disposal fixture',status:'closed',verificationAttemptId:null,idempotencyKey:`${runId}:retention-note`};
   const noteCreated=await staffPost(trainer.session,notesPath,noteBody);assert.equal(noteCreated.status,200,JSON.stringify(noteCreated.body));

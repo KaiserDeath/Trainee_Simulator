@@ -1,8 +1,6 @@
 import { selectHubLanguage } from './hubProfileControls.js';
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import fs from 'node:fs';
-fs.mkdirSync(new URL('../../outputs/hub-bilingual-authoring-2026-11-05/',import.meta.url),{recursive:true});
 const activity='10000000-0000-4000-8000-000000000001';
 const sourceId='10000000-0000-4000-8000-000000000002';
 const translationId='10000000-0000-4000-8000-000000000003';
@@ -48,7 +46,7 @@ test('ADMIN creates an exact-source Spanish draft, retains failed-save entries a
  await selectHubLanguage(page, 'Español');await page.setViewportSize({width:320,height:1000});
  await expect(page.getByRole('textbox',{name:'Traducción al español 1',exact:true})).toHaveValue('Lección en borrador');
  const scan=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();expect(scan.violations.map(({id})=>id)).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.screenshot({path:'../outputs/hub-bilingual-authoring-2026-11-05/spanish-authoring-mobile.png',fullPage:true});
+ await page.screenshot({path:test.info().outputPath('spanish-authoring-mobile.png'),fullPage:true});
 });
 test('scoped lesson text does not override interface actions and saved notices follow the pinned locale',async({page})=>{
  await fixture(page);await page.goto('/hub#/learn');await selectHubLanguage(page, 'Español');
@@ -57,15 +55,16 @@ test('scoped lesson text does not override interface actions and saved notices f
  await selectHubLanguage(page, 'English');await expect(page.getByText('New lesson progress was saved.',{exact:true})).toBeVisible();
 });
 test('a translation read failure remains visible until that view refreshes and never misreports a saved action',async({page})=>{
- const state=await fixture(page);state.translationFailure=true;await page.goto('/hub#/learn');await page.getByRole('checkbox',{name:'Keep my draft selection',exact:true}).check();await selectHubLanguage(page, 'Español');
+ const state=await fixture(page);state.translationFailure=true;await page.goto('/hub#/learn');await page.getByRole('link',{name:'Continue to Read agreement',exact:true}).click();await page.getByRole('checkbox',{name:'Keep my draft selection',exact:true}).check();await selectHubLanguage(page, 'Español');
  const warning=page.getByText('Parte del contenido puede aparecer en su idioma original porque no se pudieron cargar las traducciones. Las acciones guardadas no se ven afectadas. Actualice la vista correspondiente para reintentar.',{exact:true});await expect(warning).toBeVisible();
  await expect(page.getByText('Mark article complete',{exact:true})).toBeHidden();
  // A ready response from the evaluation/bank scope must not clear the lesson failure.
  page.once('dialog',dialog=>dialog.accept());await page.getByRole('link',{name:'Evaluaciones',exact:true}).click();await expect(warning).toBeVisible();await page.goBack();
  state.translationFailure=false;await page.getByRole('button',{name:'Actualizar traducciones del contenido',exact:true}).click();await expect(warning).toHaveCount(0);expect(state.writes).toHaveLength(0);
  await expect(page.getByRole('checkbox',{name:'Conservar mi selección sin guardar',exact:true})).toBeChecked();
+ await page.getByRole('link',{name:'Actividad anterior',exact:true}).click();
  await page.getByRole('button',{name:'Marcar artículo como completado',exact:true}).click();await expect(page.getByText('Se guardó el progreso de Lección revisada.',{exact:true})).toBeVisible();
- page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('link',{name:'Catálogo de módulos',exact:true}).click();await expect(page).toHaveURL(/#\/learn$/);
+ page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('link',{name:'Volver al catálogo',exact:true}).click();await expect(page).toHaveURL(new RegExp(`activity=${activity}$`));
  expect(state.writes.filter(row=>row.path.endsWith('/complete'))).toHaveLength(1);
 });
 test('private question metadata distinguishes stem from identically worded choices while preserving answers',async({page})=>{

@@ -12,9 +12,14 @@ const service=createHubMediaService({client});const runId=randomUUID();const cou
 const users=[['author','admin'],['reviewer','admin'],['learner','postulante'],['other','postulante'],['trainer','trainer']].map(([name,role])=>({id:randomUUID(),name,role,subjectId:`__TREZ_MEDIA__:${runId}:${name}`,roles:[role.toUpperCase()]}));
 const [author,reviewer,learner,other,trainer]=users;
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl8pAAAAABJRU5ErkJggg==','base64');
+const webm=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQRChYECGFOAZwEAAAAAAAJlEU2bdLlNu4tTq4QVSalmU6yBbk27i1OrhBZUrmtTrIGTTbuLU6uEH0O2dVOsgcFNu4xTq4QcU7trU6yCAlPsrgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBEiYREQoG6TYCGQ2hyb21lV0GGQ2hyb21lFlSua6mup9eBAXPFh95E2Cjzu+WDgQFV7oEBhoVWX1ZQOOCKsIEQuoEQU8CBAR9DtnUBAAAAAAABhueBAKDhobaBAAAAcAIAnQEqEAAQAAAHCIWFiJmEiAEkEBOtUBBl8CT++2iX/7JW/9krf+yVv+yVvNfEC3B1oaampO6BAaWfEAIAnQEqEAAQAAAHCIWFiJmEiAEkEABgawD+/7qDAKC3oZaBAG0A0QEAABAJIADAAMLBf6AAQAAAdaGZppfugQGlktEBAAAQCSAAwADCwX+gAEAAAPuBAKC3oZaBAUYA0QEAABAJIADAAMLBf6AAQAAAdaGZppfugQGlktEBAAAQCSAAwADCwX+gAEAAAPuBbaC4oZaBAbIA0QEAABAJIADAAMLBf6AAQAAAdaGZppfugQGlktEBAAAQCSAAwADCwX+gAEAAAPuCAUaguKGWgQKcANEBAAAQCSAAwADCwX+gAEAAAHWhmaaX7oEBpZLRAQAAEAkgAMAAwsF/oABAAAD7ggGyoLihloEDCgDRAQAAEAkgAMAAwsF/oABAAAB1oZmml+6BAaWS0QEAABAJIADAAMLBf6AAQAAA+4ICnBxTu2uNu4uzgQC3hveBAfGBwQ==','base64');
+const captions={en:'WEBVTT\n\n00:00.000 --> 00:01.000\nReview the account.\n',es:'WEBVTT\n\n00:00.000 --> 00:01.000\nRevisa la cuenta.\n'};
 const checked=(result,label)=>{if(result.error)throw new Error(`${label}: ${result.error.message}`);return result.data;};
+const mediaAccessDenied=error=>[403,404].includes(error.statusCode);
 const ids=users.map(row=>`'${row.id}'::uuid`).join(',');
-function localSql(input){const result=spawnSync('docker',['exec','-i','supabase_db_simulador-dos-local','psql','-XAtq','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input,encoding:'utf8',windowsHide:true});if(result.status!==0)throw new Error(result.stderr);return result.stdout.trim();}
+const databaseContainer=process.env.TREZ_E2E_DATABASE_CONTAINER||'supabase_db_simulador-dos-local';
+assert.match(databaseContainer,/^supabase_db_[a-z0-9_-]+$/);
+function localSql(input){const result=spawnSync('docker',['exec','-i',databaseContainer,'psql','-XAtq','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input,encoding:'utf8',windowsHide:true});if(result.status!==0)throw new Error(result.stderr);return result.stdout.trim();}
 try{
   checked(await client.from('hub_identities').insert(users.map(row=>({id:row.id,external_subject_reference:row.subjectId,display_name:`Media fixture ${row.name}`}))),'media identities');
   const roles=checked(await client.from('hub_roles').select('id,code'),'roles');
@@ -27,12 +32,23 @@ try{
   const completed=await service.transition(author,assetId,'complete',{idempotencyKey:`${runId}:complete`});assert.equal(completed.asset.status,'pending_review');
   await assert.rejects(()=>service.transition({...learner,roles:['ADMIN']},assetId,'approve',{reason:'A forged role cannot publish this asset',idempotencyKey:`${runId}:forged-role`}),error=>error.statusCode===403);
   await assert.rejects(()=>service.transition(author,assetId,'approve',{reason:'Self approval must be rejected',idempotencyKey:`${runId}:self-review`}),error=>error.code==='HUB_SEPARATE_APPROVER_REQUIRED');
+  const videoBody={key:`video-${runId}`,title:'Captioned practice video',fileName:'practice.webm',mimeType:'video/webm',size:webm.length,transcript:'Review the account.',source:'Generated local training clip',captions,idempotencyKey:`${runId}:video`};
+  const video=await service.beginUpload(author,videoBody);
+  const videoId=video.asset.id;
+  assert.equal((await service.beginUpload(author,videoBody)).asset.id,videoId);
+  await assert.rejects(()=>service.beginUpload(author,{...videoBody,captions:{en:captions.en.replace('Review','Check')}}),error=>error.code==='HUB_IDEMPOTENCY_CONFLICT');
+  const videoUpload=await fetch(video.uploadUrl,{method:'PUT',headers:{'content-type':'video/webm','x-upsert':'false'},body:webm});
+  assert.ok(videoUpload.ok,`Signed video upload failed: ${videoUpload.status}`);
+  assert.equal((await service.transition(author,videoId,'complete',{idempotencyKey:`${runId}:video-complete`})).asset.status,'pending_review');
+  assert.deepEqual((await service.access(reviewer,videoId)).asset.captions,[{locale:'en',vtt:captions.en},{locale:'es',vtt:captions.es}]);
+  await assert.rejects(()=>service.access(learner,videoId),mediaAccessDenied);
+  assert.equal((await service.transition(reviewer,videoId,'approve',{reason:'Reviewed the captions and transcript',idempotencyKey:`${runId}:video-review`})).asset.status,'published');
   checked(await client.from('hub_courses').insert({id:course,stable_code:`media-${runId}`,title:'Media access fixture'}),'media course');
   checked(await client.from('hub_modules').insert([{id:firstModule,course_id:course,stable_code:'prerequisite',position:1,title:'Prerequisite'},{id:secondModule,course_id:course,stable_code:'media',position:2,title:'Private media lesson'}]),'media modules');
   checked(await client.from('hub_activities').insert([{id:firstActivity,module_id:firstModule,stable_code:'read',position:1,activity_type:'article',title:'Read prerequisite'},{id:secondActivity,module_id:secondModule,stable_code:'media',position:1,activity_type:'article',title:'Private media lesson'}]),'media activities');
   checked(await client.from('hub_module_prerequisites').insert({course_id:course,module_id:secondModule,prerequisite_module_id:firstModule}),'media prerequisite');
   checked(await client.from('hub_enrolments').insert({identity_id:learner.id,course_id:course}),'media enrolment');
-  const version=checked(await client.rpc('hub_create_content_version',{p_external_subject:author.subjectId,p_definition_kind:'activity',p_definition_id:secondActivity,p_locale:'en',p_content:{title:'Private media lesson',instruction:{paragraphs:['Review the approved training image.'],mediaAssetIds:[assetId]}},p_change_rationale:'Attach a reviewed private training asset'}),'create linked lesson');
+  const version=checked(await client.rpc('hub_create_content_version',{p_external_subject:author.subjectId,p_definition_kind:'activity',p_definition_id:secondActivity,p_locale:'en',p_content:{title:'Private media lesson',instruction:{paragraphs:['Review the approved training image.'],mediaAssetIds:[assetId,videoId]}},p_change_rationale:'Attach reviewed private training assets'}),'create linked lesson');
   checked(await client.rpc('hub_submit_content_version',{p_external_subject:author.subjectId,p_content_version_id:version.id}),'submit linked lesson');
   const fingerprint=checked(await client.rpc('hub_instruction_source_hash',{p_content:version.content}),'source fingerprint');
   const companion=checked(await client.rpc('hub_create_content_version',{p_external_subject:author.subjectId,p_definition_kind:'activity',p_definition_id:secondActivity,p_locale:'es',p_content:{displayTranslation:{sourceVersionId:version.id,sourceFingerprint:fingerprint,es:{'Private media lesson':'Lección de recurso privado','Review the approved training image.':'Revise la imagen de formación aprobada.'}}},p_change_rationale:'Spanish counterpart of private media lesson'}),'Spanish media companion');
@@ -41,20 +57,27 @@ try{
   const premature=await client.rpc('hub_review_content_version',{p_external_subject:reviewer.subjectId,p_content_version_id:version.id,p_decision:'approve',p_rationale:'This cannot publish before its asset'});assert.ok(premature.error?.message.includes('HUB_MEDIA_NOT_PUBLISHED'));
   assert.equal((await service.transition(reviewer,assetId,'approve',{reason:'Reviewed generated fixture and alternative text',idempotencyKey:`${runId}:review`})).asset.status,'published');
   checked(await client.rpc('hub_review_content_version',{p_external_subject:reviewer.subjectId,p_content_version_id:version.id,p_decision:'approve',p_rationale:'Approved asset is now available'}),'publish linked lesson');
-  await assert.rejects(()=>service.access(learner,assetId),error=>error.statusCode===403);
-  await assert.rejects(()=>service.access(other,assetId),error=>error.statusCode===403);
+  await assert.rejects(()=>service.access(learner,assetId),mediaAccessDenied);
+  await assert.rejects(()=>service.access(learner,videoId),mediaAccessDenied);
+  await assert.rejects(()=>service.access(other,assetId),mediaAccessDenied);
+  await assert.rejects(()=>service.access(other,videoId),mediaAccessDenied);
   checked(await client.rpc('hub_complete_activity',{p_external_subject:learner.subjectId,p_activity_id:firstActivity,p_state:{},p_idempotency_key:`${runId}:prerequisite`}), 'complete media prerequisite');
   const access=await service.access(learner,assetId);assert.equal(access.expiresIn,900);
   const downloaded=await fetch(access.url);assert.ok(downloaded.ok);assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),png);
+  const videoAccess=await service.access(learner,videoId);
+  assert.equal(videoAccess.asset.transcript,videoBody.transcript);
+  assert.deepEqual(videoAccess.asset.captions,[{locale:'en',vtt:captions.en},{locale:'es',vtt:captions.es}]);
+  assert.deepEqual(Buffer.from(await (await fetch(videoAccess.url)).arrayBuffer()),webm);
   const publicUrl=client.storage.from(uploaded.asset.bucket).getPublicUrl(uploaded.asset.object_path).data.publicUrl;assert.equal((await fetch(publicUrl)).ok,false,'Private media was publicly downloadable');
   const anonymous=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_ANON_KEY,{auth:{persistSession:false}});assert.ok((await anonymous.from('hub_media_assets').select('id')).error,'Anonymous database role read media metadata');
+  assert.ok((await anonymous.from('hub_media_captions').select('vtt')).error,'Anonymous database role read private captions');
   checked(await client.rpc('hub_start_activity_attempt',{p_external_subject:learner.subjectId,p_activity_id:secondActivity,p_state:{},p_idempotency_key:`${runId}:capture`}), 'capture lesson asset version');
   await service.transition(author,assetId,'retire',{reason:'Retire this fixture from new learning delivery',idempotencyKey:`${runId}:retire`});
   assert.ok((await service.access(learner,assetId)).url,'Owned historical lesson lost its pinned asset');
   assert.ok((await service.access(trainer,assetId)).url,'Staff could not review a retired asset');
   checked(await client.from('hub_enrolments').insert({identity_id:other.id,course_id:course}),'second learner assignment');
   checked(await client.rpc('hub_complete_activity',{p_external_subject:other.subjectId,p_activity_id:firstActivity,p_state:{},p_idempotency_key:`${runId}:other-prerequisite`}), 'second learner prerequisite');
-  await assert.rejects(()=>service.access(other,assetId),error=>error.statusCode===403);
+  await assert.rejects(()=>service.access(other,assetId),mediaAccessDenied);
   const cleanup=createHubMediaCleanup({client});
   const registered=[];
   async function registration(label,withFile=false){
@@ -117,10 +140,10 @@ UPDATE hub_media_assets SET created_at=now()-interval '4 days' WHERE id='${liveL
   if(assets.length)checked(await client.storage.from('trez-hub-training-assets').remove(assets.map(asset=>asset.object_path)),'remove exact fixture objects');
   const sql=`BEGIN;SET LOCAL session_replication_role=replica;
 DELETE FROM hub_media_cleanup_events WHERE asset_id IN(SELECT id FROM hub_media_assets WHERE author_id='${author.id}');DELETE FROM hub_media_cleanup_jobs WHERE asset_id IN(SELECT id FROM hub_media_assets WHERE author_id='${author.id}');
-DELETE FROM hub_media_review_events WHERE asset_id IN(SELECT id FROM hub_media_assets WHERE author_id='${author.id}');DELETE FROM hub_media_assets WHERE author_id='${author.id}';
+DELETE FROM hub_media_review_events WHERE asset_id IN(SELECT id FROM hub_media_assets WHERE author_id='${author.id}');DELETE FROM hub_media_captions WHERE asset_id IN(SELECT id FROM hub_media_assets WHERE author_id='${author.id}');DELETE FROM hub_media_assets WHERE author_id='${author.id}';
 DELETE FROM hub_content_review_events WHERE content_version_id IN(SELECT id FROM hub_content_versions WHERE author_identity_id='${author.id}');DELETE FROM hub_content_versions WHERE author_identity_id='${author.id}';
 DELETE FROM hub_evidence_events WHERE attempt_id IN(SELECT a.id FROM hub_attempts a JOIN hub_module_progress p ON p.id=a.module_progress_id WHERE p.course_id='${course}');DELETE FROM hub_activity_attempts WHERE module_id IN('${firstModule}','${secondModule}');DELETE FROM hub_attempts WHERE module_id IN('${firstModule}','${secondModule}');DELETE FROM hub_module_progress WHERE course_id='${course}';DELETE FROM hub_enrolments WHERE course_id='${course}';DELETE FROM hub_module_prerequisites WHERE course_id='${course}';DELETE FROM hub_activities WHERE module_id IN('${firstModule}','${secondModule}');DELETE FROM hub_modules WHERE course_id='${course}';DELETE FROM hub_courses WHERE id='${course}';DELETE FROM hub_idempotency_keys WHERE identity_id IN(${ids});DELETE FROM hub_role_assignments WHERE identity_id IN(${ids});DELETE FROM hub_identities WHERE id IN(${ids});COMMIT;`;
-  const cleanup=spawnSync('docker',['exec','-i','supabase_db_simulador-dos-local','psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',windowsHide:true});
+  const cleanup=spawnSync('docker',['exec','-i',databaseContainer,'psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input:sql,encoding:'utf8',windowsHide:true});
   if(cleanup.status!==0)throw new Error(`Exact local media fixture cleanup failed: ${cleanup.stderr}`);
 }
-console.log('Local private media passed: signed upload/download, immutable file, separate-admin publication, lesson publication dependency, module/identity access, private bucket, and historical-version access. Exact fixtures removed.');
+console.log('Local private media passed: signed upload/download, immutable file and bilingual captions, separate-admin publication, lesson publication dependency, module/identity access, private bucket, and historical-version access. Exact fixtures removed.');

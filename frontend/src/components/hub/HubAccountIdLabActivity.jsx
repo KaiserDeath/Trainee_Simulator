@@ -17,6 +17,7 @@ export default function HubAccountIdLabActivity({ activity, disabled, onComplete
   const context = useMemo(() => approvedPolicyContext(activity.content), [activity.content]);
   const [answer, setAnswer] = useState('');
   const [result, setResult] = useState(null);
+  const identifierValid = result?.correct === true;
 
   if (!context) {
     return (
@@ -61,8 +62,22 @@ export default function HubAccountIdLabActivity({ activity, disabled, onComplete
       <label>{t("Constructed identifier")}<input value={answer} disabled={disabled} onChange={(event) => { setAnswer(event.target.value); setResult(null); }} />
       </label>
       <div className="hub-inline-actions">
-        <button type="button" disabled={disabled || !answer.trim()} onClick={checkAnswer}>{t("Check identifier")}</button>
-        <button className="hub-primary-button" type="button" disabled={disabled || !result?.correct} onClick={finish}>{t("Complete rule practice")}</button>
+        <button
+          className={identifierValid ? 'hub-secondary-button' : 'hub-primary-button'}
+          type="button"
+          disabled={disabled || !answer.trim()}
+          onClick={checkAnswer}
+        >
+          {t("Check identifier")}
+        </button>
+        <button
+          className={identifierValid ? 'hub-primary-button' : 'hub-secondary-button'}
+          type="button"
+          disabled={disabled || !identifierValid}
+          onClick={finish}
+        >
+          {t("Complete rule practice")}
+        </button>
       </div>
       {result && <p role="status">{result.correct ? t("Identifier matches the assigned policy.") : t("Identifier does not match the assigned policy.")}</p>}
     </div>

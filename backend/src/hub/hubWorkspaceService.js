@@ -22,7 +22,8 @@ export function validateInstruction(body) {
     if(key==='mediaAssetIds'){
       if(!Array.isArray(value)||value.length>20)throw new HubError(400,'HUB_VALIDATION_ERROR','Choose at most 20 published training assets.');
       instruction.mediaAssetIds=[...new Set(value.map(id=>workspaceUuid(id).toLowerCase()))];
-    }else if (['paragraphs','learningObjectives','keyPoints','topics','steps','prompts'].includes(key)) {
+    }else if (['paragraphs','learningObjectives','keyPoints','topics','steps','prompts'].includes(key) ||
+      (key === 'instructions' && Array.isArray(value))) {
       if (!Array.isArray(value) || value.length > 100 || value.some(item => typeof item !== 'string' || item.length > 4000)) {
         throw new HubError(400, 'HUB_VALIDATION_ERROR', `${key} must contain text entries.`);
       }

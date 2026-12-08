@@ -35,22 +35,88 @@ export function learnerRoute(hash) {
   const filters = {query: parameters.get('q') || '', course: parameters.get('course') || '', state: parameters.get('state') || ''};
   if (pathname === '/catalog') return {kind: 'catalog', ...filters};
   if (['/practice','/results','/account'].includes(pathname)) return {kind:pathname.slice(1)};
-  if (pathname === '/evaluations') return {kind: 'evaluations'};
+  if (pathname === '/evaluations') {
+    const checkpoint = parameters.get('checkpoint');
+    return checkpoint ? {kind: 'evaluations', checkpoint} : {kind: 'evaluations'};
+  }
   if (['/groups', 'hub-groups'].includes(pathname)) return {kind: 'groups'};
   if (['/learn', 'hub-learning'].includes(pathname)) return {kind: 'learn'};
+  const studio = /^\/studio\/releases\/([^/]+)$/.exec(pathname);
+  if (studio) {
+    try {
+      const release = decodeURIComponent(studio[1]);
+      const lesson = parameters.get('lesson');
+      return lesson ? {kind: 'studio', release, lesson} : {kind: 'studio', release};
+    } catch {return {kind: 'missing'};}
+  }
   const match = /^\/courses\/([^/]+)\/modules\/([^/]+)$/.exec(pathname);
   if (match) {
-    try {return {kind: 'module', course: decodeURIComponent(match[1]), module: decodeURIComponent(match[2])};}
+    try {
+      const route = {kind: 'module', course: decodeURIComponent(match[1]), module: decodeURIComponent(match[2])};
+      const activity = parameters.get('activity');
+      return activity ? {...route, activity} : route;
+    }
     catch {return {kind: 'missing'};}
   }
   return {kind: ['', '/home', 'hub-main-content'].includes(pathname) ? 'home' : 'missing'};
 }
-export const moduleHref = (path, module) => `#/courses/${encodeURIComponent(courseKey(path))}/modules/${encodeURIComponent(module.id)}`;
-export const moduleState = module => module.locked ? 'locked' : module.completed ? 'completed' : 'available';
-export function nextLearningModule(paths) {
+export const moduleHref = (path, module, activityId) => {
+  const href = `#/courses/${encodeURIComponent(courseKey(path))}/modules/${encodeURIComponent(module.id)}`;
+  return activityId ? `${href}?${new URLSearchParams({activity: activityId})}` : href;
+};
+export const studioLessonHref = (release, lessonId) => {
+  const href = `#/studio/releases/${encodeURIComponent(release)}`;
+  return lessonId ? `${href}?${new URLSearchParams({lesson: lessonId})}` : href;
+};
+export const evaluationHref = code => code ? `#/evaluations?${new URLSearchParams({checkpoint: code})}` : '#/evaluations';
+export function checkpointModuleLinks(paths) {
+  const links = new Map();
   for (const path of paths) {
-    const module = path.modules.find(item => !item.locked && !item.completed);
-    if (module) return {path, module};
+    for (const [index, module] of path.modules.entries()) {
+      const activity = module.activities.find(item => item.content?.executionKind === 'official_evaluation');
+      const code = activity?.content?.evaluationCode;
+      if (!code || (links.has(code) && !links.get(code).locked)) continue;
+      const prerequisite = module.prerequisites?.find(item => !item.completed);
+      const prerequisiteModule = path.modules.find(item => item.id === prerequisite?.id);
+      const following = path.modules.slice(index + 1).find(item => !item.locked && !item.completed);
+      links.set(code, {
+        title: module.title,
+        locked: module.locked,
+        href: moduleHref(path, module, activity.id),
+        prerequisite,
+        prerequisiteHref: prerequisiteModule && moduleHref(path, prerequisiteModule, nextModuleActivity(prerequisiteModule)?.id),
+        nextHref: module.completed && following ? moduleHref(path, following, nextModuleActivity(following)?.id) : null,
+      });
+    }
   }
-  return null;
+  return links;
+}
+export const moduleState = module => module.locked ? 'locked' : module.completed ? 'completed' : 'available';
+export const activityComplete = activity => Boolean(activity.completed || activity.status === 'completed');
+export const nextModuleActivity = module => (module.activities || []).find(activity => !activityComplete(activity));
+export function readingMinutes(activity) {
+  if (activity?.type !== 'article') return null;
+  const content = activity.content || {};
+  const sections = Array.isArray(content.sections) ? content.sections : [];
+  const passages = [content.body, content.paragraphs, ...sections.map(section => section.paragraphs)]
+    .flat().filter(value => typeof value === 'string' && value.trim());
+  if (!passages.length) return null;
+  // A planning estimate from authored reading text, with no inferred lab or video time.
+  return Math.ceil(passages.join(' ').trim().split(/\s+/).length / 180);
+}
+export function moduleReadingMinutes(module) {
+  if (module.locked) return null;
+  return (module.activities || []).reduce((total, activity) => total + (readingMinutes(activity) || 0), 0) || null;
+}
+export function nextLearningModule(paths) {
+  let firstAvailable = null;
+  for (const path of paths) {
+    for (const module of path.modules) {
+      if (module.locked || module.completed) continue;
+      const candidate = {path, module};
+      if (!firstAvailable) firstAvailable = candidate;
+      if (module.status === 'in_progress' || (module.activities || []).some(activityComplete)) return candidate;
+    }
+  }
+  return firstAvailable;
 }
