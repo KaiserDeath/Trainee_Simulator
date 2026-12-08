@@ -2,6 +2,7 @@
 DO $$
 DECLARE
  trainer uuid := gen_random_uuid(); admin uuid := gen_random_uuid(); hr uuid := gen_random_uuid(); learner uuid := gen_random_uuid();
+ learner_without_sign_in uuid := gen_random_uuid();
  auth_id uuid := gen_random_uuid(); course uuid := gen_random_uuid(); legacy uuid := gen_random_uuid(); unit uuid := gen_random_uuid();
  lesson uuid := gen_random_uuid(); r1 uuid; r2 uuid; old_sid uuid := gen_random_uuid(); new_sid uuid := gen_random_uuid();
  claim uuid := gen_random_uuid(); later_release uuid; name text := 'Studio' || substr(replace(learner::text,'-',''),1,10);
@@ -12,9 +13,11 @@ BEGIN
   (trainer,trainer::text,'Studio fixture trainer',NULL,NULL),
   (admin,admin::text,'Studio fixture administrator',NULL,NULL),
   (hr,hr::text,'Studio fixture HR',NULL,NULL),
-  (learner,learner::text,'Studio fixture learner',name,auth_id);
+  (learner,learner::text,'Studio fixture learner',name,auth_id),
+  (learner_without_sign_in,learner_without_sign_in::text,'Fixture learner without sign-in',NULL,NULL);
  INSERT INTO public.hub_role_assignments(identity_id,role_id)
- SELECT entry.identity,r.id FROM (VALUES(trainer,'trainer'),(admin,'admin'),(hr,'rrhh'),(learner,'postulante')) entry(identity,role)
+ SELECT entry.identity,r.id FROM (VALUES(trainer,'trainer'),(admin,'admin'),(hr,'rrhh'),(learner,'postulante'),
+  (learner_without_sign_in,'postulante')) entry(identity,role)
  JOIN public.hub_roles r ON r.code=entry.role;
  INSERT INTO public.hub_courses(id,stable_code,title) VALUES(legacy,'fixture-'||legacy,'Fixture legacy');
  ASSERT NOT public.hub_can_support_learner(trainer,learner);
@@ -25,11 +28,9 @@ BEGIN
   scope_revoked := true;
  END;
  ASSERT scope_revoked;
- INSERT INTO public.hub_trainer_learner_assignments(trainer_identity_id,learner_identity_id,assigned_by_identity_id)
- VALUES(trainer,learner,admin);
- ASSERT public.hub_can_support_learner(trainer,learner);
+ ASSERT public.hub_supportable_learners(trainer::text, ARRAY[learner, admin, trainer, hr, learner_without_sign_in]) = ARRAY[learner];
  ASSERT public.hub_auth_session(learner,old_sid,NULL);
- result := public.hub_issue_recovery(hr::text,learner,repeat('b',64),true);
+ result := public.hub_issue_recovery(trainer::text,learner,repeat('b',64),true);
  ASSERT result->>'username'=name;
  ASSERT NOT public.hub_auth_session(learner,old_sid,NULL);
  ASSERT NOT public.hub_auth_session(learner,new_sid,1);
@@ -50,6 +51,9 @@ BEGIN
  EXCEPTION WHEN raise_exception THEN ASSERT SQLERRM='HUB_RECOVERY_BUSY';
  END;
  ASSERT public.hub_release_own_password_change(learner,claim);
+ INSERT INTO public.hub_trainer_learner_assignments(trainer_identity_id,learner_identity_id,assigned_by_identity_id)
+ VALUES(trainer,learner,admin);
+ ASSERT public.hub_can_support_learner(trainer,learner);
 
  document := jsonb_build_object('title','Orientation','titleEs','Orientación','bilingual',true,'modules',jsonb_build_array(
   jsonb_build_object('id',unit,'title','Module','titleEs','Módulo','lessons',jsonb_build_array(

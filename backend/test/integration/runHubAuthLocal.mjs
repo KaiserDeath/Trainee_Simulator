@@ -463,6 +463,7 @@ try {
   const trainee = await createPostulante(trainer.session, accountInputs.postulante);
   const selectedLearner=await request(`/trainer/postulantes/${trainee.identity.id}`,{jar:trainer.session.jar});
   assert.equal(selectedLearner.status,200);
+  assert.equal(selectedLearner.body.postulante.canResetPassword, true);
   assert.equal(selectedLearner.body.postulante.username,trainee.identity.username);
   assert.equal(selectedLearner.body.postulante.status,'active');
   assert.equal((await request(`/trainer/postulantes/${trainee.identity.id}`,{jar:trainee.session.jar})).status,403);
@@ -840,6 +841,10 @@ try {
   assert.equal((await staffPost(trainerAfterReset,learnerResetPath,{})).status,403);
   const trainerLearnerResetPath = `/staff/postulantes/${trainee.identity.id}/password-reset`;
   assert.equal((await staffPost(trainee.session,trainerLearnerResetPath,{})).status,403);
+  const revokedGrant = await request(`/admin/trainers/${trainer.identity.id}/postulantes/${trainee.identity.id}`, {
+    jar: adminA.jar, csrf: adminA.csrf, method: 'DELETE',
+  });
+  assert.equal(revokedGrant.status, 200);
   for (const id of [bootstrap.identityId,trainer.identity.id]) {
     assert.equal((await staffPost(trainerAfterReset,`/staff/postulantes/${id}/password-reset`,{})).status,404);
     assert.equal((await staffPost(auditor.session,`/staff/postulantes/${id}/password-reset`,{})).status,404);
