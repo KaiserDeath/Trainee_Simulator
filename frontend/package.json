@@ -26,6 +26,11 @@
     "socket.io-client": "^4.8.3",
     "zustand": "^5.0.13"
   },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "^8.23.0"
+    }
+  },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
     "@babel/parser": "7.29.13",

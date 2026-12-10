@@ -27,7 +27,12 @@
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
     "uuid": "^14.0.0",
-    "ws": "^8.20.1"
+    "ws": "^8.23.0"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "$ws"
+    }
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

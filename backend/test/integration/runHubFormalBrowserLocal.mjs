@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {chromium} from '../../../frontend/node_modules/playwright/index.mjs';
+import {openHubProfile,selectHubLanguage} from '../../../frontend/browser/hubProfileControls.js';
 import {assertLocalE2EBackendEnvironment} from '../../src/config/localE2EGuard.js';
 import {createApp} from '../../src/app.js';
 import {supabase} from '../../src/config/supabase.js';
@@ -29,8 +30,9 @@ async function ready(url){for(let i=0;i<100;i++){try{if((await fetch(url)).ok)re
 async function login(person,{spanish=false}={}){
  const context=await browser.newContext({viewport:{width:1365,height:900}});contexts.push(context);const page=await context.newPage();page.setDefaultTimeout(12000);
  await page.goto(`${origin}/hub`);await page.getByLabel('Username',{exact:true}).fill(person.username);await page.getByLabel('Password',{exact:true}).fill(person.password);
- if(spanish)await page.getByRole('button',{name:'Español',exact:true}).click();
+ if(spanish)await selectHubLanguage(page,'Español');
  const response=page.waitForResponse(r=>r.url().endsWith('/auth/login'));await page.getByRole('button',{name:spanish?'Iniciar sesión':'Sign in',exact:true}).click();assert.equal((await response).status(),200);
+ await openHubProfile(page);
  await page.getByRole('button',{name:spanish||person.role==='rrhh'?'Cerrar sesión':'Sign out',exact:true}).waitFor();
  if(person.role==='postulante')await page.goto(`${origin}/hub#/learn`);
  else await page.goto(`${origin}/hub#hub-management`);
@@ -41,12 +43,20 @@ async function get(context,route){const result=await context.request.get(`${apiO
 async function completePrerequisite(session){await session.page.getByRole('button',{name:'Mark article complete',exact:true}).click();await session.page.getByText('Formal prerequisite progress was saved.',{exact:true}).waitFor();}
 async function start(session){await session.page.getByRole('link',{name:'Evaluations',exact:true}).click();const pending=session.page.waitForResponse(r=>r.url().endsWith(`/scored-evaluations/${evaluationId}/attempts`)&&r.request().method()==='POST');await session.page.getByRole('button',{name:'Start next attempt',exact:true}).click();const response=await pending;assert.equal(response.status(),201);const data=(await response.json()).attempt;const replay=await post(session.context,`scored-evaluations/${evaluationId}/attempts`,response.request().postDataJSON());assert.equal(replay.status(),201);assert.equal((await replay.json()).attempt.attemptId,data.attemptId);return data;}
 async function runAttempt(session,correctTheory){
- const {page,context}=session;const started=await start(session);const attemptId=started.attemptId;
- const opened=page.waitForResponse(r=>r.url().endsWith(`/attempts/${attemptId}/runtime/start`));await page.getByRole('button',{name:'Open assessment',exact:true}).click();const startResponse=await opened;assert.equal(startResponse.status(),200);let view=await startResponse.json();
+ const {page,context}=session;
+ const [startResponse,started]=await Promise.all([
+  page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/runtime/start')),
+  start(session),
+ ]);
+ const attemptId=started.attemptId;
+ assert.equal(new URL(startResponse.url()).pathname,`/api/hub/scored-evaluations/attempts/${attemptId}/runtime/start`);
+ assert.equal(startResponse.status(),200);
+ await page.getByRole('heading',{name:'Formal assessment',exact:true}).waitFor();
+ let view=await startResponse.json();
  assert.ok(!JSON.stringify(view).includes('correctOption'));const question=view.questions[0];const option=question.choices.find(c=>c.id===(correctTheory?'verify':'name'));assert.ok(option);
  const translated=question.displayTranslation?.es;assert.ok(translated?.question);assert.ok(translated?.choices?.[option.id]);
- await page.getByRole('button',{name:'Español',exact:true}).click();await page.getByRole('radio',{name:translated.choices[option.id],exact:true}).check();
- await page.getByRole('button',{name:'English',exact:true}).click();assert.equal(await page.getByRole('radio',{name:option.label,exact:true}).isChecked(),true,'Changing language preserves the captured answer ID');
+ await selectHubLanguage(page,'Español');await page.getByRole('radio',{name:translated.choices[option.id],exact:true}).check();
+ await selectHubLanguage(page,'English');assert.equal(await page.getByRole('radio',{name:option.label,exact:true}).isChecked(),true,'Changing language preserves the captured answer ID');
  await page.getByRole('radio',{name:option.label,exact:true}).check();const theory=page.waitForResponse(r=>r.url().endsWith(`/attempts/${attemptId}/runtime/theory`));await page.getByRole('button',{name:'Record theory responses',exact:true}).click();assert.equal((await theory).status(),200);
  const password=randomBytes(15).toString('base64url');let actions=0;
  while(view.task){
@@ -80,12 +90,12 @@ try{
  browser=await chromium.launch({headless:true});
  const manual=await login(people[2],{spanish:true});
  await manual.page.getByText('El saldo general del cliente y el saldo de cada juego son registros independientes.',{exact:true}).waitFor();
- await manual.page.reload();await manual.page.getByRole('button',{name:'Cerrar sesión',exact:true}).waitFor();
+ await manual.page.reload();await openHubProfile(manual.page);await manual.page.getByRole('button',{name:'Cerrar sesión',exact:true}).waitFor();
  const learning=await get(manual.context,'learning-path');const {displayTranslations,...canonicalLearning}=learning;
  assert.ok(displayTranslations?.es);assert.ok(!JSON.stringify(displayTranslations).includes('What must be verified before changing customer credits?'));
  report.fixtureLearningPayloadBytes={canonical:Buffer.byteLength(JSON.stringify(canonicalLearning)),withTranslations:Buffer.byteLength(JSON.stringify(learning))};
  record('Real guest Spanish selection survives login/reload; authorized lesson translations arrive without exposing the private question bank');
- await manual.page.getByRole('button',{name:'English',exact:true}).click();
+ await selectHubLanguage(manual.page,'English');
  const author=await login(people[6]);const contentReviewer=await login(people[7]);
  async function publishLesson(english,spanish){
   const created=await post(author.context,`workspace/activities/${activityId}/versions`,{title:'Formal prerequisite',instruction:{paragraphs:[english]},changeRationale:'Bilingual source snapshot verification'});assert.equal(created.status(),200);const source=(await created.json()).contentVersion;
@@ -101,7 +111,7 @@ try{
  const firstEnglish='A current bilingual instruction is tied to this exact version.';
  const firstSpanish='Una instrucción bilingüe actual está vinculada a esta versión exacta.';
  await publishLesson(firstEnglish,firstSpanish);
- await manual.page.reload();await manual.page.getByRole('button',{name:'Español',exact:true}).click();await manual.page.getByText(firstSpanish,{exact:true}).waitFor();await manual.page.getByRole('heading',{name:'Requisito formal',exact:true}).waitFor();await manual.page.getByRole('button',{name:'English',exact:true}).click();
+ await manual.page.reload();await selectHubLanguage(manual.page,'Español');await manual.page.getByText(firstSpanish,{exact:true}).waitFor();await manual.page.getByRole('heading',{name:'Requisito formal',exact:true}).waitFor();await selectHubLanguage(manual.page,'English');
  record('Actual ADMIN author and separate reviewer published paired lesson versions; missing Spanish and self approval were denied; learner received scoped Spanish content');
  const questionAuthor=await login(people[0]);
  const publishedQuestion=await post(questionAuthor.context,'assessment/questions',{code:questionCode,expectedVersion:0,question:'Which exact customer record belongs to this training attempt?',choices:[{id:'verify',label:'The customer verified for this assigned attempt'},{id:'name',label:'A similar customer name'}],correctOption:'verify',source:'Isolated verification-first fixture',rationale:'Bind English and Spanish without changing answer IDs',spanish:{question:'¿Qué registro exacto del cliente corresponde a este intento de formación?',choices:{verify:'El cliente verificado para este intento asignado',name:'Un nombre de cliente parecido'}},reviewedLanguages:true});assert.equal(publishedQuestion.status(),201,await publishedQuestion.text());
@@ -109,10 +119,16 @@ try{
  await manual.page.reload();
  const blocked=await post(manual.context,`scored-evaluations/${evaluationId}/attempts`,{idempotencyKey:randomUUID()});assert.equal(blocked.status(),409);assert.equal((await blocked.json()).error.code,'HUB_EVALUATION_PREREQUISITE_INCOMPLETE');await completePrerequisite(manual);
  await publishLesson('The next published source must not replace a completed lesson.','La siguiente versión publicada no debe reemplazar una lección completada.');
- await manual.page.reload();await manual.page.getByRole('button',{name:'Español',exact:true}).click();await manual.page.getByText(firstSpanish,{exact:true}).waitFor();assert.equal(await manual.page.getByText('La siguiente versión publicada no debe reemplazar una lección completada.',{exact:true}).count(),0);await manual.page.getByRole('button',{name:'English',exact:true}).click();
+ await manual.page.reload();await selectHubLanguage(manual.page,'Español');await manual.page.getByText(firstSpanish,{exact:true}).waitFor();assert.equal(await manual.page.getByText('La siguiente versión publicada no debe reemplazar una lección completada.',{exact:true}).count(),0);await selectHubLanguage(manual.page,'English');
  record('Completed lesson retained its pinned Spanish counterpart after a later bilingual publication; new private question versions carry Spanish text with unchanged choice IDs');
  const successful=await runAttempt(manual,true);assert.equal(successful.view.status,'scored');await manual.page.getByRole('button',{name:'Start next attempt',exact:true}).waitFor();
- const submitted=manual.page.waitForResponse(r=>r.url().endsWith(`/attempts/${successful.attemptId}/submit`));manual.page.once('dialog',dialog=>dialog.accept());await manual.page.getByRole('button',{name:'Send latest result',exact:true}).click();assert.equal((await submitted).status(),200);
+ await manual.page.getByRole('button',{name:'Send latest result',exact:true}).click();
+ const confirmation=manual.page.getByRole('dialog',{name:'Send the 100% result?'});
+ const [submitted]=await Promise.all([
+  manual.page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith(`/attempts/${successful.attemptId}/submit`)),
+  confirmation.getByRole('button',{name:'Send latest result',exact:true}).click(),
+ ]);
+ assert.equal(submitted.status(),200);
  const manualStatus=(await get(manual.context,'scored-evaluations')).evaluations.find(e=>e.id===evaluationId);assert.equal(manualStatus.attemptSet.status,'closed');assert.equal(manualStatus.attempts[0].status,'submitted');assert.equal(manualStatus.attemptsRemaining,2);
  record('Prerequisites enforced; 100% manual submission closes unused attempts; start/action retries are idempotent');
  const limited=await login(people[3]);await completePrerequisite(limited);const attempts=[];
@@ -121,6 +137,7 @@ try{
   if(number===2){const stale=await post(limited.context,`scored-evaluations/attempts/${attempts[0].attemptId}/submit`);assert.equal(stale.status(),409);assert.equal((await stale.json()).error.code,'HUB_ONLY_LATEST_ATTEMPT_SUBMITTABLE');}
  }
  const fourth=await post(limited.context,`scored-evaluations/${evaluationId}/attempts`,{idempotencyKey:randomUUID()});assert.equal(fourth.status(),409);assert.equal((await fourth.json()).error.code,'HUB_EVALUATION_REOPEN_REQUIRED');
+ await limited.page.getByText('Your official result is recorded.',{exact:true}).waitFor();
  assert.equal(await limited.page.getByRole('button',{name:'Start next attempt',exact:true}).count(),0);
  assert.equal((await limited.context.request.get(`${apiOrigin}/api/hub/assessment/attempts/${attempts[0].attemptId}/evidence`)).status(),403);
  record('Learner can retry after attempts one/two; only latest submission allowed; third failed result auto-submits and fourth start is denied');
