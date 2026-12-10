@@ -5,6 +5,8 @@ import {questionStemText,questionChoiceText} from '../../i18n/hubContent';
 import {useEffect,useRef,useState} from 'react';
 import {commandHubEvaluation} from '../../api/client';
 import { HubKioskField } from './HubPracticeKiosk.jsx';
+import HubProgressBar from './HubProgressBar';
+import { stepProgressPercentage } from './hubLearningModel';
 
 const labels={CREATE_ACCOUNT:'Create Account',SEARCH_USER:'Search User',VERIFY_BALANCE:'Verify Balance',ADD_CREDITS:'Add Credits',WITHDRAW_CREDITS:'Withdraw Credits',REVIEW_TRANSACTION_RECORDS:'Review Transaction Records',RESET_PASSWORD_EDIT_INFORMATION:'Reset Password / Edit Information'};
 
@@ -73,6 +75,10 @@ export default function HubEvaluationRuntime({attemptId,onReturn}){
     <p role="status" aria-live="polite" aria-atomic="true" id="hub-assessment-time-notice">{t(timeNotice)}</p>
     {!view&&!notice&&<p role="status">{t("Opening assigned assessment…")}</p>}
     {view?.status==='in_progress'&&<>
+      <HubProgressBar label="Attempt progress" percentage={stepProgressPercentage(
+        (view.completedActions ?? 0) + Number(view.theorySubmitted === true),
+        (view.totalActions ?? 0) + 1
+      )} />
       <p>{t("Deadline: ")}{new Date(view.expiresAt).toLocaleString(locale==='es'?'es-PE':'en-US')}{t(". Your numerical result appears when both sections are recorded.")}</p>
       <p role="timer" aria-live="off" aria-label={t("Assessment time remaining")}>{expired?t("Time remaining: 0:00"):t("Time remaining: {0}:{1}", [Math.floor(remaining/60), String(remaining%60).padStart(2,'0')])}</p>
       {!view.theorySubmitted&&<form onSubmit={event=>{event.preventDefault();execute('theory',{answers});}}><fieldset disabled={busy||expired}><legend>{t("Theory")}</legend>

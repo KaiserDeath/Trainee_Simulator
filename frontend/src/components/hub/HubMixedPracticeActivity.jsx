@@ -5,10 +5,15 @@ import {useEffect,useRef,useState} from 'react';
 import {getHubMixedPractice,commandHubMixedPractice} from '../../api/client';
 import {HubPracticeActionForm} from './HubEvaluationRuntime';
 
-export default function HubMixedPracticeActivity({activity,busy:parentBusy,onComplete}){
+export default function HubMixedPracticeActivity({activity,busy:parentBusy,onComplete,onProgress}){
   const {t} = useHubLocale();
   const [view,setView]=useState(null);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const pending=useRef(null);
   useEffect(()=>{let active=true;getHubMixedPractice(activity.id).then(response=>{if(active)setView(response.data);}).catch(()=>{if(active)setNotice(hubMessage("Practice progress could not be loaded."));});return()=>{active=false;};},[activity.id]);
+  const { completedActions = 0, totalActions = 0 } = view || {};
+  const runCanCount = view?.status === 'in_progress' || view?.learningCompletionRecorded === true;
+  useEffect(() => {
+    onProgress(runCanCount ? completedActions : 0, totalActions);
+  }, [completedActions, totalActions, runCanCount, onProgress]);
   const execute=async(command,body={})=>{
     const input=command==='start'?{}:{...body,runId:view.runId,...(command==='abandon'?{}:{worldId:view.task.worldId,stage:view.task.stage})};
     const fingerprint=JSON.stringify([command,input]);if(pending.current?.fingerprint!==fingerprint)pending.current={fingerprint,key:crypto.randomUUID()};

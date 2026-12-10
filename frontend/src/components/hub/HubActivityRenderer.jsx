@@ -15,6 +15,7 @@ import HubExceptionPracticeActivity from './HubExceptionPracticeActivity';
 import HubMixedPracticeActivity from './HubMixedPracticeActivity';
 import HubMediaItem from './HubMediaItem';
 import HubLabWorkspace from './HubLabWorkspace';
+import HubProgressBar from './HubProgressBar';
 import { evaluationHref, readingMinutes } from './hubLearningModel';
 
 const activityLabels = { article: 'Reading', checklist: 'Self-check', acknowledgement: 'Acknowledgement', official: 'Official evaluation' };
@@ -67,7 +68,7 @@ function ArticleContent({ content }) {
   );
 }
 
-function ChecklistContent({ activity, disabled, onComplete }) {
+function ChecklistContent({ activity, disabled, onComplete, onProgress }) {
   const {t} = useHubLocale();
   const ct=useHubContentText();
   const items = useMemo(
@@ -78,12 +79,12 @@ function ChecklistContent({ activity, disabled, onComplete }) {
   const allChecked = items.length > 0 && items.every((item) => checked.has(item.id));
 
   const toggleItem = (itemId) => {
-    setChecked((current) => {
-      const next = new Set(current);
-      if (next.has(itemId)) next.delete(itemId);
-      else next.add(itemId);
-      return next;
-    });
+    const next = new Set(checked);
+    if (next.has(itemId)) next.delete(itemId);
+    else next.add(itemId);
+    setChecked(next);
+    // Recording the finished checklist is its last step.
+    onProgress(next.size, items.length + 1);
   };
 
   return (
@@ -159,7 +160,7 @@ function PolicyBlockedContent({ activity }) {
 }
 
 export default function HubActivityRenderer(props){return <HubContentScope translation={props.activity.displayTranslation}><HubActivityBody {...props}/></HubContentScope>;}
-function HubActivityBody({ activity, busy, saveFailed, syncing, onReloadProgress, onComplete, reference }) {
+function HubActivityBody({ activity, busy, percentage, onProgress, saveFailed, syncing, onReloadProgress, onComplete, reference }) {
   const {t} = useHubLocale();
   const ct=useHubContentText();
   const type = activity.type?.toLowerCase();
@@ -170,7 +171,7 @@ function HubActivityBody({ activity, busy, saveFailed, syncing, onReloadProgress
   const minutes = readingMinutes(activity);
   const resources = (activity.content?.mediaAssetIds || []).map((id, index) => <HubMediaItem key={id} assetId={id} label={t('Open training asset {0}', [index + 1])}/>);
   const status = busy ? 'Saving progress…' : syncing ? 'Refreshing progress…' : activity.completed ? 'Completed'
-    : activity.readOnly ? 'Read only' : activity.status === 'in_progress' ? 'In progress' : 'Assigned';
+    : activity.readOnly ? 'Read only' : percentage > 0 || activity.status === 'in_progress' ? 'In progress' : 'Assigned';
 
   return (
     <article className={`hub-activity-card${isLab ? ' hub-lab-activity' : ''}`} data-hub-activity-id={activity.id} aria-labelledby={`activity-${activity.id}-title`}>
@@ -184,6 +185,7 @@ function HubActivityBody({ activity, busy, saveFailed, syncing, onReloadProgress
           {t(status)}
         </span>
       </header>
+      <HubProgressBar label="Activity progress" percentage={percentage} />
       {saveFailed && <div className="hub-inline-notice">
         <p role="alert">{t('Progress could not be confirmed. Refresh to check what was saved.')}</p>
         <button type="button" className="hub-secondary-button" disabled={syncing} onClick={onReloadProgress}>{t('Refresh progress')}</button>
@@ -212,25 +214,25 @@ function HubActivityBody({ activity, busy, saveFailed, syncing, onReloadProgress
         </>
       )}
       {handler === 'checklist' && (
-        <ChecklistContent activity={activity} disabled={disabled} onComplete={onComplete} />
+        <ChecklistContent activity={activity} disabled={disabled} onComplete={onComplete} onProgress={onProgress} />
       )}
       {handler === 'acknowledgement' && (
         <AcknowledgementContent activity={activity} disabled={disabled} onComplete={onComplete} />
       )}
       {isLab && <HubLabWorkspace activity={activity} handler={handler} balanceVerified={balanceVerified} resources={resources} reference={reference}>
-        {handler === 'account' && <HubAccountPracticeActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
-        {handler === 'password' && <HubPasswordResetActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+        {handler === 'account' && <HubAccountPracticeActivity activity={activity} disabled={disabled} onComplete={onComplete} onProgress={onProgress} />}
+        {handler === 'password' && <HubPasswordResetActivity activity={activity} disabled={disabled} onComplete={onComplete} onProgress={onProgress} />}
         {handler === 'exception' && <HubExceptionPracticeActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
-        {handler === 'mixed' && <HubMixedPracticeActivity activity={activity} busy={busy || syncing} onComplete={onComplete}/>}
-        {handler === 'ruleLab' && <HubAccountIdLabActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+        {handler === 'mixed' && <HubMixedPracticeActivity activity={activity} busy={busy || syncing} onComplete={onComplete} onProgress={onProgress}/>}
+        {handler === 'ruleLab' && <HubAccountIdLabActivity activity={activity} disabled={disabled} onComplete={onComplete} onProgress={onProgress} />}
         {handler === 'balance' && <HubFocusedBalanceActivity activity={activity} disabled={disabled} onComplete={async state => {
           const saved = await onComplete(state);
           if (saved) setBalanceVerified(true);
           return saved;
         }} />}
-        {handler === 'addCredits' && <HubAddCreditsActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
-        {handler === 'withdrawCredits' && <HubWithdrawCreditsActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
-        {handler === 'search' && <HubExactPlayerSearchActivity activity={activity} disabled={disabled} onComplete={onComplete} />}
+        {handler === 'addCredits' && <HubAddCreditsActivity activity={activity} disabled={disabled} onComplete={onComplete} onProgress={onProgress} />}
+        {handler === 'withdrawCredits' && <HubWithdrawCreditsActivity activity={activity} disabled={disabled} onComplete={onComplete} onProgress={onProgress} />}
+        {handler === 'search' && <HubExactPlayerSearchActivity activity={activity} disabled={disabled} onComplete={onComplete} onProgress={onProgress} />}
       </HubLabWorkspace>}
       {handler === 'policyBlocked' && (
         <PolicyBlockedContent activity={activity} />

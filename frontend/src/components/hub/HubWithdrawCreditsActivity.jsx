@@ -11,22 +11,26 @@ const games = [
   { id: 'golden-dragon', label: 'Golden Dragon', status: 'not_ready' },
 ];
 
-export default function HubWithdrawCreditsActivity({ activity, disabled, onComplete }) {
+export default function HubWithdrawCreditsActivity({ activity, disabled, onComplete, onProgress }) {
   const {t} = useHubLocale();
   const [view, setView] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [pendingAction, setPendingAction] = useState(null);
   const tabs = useMemo(() => games.map((fallback) => ({ ...fallback, ...(activity.content?.gameOptions || []).find((option) => option.id === fallback.id) })), [activity]);
+  const updateView = (nextView) => {
+    setView(nextView);
+    onProgress(nextView.operation.gameActionExecuted ? 1 : 0, 2);
+  };
   const start = async () => {
     setBusy(true); setError('');
-    try { setView((await startHubWithdrawCreditsPractice(activity.id, { idempotencyKey: crypto.randomUUID() })).data); }
+    try { updateView((await startHubWithdrawCreditsPractice(activity.id, { idempotencyKey: crypto.randomUUID() })).data); }
     catch (e) { setError(e?.response?.data?.error?.message || hubMessage("The focused Withdraw Credits surface could not be opened.")); }
     finally { setBusy(false); }
   };
   const redeem = async () => {
     setBusy(true); setError('');
-    try { setView((await redeemHubWithdrawCreditsPractice(activity.id, { accountId: view.account.id, amount: view.operation.amount })).data); }
+    try { updateView((await redeemHubWithdrawCreditsPractice(activity.id, { accountId: view.account.id, amount: view.operation.amount })).data); }
     catch (e) { setError(e?.response?.data?.error?.message || hubMessage("The game-side withdrawal could not be completed.")); }
     finally { setBusy(false); }
   };

@@ -93,6 +93,20 @@ export function checkpointModuleLinks(paths) {
 }
 export const moduleState = module => module.locked ? 'locked' : module.completed ? 'completed' : 'available';
 export const activityComplete = activity => Boolean(activity.completed || activity.status === 'completed');
+
+export function stepProgressPercentage(completed, total) {
+  if (!Number.isFinite(completed) || !Number.isFinite(total) || total <= 0) return 0;
+  return Math.max(0, Math.min(completed < total ? 99 : 100, Math.round(completed / total * 100)));
+}
+
+export function activityProgressPercentage(activity, steps) {
+  if (activityComplete(activity)) return 100;
+  return Math.min(99, stepProgressPercentage(steps?.completed, steps?.total));
+}
+
+export const formatProgressPercentage = (percentage, locale) =>
+  new Intl.NumberFormat(locale, { style: 'percent' }).format(percentage / 100);
+
 export const nextModuleActivity = module => (module.activities || []).find(activity => !activityComplete(activity));
 export function readingMinutes(activity) {
   if (activity?.type !== 'article') return null;

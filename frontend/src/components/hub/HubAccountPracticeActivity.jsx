@@ -11,7 +11,7 @@ function focusPracticeHeading(heading) {
   if (heading && !heading.closest('[hidden]')) heading.focus();
 }
 
-export default function HubAccountPracticeActivity({activity,disabled,onComplete}){
+export default function HubAccountPracticeActivity({activity,disabled,onComplete,onProgress}){
   const {t} = useHubLocale();
   const [context,setContext]=useState(null);
   const [busy,setBusy]=useState(false);
@@ -23,6 +23,7 @@ export default function HubAccountPracticeActivity({activity,disabled,onComplete
   const [kiosk,setKiosk]=useState('');
   const pending=useRef(new Map());
   const assignedKiosk = practiceKioskFor(context?.game);
+  const lab = activity.content?.executionKind === 'account_id_lab';
   const command=async(action,input={},complete=false)=>{
     setBusy(true);setNotice('');
     const fingerprint=JSON.stringify([action,input]);
@@ -30,6 +31,7 @@ export default function HubAccountPracticeActivity({activity,disabled,onComplete
     try{
       const response=await commandHubAccountPractice(activity.id,action,{...input,idempotencyKey:key});
       setContext(response.data);pending.current.delete(fingerprint);
+      if (!lab) onProgress(response.data.account ? 1 : 0, 2);
       if (action === 'create') {
         setConfirmPassword(input.password);
         setPassword('');
@@ -56,7 +58,6 @@ export default function HubAccountPracticeActivity({activity,disabled,onComplete
       setNotice(fallback);
     }
   };
-  const lab = activity.content?.executionKind === 'account_id_lab';
   const createHeadingId = `account-create-${activity.id}`;
   const sourceHeadingId = `account-source-${activity.id}`;
   const confirmHeadingId = `account-confirm-${activity.id}`;
@@ -79,6 +80,7 @@ export default function HubAccountPracticeActivity({activity,disabled,onComplete
         <HubAccountIdLabActivity
           activity={{...activity,content:{...activity.content,policyStatus:'approved',policy:context.policy,policyVersionId:context.policyVersionId,customerUsername:context.customerUsername}}}
           disabled={disabled || busy}
+          onProgress={onProgress}
           onComplete={state => command('validate', {identifier: state.answer}, true)}
         />
       )}

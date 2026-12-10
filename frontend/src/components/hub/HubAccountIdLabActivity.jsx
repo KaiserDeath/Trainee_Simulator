@@ -12,7 +12,7 @@ const approvedPolicyContext = (content = {}) => {
     : null;
 };
 
-export default function HubAccountIdLabActivity({ activity, disabled, onComplete }) {
+export default function HubAccountIdLabActivity({ activity, disabled, onComplete, onProgress }) {
   const {t} = useHubLocale();
   const context = useMemo(() => approvedPolicyContext(activity.content), [activity.content]);
   const [answer, setAnswer] = useState('');
@@ -39,6 +39,7 @@ export default function HubAccountIdLabActivity({ activity, disabled, onComplete
       answer,
     });
     setResult(next);
+    onProgress(next.correct ? 1 : 0, 2);
   };
 
   const finish = () => onComplete({
@@ -59,7 +60,11 @@ export default function HubAccountIdLabActivity({ activity, disabled, onComplete
       <ol className="hub-rule-segments">
         {context.policy.segments.map((segment) => <li key={segment.key}>{t(segment.label)}</li>)}
       </ol>
-      <label>{t("Constructed identifier")}<input value={answer} disabled={disabled} onChange={(event) => { setAnswer(event.target.value); setResult(null); }} />
+      <label>{t("Constructed identifier")}<input value={answer} disabled={disabled} onChange={(event) => {
+        setAnswer(event.target.value);
+        if (identifierValid) onProgress(0, 2);
+        setResult(null);
+      }} />
       </label>
       <div className="hub-inline-actions">
         <button

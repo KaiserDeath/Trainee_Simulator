@@ -4,8 +4,9 @@ import { useHubLocale } from '../../i18n/HubLocaleContext';
 import HubMediaItem from './HubMediaItem';
 import HubLearningReceipt from './HubLearningReceipt';
 import HubLearningReference from './HubLearningReference';
+import HubProgressBar from './HubProgressBar';
 import HubStudioLessonText from './HubStudioLessonText';
-import { studioLessonHref } from './hubLearningModel';
+import { formatProgressPercentage, studioLessonHref } from './hubLearningModel';
 import { studioReferenceEntries } from './learningReferenceEntries';
 import { studioError } from './studioDraftUi';
 import { useHubResource } from './useHubResource';
@@ -14,6 +15,7 @@ function StudioLesson({ lesson, complete, onComplete, busy, answer, onAnswer }) 
   const { t } = useHubLocale();
   return <article className="hub-home-card">
     <h2 id="hub-studio-active-lesson" tabIndex={-1}>{lesson.title}</h2>
+    <HubProgressBar label="Activity progress" percentage={complete ? 100 : 0} />
     <HubStudioLessonText text={lesson.body}/>
     {lesson.assetId&&<HubMediaItem assetId={lesson.assetId}/>}
     {!complete && lesson.question && <fieldset disabled={busy}><legend>{lesson.question}</legend>
@@ -109,7 +111,7 @@ export function HubStudioStudy({ release, lessonId, onStudyItem }) {
           <nav aria-label={t('Course syllabus')}>
             {modules.map(module => <section key={module.id}><h3>{module.title}</h3><ol>
               {module.lessons.map(lesson => <li key={lesson.id}><a href={studioLessonHref(release, lesson.id)} aria-current={lesson.id === activeId ? 'step' : undefined}>
-                <span>{lesson.title}</span><small>{t(completed.has(lesson.id) ? 'Completed' : 'Assigned')}</small>
+                <span>{lesson.title}</span><small>{t(completed.has(lesson.id) ? 'Completed' : 'Assigned')} · {formatProgressPercentage(completed.has(lesson.id) ? 100 : 0, locale)}</small>
               </a></li>)}
             </ol></section>)}
           </nav>

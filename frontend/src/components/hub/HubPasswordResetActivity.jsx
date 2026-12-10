@@ -5,7 +5,7 @@ import { useRef,useState } from 'react';
 import { commandHubCredentialPractice } from '../../api/client';
 import { HubKioskField } from './HubPracticeKiosk.jsx';
 
-export default function HubPasswordResetActivity({activity,disabled,onComplete}){
+export default function HubPasswordResetActivity({activity,disabled,onComplete,onProgress}){
   const {t} = useHubLocale();
   const [context,setContext]=useState(null);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');
   const [form,setForm]=useState({identifier:'',password:'',kiosk:''});
@@ -16,6 +16,7 @@ export default function HubPasswordResetActivity({activity,disabled,onComplete})
     try{
       const response=await commandHubCredentialPractice(activity.id,command,{...(command==='start'?{}:form),idempotencyKey:retry.current});
       setContext(response.data);retry.current=null;setForm(current=>({...current,password:''}));
+      onProgress(response.data.resetPerformed || response.data.confirmed ? 1 : 0, 2);
       if(command==='reset')setNotice(hubMessage("Game password reset recorded. Confirm the matching request in Backend."));
       if(command==='confirm'){setNotice(hubMessage("Backend request confirmed. No password literal was retained in learning evidence."));await onComplete({serverCompleted:true});}
     }catch(error){setNotice(hubServerMessage(error?.response?.data?.error?.message||hubMessage("Password practice could not complete the action."), hubMessage("Password practice could not complete the action.")));}

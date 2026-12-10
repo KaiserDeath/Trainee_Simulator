@@ -34,7 +34,7 @@ const gameTabsFor = (activity) => {
   });
 };
 
-export default function HubAddCreditsActivity({ activity, disabled, onComplete }) {
+export default function HubAddCreditsActivity({ activity, disabled, onComplete, onProgress }) {
   const {t} = useHubLocale();
   const [view, setView] = useState(null);
   const [selectedGame] = useState('orion-stars');
@@ -49,6 +49,7 @@ export default function HubAddCreditsActivity({ activity, disabled, onComplete }
     try {
       const response = await startHubAddCreditsPractice(activity.id, { idempotencyKey: crypto.randomUUID() });
       setView(response.data);
+      onProgress(response.data.operation.gameActionExecuted ? 1 : 0, 2);
     } catch (startError) {
       setError(startError?.response?.data?.error?.message || hubMessage("The focused Add Credits surface could not be opened."));
     } finally {
@@ -66,6 +67,7 @@ export default function HubAddCreditsActivity({ activity, disabled, onComplete }
         amount: view.operation.amount,
       });
       setView(response.data);
+      onProgress(response.data.operation.gameActionExecuted ? 1 : 0, 2);
     } catch (rechargeError) {
       setError(rechargeError?.response?.data?.error?.message || hubMessage("The game-side credit could not be completed."));
     } finally {

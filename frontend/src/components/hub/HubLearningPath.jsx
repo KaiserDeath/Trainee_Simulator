@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
 import HubActivityRenderer from './HubActivityRenderer';
 import HubLearningReceipt from './HubLearningReceipt';
 import HubLearningReference from './HubLearningReference';
+import HubProgressBar from './HubProgressBar';
 import HubContentScope from '../../i18n/HubContentScope';
 import { useHubContentText } from '../../i18n/HubContentContext';
-import { activityComplete, courseKey, moduleHref, moduleReadingMinutes, nextModuleActivity } from './hubLearningModel';
+import { activityComplete, activityProgressPercentage, courseKey, formatProgressPercentage, moduleHref, moduleReadingMinutes, nextModuleActivity } from './hubLearningModel';
 import { assignedReferenceEntries } from './learningReferenceEntries';
 
 const progressValues = (progress = {}) => ({
@@ -32,25 +33,7 @@ function ProgressBar({ progress, label }) {
     ? t(values.total===1?'{0} of {1} activity complete':'{0} of {1} activities complete',[values.completed,values.total])
     : t('No activities assigned');
 
-  return (
-    <div className="hub-progress-block">
-      <div className="hub-progress-label">
-        <span>{t(label)}</span>
-        <span>{text}</span>
-      </div>
-      <div
-        className="hub-progress-track"
-        role="progressbar"
-        aria-label={t(label)}
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow={values.percentage}
-        aria-valuetext={text}
-      >
-        <span style={{ width: `${values.percentage}%` }} />
-      </div>
-    </div>
-  );
+  return <HubProgressBar label={label} percentage={values.percentage} text={text} />;
 }
 
 function Prerequisites({ prerequisites = [] }) {
@@ -90,10 +73,13 @@ export function ModuleObjectives({ module }) {
   </details>;
 }
 
-function ActivitySlot({ activity, active, busy, onCompleteActivity, onReloadProgress, reference }) {
+function ActivitySlot({ activity, active, busy, percentage, onActivityProgress, onCompleteActivity, onReloadProgress, reference }) {
   const [visited, setVisited] = useState(active);
   const [saveFailed, setSaveFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const reportProgress = useCallback((completed, total) => {
+    onActivityProgress(activity.id, completed, total);
+  }, [activity.id, onActivityProgress]);
   if (active && !visited) setVisited(true);
   if (!active && !visited) return null;
   async function complete(state) {
@@ -111,7 +97,8 @@ function ActivitySlot({ activity, active, busy, onCompleteActivity, onReloadProg
     }
   }
   return <div hidden={!active} data-active-activity={active ? '' : undefined}>
-    <HubActivityRenderer activity={activity} busy={busy} saveFailed={saveFailed && !activityComplete(activity)} syncing={refreshing} onReloadProgress={reload} onComplete={complete} reference={reference}/>
+    <HubActivityRenderer activity={activity} busy={busy} percentage={percentage} onProgress={reportProgress}
+      saveFailed={saveFailed && !activityComplete(activity)} syncing={refreshing} onReloadProgress={reload} onComplete={complete} reference={reference}/>
   </div>;
 }
 
@@ -120,6 +107,14 @@ function ModuleActivities({ path, module, requestedActivityId, busyActivityId, o
   const activities = module.activities || [];
   const references = useMemo(() => assignedReferenceEntries(path, locale, t), [path, locale, t]);
   const [initialActivityId] = useState(() => (nextModuleActivity(module) || activities[0])?.id);
+  const [activitySteps, setActivitySteps] = useState({});
+  const recordActivityProgress = useCallback((activityId, completed, total) => {
+    setActivitySteps(current => {
+      const previous = current[activityId];
+      if (previous?.completed === completed && previous?.total === total) return current;
+      return { ...current, [activityId]: { completed, total } };
+    });
+  }, []);
   const requested = activities.find(activity => activity.id === requestedActivityId);
   const active = requested || activities.find(activity => activity.id === initialActivityId) || nextModuleActivity(module) || activities[0];
   const activeId = active?.id;
@@ -143,18 +138,24 @@ function ModuleActivities({ path, module, requestedActivityId, busyActivityId, o
         <summary>{t('Module activities')} <span>{t('{0} of {1}', [activeIndex + 1, activities.length])}</span></summary>
         <nav aria-label={t('Module activities')}>
           <ol>
-            {activities.map(activity => <li key={activity.id}>
-              <a href={moduleHref(path, module, activity.id)} aria-current={active === activity ? 'step' : undefined}>
-                <span>{t(activity.title)}</span>
-                <small>{t(activityComplete(activity) ? 'Completed' : active === activity ? 'Current activity' : 'Assigned')}</small>
-              </a>
-            </li>)}
+            {activities.map(activity => {
+              const percentage = activityProgressPercentage(activity, activitySteps[activity.id]);
+              const status = activityComplete(activity) ? 'Completed' : active === activity ? 'Current activity'
+                : percentage > 0 || activity.status === 'in_progress' ? 'In progress' : 'Assigned';
+              return <li key={activity.id}>
+                <a href={moduleHref(path, module, activity.id)} aria-current={active === activity ? 'step' : undefined}>
+                  <span>{t(activity.title)}</span>
+                  <small>{t(status)} · {formatProgressPercentage(percentage, locale)}</small>
+                </a>
+              </li>;
+            })}
           </ol>
         </nav>
       </details>
       {requestedActivityId && !requested && <p className="hub-inline-notice" role="status">{t('That activity is unavailable. An assigned activity is shown below.')}</p>}
       <div className="hub-activity-list">
         {activities.map(activity => <ActivitySlot key={activity.id} activity={activity} active={active === activity} busy={busyActivityId === activity.id}
+          percentage={activityProgressPercentage(activity, activitySteps[activity.id])} onActivityProgress={recordActivityProgress}
           onCompleteActivity={onCompleteActivity} onReloadProgress={onReloadProgress}
           reference={showReference && active === activity ? <HubLearningReference entries={references} moduleId={module.id} activeId={activeId}/> : null}/>)}
       </div>

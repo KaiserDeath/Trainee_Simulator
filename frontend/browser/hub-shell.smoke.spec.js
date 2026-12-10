@@ -223,6 +223,57 @@ test('renders assigned modules, prerequisites, and completes an article through 
   await expect(page.getByRole('article').first().getByText('Completed')).toBeVisible();
 });
 
+test('activity progress follows checklist steps and reaches 100 only after saving', async ({ page }) => {
+  let completed = false;
+  let submissions = 0;
+  await page.route('**/api/hub/context', route => route.fulfill({ json: identity }));
+  await page.route('**/api/hub/learning-path', route => {
+    const path = structuredClone(learningPath);
+    if (completed) path.enrolments[0].modules[0].activities[1].status = 'completed';
+    return route.fulfill({ json: path });
+  });
+  await page.route('**/api/hub/activities/checklist-1/complete', route => {
+    submissions += 1;
+    if (submissions === 1) return route.fulfill({ status: 503, json: {} });
+    completed = true;
+    return route.fulfill({ json: { activityStatus: 'completed' } });
+  });
+
+  const url = '/hub#/courses/course-1/modules/module-1?activity=checklist-1';
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.goto(url);
+  const progress = page.getByRole('progressbar', { name: 'Activity progress' });
+  const moduleProgress = page.getByRole('progressbar', { name: 'Module progress' });
+  const first = page.getByRole('checkbox', { name: 'Confirm the assigned licensed access' });
+  const second = page.getByRole('checkbox', { name: 'Verify before changing an account or balance' });
+  await expect(progress).toHaveAttribute('aria-valuenow', '0');
+  await first.check();
+  await expect(progress).toHaveAttribute('aria-valuenow', '33');
+  await second.check();
+  await expect(progress).toHaveAttribute('aria-valuetext', '67%');
+  await second.uncheck();
+  await expect(progress).toHaveAttribute('aria-valuenow', '33');
+  await page.getByText('Module activities', { exact: false }).filter({ hasText: '2 of 2' }).first().click();
+  await expect(page.getByRole('link', { name: /Verification-first review.*33%/ })).toBeVisible();
+  await page.getByRole('link', { name: /The Trez operating ecosystem/ }).click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '0');
+  await page.getByRole('link', { name: /Verification-first review.*33%/ }).click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '33');
+  await expect(first).toBeChecked();
+  await second.check();
+  await expect(moduleProgress).toHaveAttribute('aria-valuenow', '0');
+  const complete = page.getByRole('button', { name: 'Complete checklist' });
+  await complete.click();
+  await expect(page.getByRole('button', { name: 'Refresh progress' })).toBeVisible();
+  await expect(progress).toHaveAttribute('aria-valuenow', '67');
+  await complete.click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  await expect(moduleProgress).toHaveAttribute('aria-valuenow', '50');
+  await page.reload();
+  await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('POSTULANTE sees numerical scored results without detailed failure evidence and submits only the latest attempt', async ({ page }) => {
   let submittedAttemptId;
   await page.route('**/api/hub/context', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(identity) }));
@@ -575,7 +626,9 @@ test('Module 3 linked account forms expose labeled fields and reflow through con
     if (completed) response.enrolments[0].modules[0].activities[0].status = 'completed';
     return route.fulfill({ json: response });
   });
-  await page.route('**/api/hub/activities/linked-account/account-practice/start', route => route.fulfill({ json: practice }));
+  await page.route('**/api/hub/activities/linked-account/account-practice/start', route => route.fulfill({ json: linkedAccount
+    ? { ...practice, account: { identifier: linkedAccount.identifier } }
+    : practice }));
   await page.route('**/api/hub/activities/linked-account/account-practice/create', route => {
     linkedAccount = route.request().postDataJSON();
     return route.fulfill({ json: { ...practice, account: { identifier: linkedAccount.identifier } } });
@@ -593,7 +646,9 @@ test('Module 3 linked account forms expose labeled fields and reflow through con
 
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/hub#/courses/course-1/modules/module-3?activity=linked-account');
+  const progress = page.getByRole('progressbar', { name: 'Activity progress' });
   await page.getByRole('button', { name: 'Open linked Orion account practice' }).click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '0');
   const surface = page.getByRole('region', { name: 'Practice workspace' });
   await expect(surface.getByRole('heading', { name: 'Orion Stars — Create player' })).toBeFocused();
   const gameId = surface.getByLabel('Game ID', { exact: true });
@@ -615,6 +670,7 @@ test('Module 3 linked account forms expose labeled fields and reflow through con
   await gameId.fill('OS_Practi123');
   await password.fill('FixturePassword1');
   await surface.getByRole('button', { name: 'Create player', exact: true }).click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '50');
 
   const source = surface.getByRole('region', { name: 'Orion Stars account details' });
   const confirmationForm = surface.getByRole('group', { name: 'Confirm in Trez Backend' });
@@ -645,9 +701,16 @@ test('Module 3 linked account forms expose labeled fields and reflow through con
   const confirm = surface.getByRole('button', { name: 'Confirm Backend request' });
   await confirm.click();
   await expect(surface.getByText('The Game ID and kiosk match. Re-enter the game password you chose when you created the player.')).toBeVisible();
+  await expect(progress).toHaveAttribute('aria-valuenow', '50');
+  await page.reload();
+  await page.getByRole('button', { name: 'Open linked Orion account practice' }).click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '50');
+  await createdId.fill('OS_Practi123');
+  await kiosk.fill('OrionStars');
   await createdPassword.fill('FixturePassword1');
   await confirm.click();
   await expect(page.getByText('Create the linked training account progress was saved.')).toBeVisible();
+  await expect(progress).toHaveAttribute('aria-valuenow', '100');
   expect(linkedAccount).toMatchObject({ identifier: 'OS_Practi123', password: 'FixturePassword1' });
   expect(confirmation).toMatchObject({ identifier: 'OS_Practi123', password: 'FixturePassword1', kiosk: 'OrionStars' });
 });

@@ -1,5 +1,5 @@
 import {useHubLocale} from '../../i18n/HubLocaleContext';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const usableTarget = (content = {}) => {
   const target = content.target;
@@ -11,7 +11,7 @@ const usableTarget = (content = {}) => {
     : null;
 };
 
-export default function HubExactPlayerSearchActivity({ activity, disabled, onComplete }) {
+export default function HubExactPlayerSearchActivity({ activity, disabled, onComplete, onProgress }) {
   const {t} = useHubLocale();
   const target = usableTarget(activity.content);
   const inputRef = useRef(null);
@@ -19,6 +19,13 @@ export default function HubExactPlayerSearchActivity({ activity, disabled, onCom
   const [pasteObserved, setPasteObserved] = useState(false);
   const [query, setQuery] = useState('');
   const [confirmed, setConfirmed] = useState(false);
+  const exactMatch = Boolean(target && query === target.identifier);
+  const foundPlayer = searchOpen && pasteObserved && exactMatch;
+  const ready = foundPlayer && confirmed;
+  const stepsCompleted = target ? Number(searchOpen) + Number(foundPlayer) + Number(ready) : 0;
+  useEffect(() => {
+    onProgress(stepsCompleted, 4);
+  }, [stepsCompleted, onProgress]);
 
   if (!target) {
     return (
@@ -28,9 +35,6 @@ export default function HubExactPlayerSearchActivity({ activity, disabled, onCom
       </div>
     );
   }
-
-  const exactMatch = query === target.identifier;
-  const ready = searchOpen && pasteObserved && exactMatch && confirmed;
 
   const observeShortcut = (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
