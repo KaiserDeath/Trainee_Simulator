@@ -184,10 +184,15 @@ DELETE FROM hub_content_review_events WHERE content_version_id IN(SELECT id FROM
 DELETE FROM hub_theory_question_versions WHERE stable_code='${questionCode}' AND author_id IN(${ids});
 DELETE FROM hub_evidence_events WHERE attempt_id IN(SELECT id FROM hub_attempts WHERE module_progress_id IN(SELECT id FROM hub_module_progress WHERE course_id='${courseId}'));DELETE FROM hub_activity_attempts WHERE module_id='${moduleId}';DELETE FROM hub_attempts WHERE module_id='${moduleId}';DELETE FROM hub_module_progress WHERE course_id='${courseId}';DELETE FROM hub_enrolments WHERE course_id='${courseId}';DELETE FROM hub_activities WHERE module_id='${moduleId}';DELETE FROM hub_modules WHERE course_id='${courseId}';DELETE FROM hub_courses WHERE id='${courseId}';
 DO $$ DECLARE r RECORD;BEGIN FOR r IN SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables t USING(table_schema,table_name) WHERE c.table_schema='public' AND c.column_name='session_id' AND t.table_type='BASE TABLE' LOOP EXECUTE format('DELETE FROM public.%I WHERE session_id IN(SELECT id FROM formal_fixture_sessions)',r.table_name);END LOOP;END;$$;
-DELETE FROM trainee_sessions WHERE id IN(SELECT id FROM formal_fixture_sessions);DELETE FROM hub_idempotency_keys WHERE identity_id IN(${ids});DELETE FROM hub_role_assignments WHERE identity_id IN(${ids});DELETE FROM hub_identities WHERE id IN(${ids});COMMIT;`);
+DELETE FROM trainee_sessions WHERE id IN(SELECT id FROM formal_fixture_sessions);DELETE FROM hub_idempotency_keys WHERE identity_id IN(${ids});
+-- Re-enable foreign keys before removing fixture identities so resume pointers cascade.
+SET LOCAL session_replication_role=origin;
+DELETE FROM hub_role_assignments WHERE identity_id IN(${ids});DELETE FROM hub_identities WHERE id IN(${ids});COMMIT;`);
   for(const person of people)if(person.authId)checked(await supabase.auth.admin.deleteUser(person.authId),'Auth cleanup');
   if(original)assert.deepEqual(checked(await supabase.from('hub_scored_evaluations').select('*').eq('id',evaluationId).single(),'restored policy'),original);
-  assert.equal(checked(await supabase.from('hub_identities').select('id').in('id',people.map(p=>p.id)),'fixture cleanup').length,0);report.cleanupPassed=true;
+  assert.equal(checked(await supabase.from('hub_identities').select('id').in('id',people.map(p=>p.id)),'fixture cleanup').length,0);
+  assert.equal(sqlJson(`SELECT count(*) FROM hub_learning_resume WHERE identity_id IN(${ids});`),0,'Fixture resume pointers must be removed');
+  report.cleanupPassed=true;
  }catch(error){report.cleanupPassed=false;report.cleanupFailure=error.message;console.error('Formal browser fixture cleanup failed:',error);process.exitCode=1;}
  fs.mkdirSync(path.join(root,'outputs'),{recursive:true});fs.writeFileSync(path.join(root,'outputs/hub-formal-browser-local.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report));
 }
