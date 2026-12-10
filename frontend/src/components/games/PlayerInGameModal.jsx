@@ -1,8 +1,10 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 
 export default function PlayerInGameModal({
   message,
   onClose
 }) {
+  const { t } = useHubLocale();
   if (!message) {
     return null;
   }
@@ -20,16 +22,16 @@ export default function PlayerInGameModal({
           id="player-in-game-title"
           className="mb-2 text-lg font-semibold text-red-700"
         >
-          Warning
+          {t("Warning")}
         </h3>
-        <p className="mb-4">{message}</p>
+        <p className="mb-4">{t(message)}</p>
         <button
           type="button"
           autoFocus
           onClick={onClose}
           className="rounded bg-[#173954] px-5 py-1.5 text-white"
         >
-          OK
+          {t("OK")}
         </button>
       </div>
     </div>

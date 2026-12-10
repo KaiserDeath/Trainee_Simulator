@@ -34,14 +34,22 @@ export function createHubContentTranslationService({client}){
   },
   async enrich(identity,path,payload){
    if(path==='/learning-path'){
-    const entries=(payload.enrolments||[]).flatMap(enrolment=>(enrolment.modules||[]).flatMap(module=>module.activities||[]));
+    const enrolments=payload.enrolments||[];
+    const entries=enrolments.flatMap(enrolment=>(enrolment.modules||[]).flatMap(module=>module.activities||[]));
     const ids=[...new Set(entries.filter(activity=>!activity.contentSnapshot&&uuid.test(activity.id)).map(activity=>activity.id))];
+    const courseIds=[...new Set(enrolments.map(enrolment=>enrolment.course?.id).filter(id=>uuid.test(id)))];
+    const [values,es]=await Promise.all([
+     ids.length?rpc('hub_instruction_translations',{p_activity_ids:ids},{displayRead:true}):[],
+     // The bundled pack covers deployments where the curriculum migration has yet to run.
+     courseIds.length?rpc('hub_builtin_curriculum_translations',{p_course_ids:courseIds},{displayRead:true}).catch(()=>({})):{},
+    ]);
     if(ids.length){
-     const values=await rpc('hub_instruction_translations',{p_activity_ids:ids},{displayRead:true});const byId=new Map((values||[]).map(row=>[row.activityId,row.translation]));
+     const byId=new Map((values||[]).map(row=>[row.activityId,row.translation]));
      // Clone authorized response projections; never rewrite a source or historical snapshot.
      const result={...payload,enrolments:(payload.enrolments||[]).map(enrolment=>({...enrolment,modules:(enrolment.modules||[]).map(module=>({...module,activities:(module.activities||[]).map(activity=>({...activity,displayTranslation:activity.contentSnapshot?activity.displayTranslation:(byId.get(activity.id)||null)}))}))}))};
-     return {payload:result,es:{}};
+     return {payload:result,es:es||{}};
     }
+    return {payload,es:es||{}};
    }
    const runtime=/^\/scored-evaluations\/attempts\/([0-9a-f-]{36})\/runtime(?:\/[^/]+)?$/i.exec(path);
    const evidence=/^\/assessment\/attempts\/([0-9a-f-]{36})\/evidence$/i.exec(path);

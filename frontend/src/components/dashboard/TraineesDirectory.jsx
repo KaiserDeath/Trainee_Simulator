@@ -1,3 +1,4 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import { useMemo } from 'react';
 import {
   CheckCircle2,
@@ -45,6 +46,7 @@ export default function TraineesDirectory({
   expandedNames,
   setExpandedNames
 }) {
+  const { t } = useHubLocale();
   const traineeGroups =
     useMemo(
       () => groupSessionsByTrainee(filteredSessions).sort((a, b) => sortOrder === 'name'
@@ -70,36 +72,36 @@ export default function TraineesDirectory({
       <header className="flex flex-col gap-4 border-b border-slate-800/60 pb-6 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-cyan-300">
-            Trainee Directory
+            {t("Trainee Directory")}
           </p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight text-white">
-            Training Sessions
+            {t("Training Sessions")}
           </h2>
           <p className="mt-2 max-w-3xl text-sm text-slate-400">
-            Find a trainee, expand their history, and open a session to review activity or reports. Legacy histories share an entered name, not a verified account identity.
+            {t("Find a trainee, expand their history, and open a session to review activity or reports. Legacy histories share an entered name, not a verified account identity.")}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <DirectoryStat
-            label="Trainees"
+            label={t("Trainees")}
             value={traineeGroups.length}
           />
           <DirectoryStat
-            label="Sessions"
+            label={t("Sessions")}
             value={filteredSessions.length}
           />
           <DirectoryStat
-            label="Selected"
+            label={t("Selected")}
             value={selectedSessionIds.size}
           />
         </div>
       </header>
 
       <div className="trainer-directory-filters">
-        <label>Find trainee or session<input type="search" placeholder="Name or session ID" value={traineeSearch} onChange={(event) => setTraineeSearch(event.target.value)} /></label>
-        <label>Session status<select aria-label="Session status" value={sessionStatus} onChange={(event) => setSessionStatus(event.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="submitted">Submitted</option><option value="completed">Completed</option></select></label>
-        <label>Order histories<select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}><option value="recent">Most recent activity</option><option value="name">Name A–Z</option></select></label>
+        <label>{t("Find trainee or session")}<input type="search" placeholder={t("Name or session ID")} value={traineeSearch} onChange={(event) => setTraineeSearch(event.target.value)} /></label>
+        <label>{t("Session status")}<select aria-label={t("Session status")} value={sessionStatus} onChange={(event) => setSessionStatus(event.target.value)}><option value="">{t("All statuses")}</option><option value="active">{t("Active")}</option><option value="submitted">{t("Submitted")}</option><option value="completed">{t("Completed")}</option></select></label>
+        <label>{t("Order histories")}<select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}><option value="recent">{t("Most recent activity")}</option><option value="name">{t("Name A–Z")}</option></select></label>
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/45 p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -107,8 +109,8 @@ export default function TraineesDirectory({
           <Search className="h-4 w-4 text-slate-500" />
           <span>
             {traineeSearch
-              ? `Filtered by "${traineeSearch}"`
-              : 'Showing all trainees'}
+              ? t("Filtered by \"{0}\"", [traineeSearch])
+              : t("Showing all trainees")}
           </span>
         </div>
 
@@ -119,7 +121,7 @@ export default function TraineesDirectory({
             className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
-            {allSelected ? 'Clear selection' : 'Select visible'}
+            {allSelected ? t("Clear selection") : t("Select visible")}
           </button>
 
           {selectedSessionIds.size > 0 && (
@@ -129,7 +131,7 @@ export default function TraineesDirectory({
               className="inline-flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 transition hover:bg-red-500/15"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Delete selected
+              {t("Delete selected")}
             </button>
           )}
         </div>
@@ -137,11 +139,11 @@ export default function TraineesDirectory({
 
       {loading && filteredSessions.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-12 text-center text-slate-500">
-          Loading trainee sessions...
+          {t("Loading trainee sessions...")}
         </div>
       ) : traineeGroups.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-12 text-center text-slate-500">
-          No trainee sessions match the current filter.
+          {t("No trainee sessions match the current filter.")}
         </div>
       ) : (
         <div className="space-y-4">
@@ -234,6 +236,7 @@ function TraineeGroup({
   toggleExpanded,
   toggleSessionSelection
 }) {
+  const { t, intlLocale } = useHubLocale();
   const latestSession = group.sessions[0];
 
   return (
@@ -253,9 +256,9 @@ function TraineeGroup({
               {group.traineeName}
             </h3>
             <p className="mt-1 text-sm text-slate-500">
-              {group.sessions.length} sessions
+              {group.sessions.length} {t("sessions")}
               {latestSession?.started_at
-                ? ` · latest ${formatDateTime(latestSession.started_at)}`
+                ? t(" · latest {0}", [formatDateTime(latestSession.started_at, intlLocale)])
                 : ''}
             </p>
           </div>
@@ -263,17 +266,17 @@ function TraineeGroup({
 
         <div className="flex shrink-0 items-center gap-3">
           <StatusCounter
-            label="Active"
+            label={t("Active")}
             value={group.active}
             tone="emerald"
           />
           <StatusCounter
-            label="Submitted"
+            label={t("Submitted")}
             value={group.submitted}
             tone="violet"
           />
           <StatusCounter
-            label="Closed"
+            label={t("Closed")}
             value={group.completed}
             tone="slate"
           />
@@ -331,22 +334,23 @@ function StatusCounter({
 }
 
 function SessionTile({ checked, session, setSelectedSession, toggleSessionSelection }) {
+  const { t, intlLocale } = useHubLocale();
   const status = SESSION_STATUS_META[session.status] || { label: session.status || 'Unknown', classes: 'border-slate-700 text-slate-300' };
   const ended = session.completed_at || session.ended_at;
   const duration = ended && session.started_at ? Math.max(0, Math.round((new Date(ended) - new Date(session.started_at)) / 60000)) : null;
   return <div className="trainer-session-row">
-    <input type="checkbox" aria-label={`Select session ${session.id}`} checked={checked} onChange={() => toggleSessionSelection(session.id)} />
+    <input type="checkbox" aria-label={t("Select session {0}", [session.id])} checked={checked} onChange={() => toggleSessionSelection(session.id)} />
     <div className="trainer-session-row-info">
-      <div><span className={`trainer-session-status ${status.classes}`}>{status.label}</span><span>{session.started_at ? formatDateTime(session.started_at) : 'Start not recorded'}</span></div>
+      <div><span className={`trainer-session-status ${status.classes}`}>{t(status.label)}</span><span>{session.started_at ? formatDateTime(session.started_at, intlLocale) : t("Start not recorded")}</span></div>
       <span className="trainer-session-reference">{session.id}</span>
-      <span className="trainer-session-duration">{duration !== null && Number.isFinite(duration) ? `${duration} min` : session.status === 'active' ? 'In progress' : 'Duration not recorded'}</span>
+      <span className="trainer-session-duration">{duration !== null && Number.isFinite(duration) ? t("{0} min", [duration]) : session.status === 'active' ? t("In progress") : t("Duration not recorded")}</span>
     </div>
-    <button type="button" onClick={() => setSelectedSession(session)} className="trainer-open-session"><FileText className="h-3.5 w-3.5" />Open</button>
+    <button type="button" onClick={() => setSelectedSession(session)} className="trainer-open-session"><FileText className="h-3.5 w-3.5" />{t("Open")}</button>
   </div>;
 }
 
-function formatDateTime(value) {
-  return new Date(value).toLocaleString([], {
+function formatDateTime(value, intlLocale) {
+  return new Date(value).toLocaleString(intlLocale, {
     year: 'numeric',
     month: 'short',
     day: '2-digit',

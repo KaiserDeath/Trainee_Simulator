@@ -1,27 +1,30 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import { BarChart3, Users, Settings2 } from 'lucide-react';
 
 export default function DashboardSidebar({ dashboardSection, onNavigate }) {
-  return <aside id="trainer-sidebar" className="trainer-navigation" aria-label="Trainer navigation and controls">
-    <div className="trainer-brand"><span>T</span><div><h1>Trez Trainer</h1><small>Operator training</small></div></div>
-    <nav aria-label="Trainer sections">{[
+  const { t } = useHubLocale();
+  return <aside id="trainer-sidebar" className="trainer-navigation" aria-label={t("Trainer navigation and controls")}>
+    <div className="trainer-brand"><span>T</span><div><h1>{t("Trez Trainer")}</h1><small>{t("Operator training")}</small></div></div>
+    <nav aria-label={t("Trainer sections")}>{[
       ['trainees', 'Sessions & reports', Users],
       ['statistics', 'Statistics', BarChart3],
       ['settings', 'Settings', Settings2],
-    ].map(([id, label, Icon]) => <button type="button" key={id} aria-current={dashboardSection === id ? 'page' : undefined} onClick={() => onNavigate(id)}><Icon size={19} aria-hidden="true" /><span>{label}</span></button>)}</nav>
-    <div className="trainer-navigation-note">Training workspace<small>Session evidence and simulator controls</small></div>
+    ].map(([id, label, Icon]) => <button type="button" key={id} aria-current={dashboardSection === id ? 'page' : undefined} onClick={() => onNavigate(id)}><Icon size={19} aria-hidden="true" /><span>{t(label)}</span></button>)}</nav>
+    <div className="trainer-navigation-note">{t("Training workspace")}<small>{t("Session evidence and simulator controls")}</small></div>
   </aside>;
 }
 
 export function TrainerSettings({ handleMaxOpmChange, handleMinOpmChange, handleTimeoutChange, maxOpm, minOpm, saveStatus, sessionTimeoutMinutes }) {
+  const { t } = useHubLocale();
   return <div className="trainer-settings-page">
-    <header className="trainer-page-heading"><div><h2>Simulator settings</h2><p>Global defaults and operation generation rate.</p></div><div role="status"><SaveStatus status={saveStatus} /></div></header>
-    <section className="trainer-surface trainer-settings-form" aria-label="Simulator generation settings">
-      <h3>Session & workload</h3><p>Changes save automatically. Rate changes apply on the next generation cycle.</p>
-      <NumberField label="Session limit" min="1" suffix="min" value={sessionTimeoutMinutes} onChange={handleTimeoutChange} />
-      <div className="trainer-rate-fields"><NumberField label="Min operations/min" min="0" value={minOpm} onChange={handleMinOpmChange} /><NumberField label="Max operations/min" min="0" value={maxOpm} onChange={handleMaxOpmChange} /></div>
-      <p>The rate includes Add Credits, Withdraw Credits, Create Account, Reset Password, and Refresh Balance requests combined.</p>
-      <div className="trainer-queue-note"><strong>Queue capacity: 20 pending operations per session</strong><span>Generation pauses at capacity and resumes when operations are resolved. The rate is a generation target, subject to available balances and eligible accounts.</span></div>
-      <p>The session limit is the default for new sessions. Existing sessions retain their assigned duration.</p>
+    <header className="trainer-page-heading"><div><h2>{t("Simulator settings")}</h2><p>{t("Global defaults and operation generation rate.")}</p></div><div role="status"><SaveStatus status={saveStatus} /></div></header>
+    <section className="trainer-surface trainer-settings-form" aria-label={t("Simulator generation settings")}>
+      <h3>{t("Session & workload")}</h3><p>{t("Changes save automatically. Rate changes apply on the next generation cycle.")}</p>
+      <NumberField label={t("Session limit")} min="1" suffix="min" value={sessionTimeoutMinutes} onChange={handleTimeoutChange} />
+      <div className="trainer-rate-fields"><NumberField label={t("Min operations/min")} min="0" value={minOpm} onChange={handleMinOpmChange} /><NumberField label={t("Max operations/min")} min="0" value={maxOpm} onChange={handleMaxOpmChange} /></div>
+      <p>{t("The rate includes Add Credits, Withdraw Credits, Create Account, Reset Password, and Refresh Balance requests combined.")}</p>
+      <div className="trainer-queue-note"><strong>{t("Queue capacity: 20 pending operations per session")}</strong><span>{t("Generation pauses at capacity and resumes when operations are resolved. The rate is a generation target, subject to available balances and eligible accounts.")}</span></div>
+      <p>{t("The session limit is the default for new sessions. Existing sessions retain their assigned duration.")}</p>
     </section>
   </div>;
 }
@@ -61,11 +64,12 @@ function NumberField({
 }
 
 function SaveStatus({ status }) {
+  const { t } = useHubLocale();
   if (status === 'saving') {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-1 text-[10px] font-semibold text-cyan-300">
 
-        Syncing
+        {t("Syncing")}
       </span>
     );
   }
@@ -74,7 +78,7 @@ function SaveStatus({ status }) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold text-emerald-300">
 
-        Saved
+        {t("Saved")}
       </span>
     );
   }
@@ -83,14 +87,14 @@ function SaveStatus({ status }) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-red-500/20 bg-red-500/10 px-2 py-1 text-[10px] font-semibold text-red-300">
 
-        Failed
+        {t("Failed")}
       </span>
     );
   }
 
   return (
     <span className="rounded-full border border-slate-800 bg-slate-950 px-2 py-1 text-[10px] font-semibold text-slate-500">
-      Ready
+      {t("Ready")}
     </span>
   );
 }

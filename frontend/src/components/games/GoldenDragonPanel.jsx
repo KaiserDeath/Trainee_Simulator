@@ -1,3 +1,5 @@
+import { hubMessage, hubServerMessage } from '../../i18n/hubLocale';
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import {
   useCallback,
   useEffect,
@@ -19,11 +21,11 @@ import { isPlayerInGameError } from './playerInGame.js';
 
 const GAME = 'Golden Dragon';
 
-const formatDateTime = value => {
+const formatDateTime = (value, intlLocale) => {
   if (!value) return '-';
 
   return new Intl.DateTimeFormat(
-    'en-CA',
+    intlLocale === 'en-US' ? 'en-CA' : intlLocale,
     {
       year: 'numeric',
       month: '2-digit',
@@ -88,6 +90,7 @@ export default function GoldenDragonPanel({
   session,
   sessionId
 }) {
+  const { t } = useHubLocale();
   const activeSessionId =
     session?.id || sessionId;
 
@@ -500,8 +503,7 @@ export default function GoldenDragonPanel({
 
       showNotice(
         'Message',
-        err.response?.data?.error ||
-          'Action could not be completed'
+        hubServerMessage(err.response?.data?.error, hubMessage('Action could not be completed'))
       );
     }
   };
@@ -540,8 +542,7 @@ export default function GoldenDragonPanel({
       } catch (err) {
         showNotice(
           'Message',
-          err.response?.data?.error ||
-            'Password reset failed'
+          hubServerMessage(err.response?.data?.error, hubMessage('Password reset failed'))
         );
       }
     };
@@ -585,17 +586,17 @@ export default function GoldenDragonPanel({
             ⏳
           </div>
           <h3 className="text-xl font-bold text-slate-100">
-            Training Session Ended
+            {t("Training Session Ended")}
           </h3>
           <p className="mt-3 text-sm text-slate-400 leading-relaxed">
-            This training simulation session has completed its time tracking or was closed from the main dashboard tab. Operations are now locked.
+            {t("The simulation ended or was closed from the main dashboard. Operations are locked.")}
           </p>
           <button
             type="button"
             onClick={() => window.close()}
             className="mt-6 w-full rounded-xl bg-slate-800 py-3 text-sm font-semibold text-slate-200 border border-slate-700 transition hover:bg-slate-700 active:scale-[0.98]"
           >
-            Close This Window
+            {t("Close This Window")}
           </button>
         </div>
       </div>
@@ -610,37 +611,37 @@ export default function GoldenDragonPanel({
       />
       <header className="flex h-11 items-center justify-between bg-[#173954] px-5 text-white">
         <div className="text-xl">
-          Golden Dragon Pos
+          {t("Golden Dragon POS")}
           {' '}
           <span className="text-sm">
-             (Release) /
+             {t("(Release) /")}
             {' '}
             {activeView === 'reports'
-              ? 'Reports / Transaction Report'
-              : 'Customer Account / Customer Account'}
+              ? t("Reports / Transaction Report")
+              : t("Customer Account / Customer Account")}
           </span>
         </div>
 
         <div className="flex items-center gap-5">
           <span className="rounded-full bg-[#2c668f] px-4 py-2 text-xs">
-            Welcome ~ Dragons Drawer 3
+            {t("Welcome ~ Dragons Drawer 3")}
           </span>
           <span>English</span>
           <span className="rounded-full bg-[#2c668f] px-4 py-2 text-xs">
-            KIOSK: Dragons Luck (8093768)
+            {t("KIOSK: Dragons Luck (8093768)")}
           </span>
         </div>
       </header>
 
       <div className="m-2 rounded border border-yellow-300 bg-yellow-50 px-3 py-1 text-cyan-700">
-        Please be advised that the following behaviors are NOT allowed on GD. Any violation will lead to terminate the account immediately!
+        {t("Please be advised that the following behaviors are NOT allowed on GD. Any violation will lead to terminate the account immediately!")}
       </div>
 
       <div className="grid grid-cols-[210px_1fr] gap-2 px-2">
         <aside className="border border-slate-300 bg-slate-100">
-          <SidebarItem label="Drawer" onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })} />
+          <SidebarItem label={t("Drawer")} onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })} />
           <SidebarItem
-            label="Customer Account"
+            label={t("Customer Account")}
             active={
               activeView === 'customer'
             }
@@ -649,7 +650,7 @@ export default function GoldenDragonPanel({
             }
           />
           <SidebarItem
-            label="Customer Account"
+            label={t("Customer Account")}
             child
             active={
               activeView === 'customer'
@@ -658,10 +659,10 @@ export default function GoldenDragonPanel({
               setActiveView('customer')
             }
           />
-          <SidebarItem label="Customer Info" child onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })} />
-          <SidebarItem label="Machine" onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })} />
+          <SidebarItem label={t("Customer Info")} child onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })} />
+          <SidebarItem label={t("Machine")} onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })} />
           <SidebarItem
-            label="Reports"
+            label={t("Reports")}
             active={
               activeView === 'reports'
             }
@@ -670,7 +671,7 @@ export default function GoldenDragonPanel({
             }
           />
           <SidebarItem
-            label="Transaction Report"
+            label={t("Transaction Report")}
             child
             active={
               activeView === 'reports'
@@ -679,12 +680,12 @@ export default function GoldenDragonPanel({
               setActiveView('reports')
             }
           />
-          <SidebarItem label="Shift Report" child onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })} />
-          <SidebarItem label="System Setup" onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })} />
-          <SidebarItem label="Account Management" onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })} />
-          <SidebarItem label="Logout" />
-          <SidebarItem label="GD platform news" onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })} />
-          <SidebarItem label="OnlineWalletSetup" onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })} />
+          <SidebarItem label={t("Shift Report")} child onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })} />
+          <SidebarItem label={t("System Setup")} onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })} />
+          <SidebarItem label={t("Account Management")} onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })} />
+          <SidebarItem label={t("Logout")} />
+          <SidebarItem label={t("GD platform news")} onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })} />
+          <SidebarItem label={t("OnlineWalletSetup")} onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })} />
         </aside>
 
         <main className="rounded border border-slate-300 bg-white shadow">
@@ -693,11 +694,12 @@ export default function GoldenDragonPanel({
             <div className="mb-4 flex items-start justify-between border-b border-slate-200 pb-3">
               <div>
                 <h1 className="mb-3 text-2xl font-bold text-[#005a99]">
-                  Customer Information
+                  {t("Customer Information")}
                 </h1>
 
                 <div className="flex gap-1">
                   <select
+                    aria-label={t("Search field")}
                     value={searchType}
                     onChange={event =>
                       setSearchType(
@@ -706,14 +708,15 @@ export default function GoldenDragonPanel({
                     }
                     className="h-9 rounded border border-blue-400 bg-sky-200 px-3 font-semibold"
                   >
-                    <option>Name</option>
-                    <option>Driver License</option>
-                    <option>Customer ID</option>
-                    <option>Mobile ID</option>
-                    <option>Phone</option>
+                    <option value="Name">{t("Name")}</option>
+                    <option value="Driver License">{t("Driver License")}</option>
+                    <option value="Customer ID">{t("Customer ID")}</option>
+                    <option value="Mobile ID">{t("Mobile ID")}</option>
+                    <option value="Phone">{t("Phone")}</option>
                   </select>
 
                   <input
+                    aria-label={t("Search value")}
                     value={query}
                     onChange={event =>
                       setQuery(
@@ -727,7 +730,7 @@ export default function GoldenDragonPanel({
                     onClick={fetchAccounts}
                     className="h-9 rounded bg-[#0084bd] px-7 font-bold text-white"
                   >
-                    Search
+                    {t("Search")}
                   </button>
                 </div>
               </div>
@@ -738,22 +741,22 @@ export default function GoldenDragonPanel({
                 }
                 className="mt-4 rounded bg-[#0084bd] px-5 py-3 font-bold text-white"
               >
-                New Customer
+                {t("New Customer")}
               </button>
             </div>
 
             <div className="overflow-hidden rounded border border-slate-200">
               <div className="grid grid-cols-2">
                 <InfoRow
-                  label="Driver License"
+                  label={t("Driver License")}
                   value="-"
                 />
                 <InfoRow
-                  label="Internet Time"
+                  label={t("Internet Time")}
                   value="00:00:00"
                 />
                 <InfoRow
-                  label="Customer ID"
+                  label={t("Customer ID")}
                   value={
                     selected
                       ? getGoldenDragonCustomerId(
@@ -765,46 +768,47 @@ export default function GoldenDragonPanel({
                   highlight
                 />
                 <InfoRow
-                  label="Entries"
+                  label={t("Entries")}
                   value={toDragonCredits(
                     selectedEntriesDollars
                   )}
                 />
                 <InfoRow
-                  label="Name"
+                  label={t("Name")}
                   value={
                     selected?.customer
                       ?.first_name || '-'
                   }
                 />
                 <InfoRow
-                  label="Winnings"
+                  label={t("Winnings")}
                   value={toDragonCredits(
                     selected?.balance
                   )}
                 />
                 <InfoRow
-                  label="Phone"
+                  label={t("Phone")}
                   value=""
                 />
                 <InfoRow
-                  label="Account Type"
+                  label={t("Account Type")}
                   value={
                     selected ? 'Pos' : '-'
                   }
                 />
                 <InfoRow
-                  label="Mobile ID"
+                  label={t("Mobile ID")}
                   value={
                     selected?.game_username ||
                     '-'
                   }
                 />
                 <InfoRow
-                  label="Mobile Password"
+                  label={t("Mobile Password")}
                   value={renderMobilePassword({
                     selected,
-                    openModal
+                    openModal,
+                    t,
                   })}
                 />
               </div>
@@ -813,22 +817,22 @@ export default function GoldenDragonPanel({
             <div className="mt-3 flex items-center justify-between">
               <div className="flex gap-2">
                 <button
-                  onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })}
+                  onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })}
                   className="rounded bg-[#0084bd] px-4 py-2 font-bold text-white"
                 >
-                  Gift History
+                  {t("Gift History")}
                 </button>
                 <button
-                  onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })}
+                  onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })}
                   className="rounded bg-[#0084bd] px-4 py-2 font-bold text-white"
                 >
-                  Game History
+                  {t("Game History")}
                 </button>
                 <button
-                  onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })}
+                  onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })}
                   className="rounded bg-[#0084bd] px-4 py-2 font-bold text-white"
                 >
-                  Edit Customer
+                  {t("Edit Customer")}
                 </button>
               </div>
 
@@ -840,7 +844,7 @@ export default function GoldenDragonPanel({
                   }
                   className="rounded bg-red-700 px-5 py-2 font-bold text-white disabled:bg-slate-300"
                 >
-                  Redeem
+                  {t("Redeem")}
                 </button>
                 <button
                   disabled={!selected}
@@ -849,13 +853,13 @@ export default function GoldenDragonPanel({
                   }
                   className="rounded bg-violet-700 px-5 py-2 font-bold text-white disabled:bg-slate-300"
                 >
-                  Purchase
+                  {t("Purchase")}
                 </button>
                 <button
-                  onClick={() => setNotice({ title: 'Not Available', message: 'QUITE CLOSE, BUT IT IS NOT HERE.' })}
+                  onClick={() => setNotice({ title: 'Not Available', message: 'This feature is unavailable in the simulation.' })}
                   className="rounded bg-slate-500 px-5 py-2 font-bold text-white"
                 >
-                  Revert Purchase
+                  {t("Revert Purchase")}
                 </button>
               </div>
             </div>
@@ -865,11 +869,11 @@ export default function GoldenDragonPanel({
                 <thead>
                   <tr className="bg-[#0084bd] text-white">
                     <th className="py-2"></th>
-                    <th>Mobile ID</th>
-                    <th>Name</th>
-                    <th>Entries</th>
-                    <th>Winnings</th>
-                    <th>Status</th>
+                    <th>{t("Mobile ID")}</th>
+                    <th>{t("Name")}</th>
+                    <th>{t("Entries")}</th>
+                    <th>{t("Winnings")}</th>
+                    <th>{t("Status")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -885,7 +889,7 @@ export default function GoldenDragonPanel({
                           }
                           className="rounded bg-[#0084bd] px-4 py-2 font-bold text-white"
                         >
-                          Select
+                          {t("Select")}
                         </button>
                       </td>
                       <td>
@@ -903,7 +907,7 @@ export default function GoldenDragonPanel({
                           account.balance
                         )}
                       </td>
-                      <td>Active</td>
+                      <td>{t("Active")}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -961,8 +965,8 @@ export default function GoldenDragonPanel({
 
       {notice && (
         <MessageDialog
-          title={notice.title}
-          message={notice.message}
+          title={t(notice.title)}
+          message={t(notice.message)}
           onClose={() =>
             setNotice(null)
           }
@@ -974,7 +978,8 @@ export default function GoldenDragonPanel({
 
 function renderMobilePassword({
   selected,
-  openModal
+  openModal,
+  t,
 }) {
   if (!selected) return '-';
 
@@ -991,7 +996,7 @@ function renderMobilePassword({
       }
       className="rounded bg-[#0084bd] px-8 py-2 font-bold text-white"
     >
-      Reset
+      {t("Reset")}
     </button>
   );
 }
@@ -1030,6 +1035,7 @@ function TransactionReportView({
   totalPurchase,
   totalRedeem
 }) {
+  const { t, intlLocale } = useHubLocale();
   const periodStart =
     '2026-05-11 05:00:00';
   const periodEnd =
@@ -1039,13 +1045,13 @@ function TransactionReportView({
     <section className="space-y-2 bg-[#e8e8e8] p-2">
       <div className="rounded border border-slate-300 bg-white p-5 shadow">
         <h1 className="mb-3 border-b border-slate-200 pb-2 text-2xl font-bold text-[#005a99]">
-          Transaction Search Rule
+          {t("Transaction Search Rule")}
         </h1>
 
         <div className="space-y-4">
           <label className="flex items-center gap-3">
             <span className="w-20 font-bold">
-              Customer :
+              {t("Customer :")}
             </span>
             <input
               value={customerId}
@@ -1060,7 +1066,7 @@ function TransactionReportView({
 
           <div className="flex items-center gap-3">
             <span className="w-20 font-bold">
-              Period * :
+              {t("Period * :")}
             </span>
             <input
               value={periodStart}
@@ -1077,12 +1083,12 @@ function TransactionReportView({
               onClick={runReportSearch}
               className="h-9 rounded bg-[#0084bd] px-6 font-bold text-white"
             >
-              Reports
+              {t("Reports")}
             </button>
           </div>
 
           <p className="font-bold">
-            Period Limit : Max. Time Period 31 days.
+            {t("Period Limit : Max. Time Period 31 days.")}
           </p>
 
           <div className="flex gap-2">
@@ -1105,7 +1111,7 @@ function TransactionReportView({
 
       <div className="rounded border border-slate-300 bg-white p-5 shadow">
         <h2 className="mb-3 border-b border-slate-200 pb-2 text-2xl font-bold text-[#005a99]">
-          Transaction Summary
+          {t("Transaction Summary")}
         </h2>
 
         <p className="mb-2">
@@ -1120,18 +1126,18 @@ function TransactionReportView({
           <thead className="bg-[#3699c6] text-white">
             <tr>
               <th className="py-2">
-                Total Purchase
+                {t("Total Purchase")}
               </th>
-              <th>POS Purchase</th>
-              <th>Reloader Purchase</th>
-              <th>Online Purchase</th>
-              <th>Daily Comps</th>
-              <th>Special Comps</th>
-              <th>Free Entries</th>
-              <th>Total Redeem</th>
-              <th>Online Redeem</th>
-              <th>Reverse</th>
-              <th>Gross Net</th>
+              <th>{t("POS Purchase")}</th>
+              <th>{t("Reloader Purchase")}</th>
+              <th>{t("Online Purchase")}</th>
+              <th>{t("Daily Comps")}</th>
+              <th>{t("Special Comps")}</th>
+              <th>{t("Free Entries")}</th>
+              <th>{t("Total Redeem")}</th>
+              <th>{t("Online Redeem")}</th>
+              <th>{t("Reverse")}</th>
+              <th>{t("Gross Net")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1168,23 +1174,23 @@ function TransactionReportView({
 
       <div className="rounded border border-slate-300 bg-white p-5 shadow">
         <h2 className="mb-3 border-b border-slate-200 pb-2 text-2xl font-bold text-[#005a99]">
-          Transaction Detail Reports
+          {t("Transaction Detail Reports")}
         </h2>
 
         <table className="w-full text-center">
           <thead className="bg-[#3699c6] text-white">
             <tr>
               <th className="py-2">
-                Time
+                {t("Time")}
               </th>
-              <th>Station</th>
-              <th>Customer ID</th>
-              <th>Customer Name</th>
-              <th>Type</th>
-              <th>Amount</th>
-              <th>Comps</th>
-              <th>Free</th>
-              <th>Order ID</th>
+              <th>{t("Station")}</th>
+              <th>{t("Customer ID")}</th>
+              <th>{t("Customer Name")}</th>
+              <th>{t("Type")}</th>
+              <th>{t("Amount")}</th>
+              <th>{t("Comps")}</th>
+              <th>{t("Free")}</th>
+              <th>{t("Order ID")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1196,10 +1202,10 @@ function TransactionReportView({
                 <td className="py-2">
                   {formatDateTime(
                     item.acceptedAt ||
-                    item.created_at
+                    item.created_at, intlLocale
                   )}
                 </td>
-                <td>Dragons Luck</td>
+                <td>{t("Dragons Luck")}</td>
                 <td>
                   {reportAccount
                     ? getGoldenDragonCustomerId(
@@ -1216,8 +1222,8 @@ function TransactionReportView({
                 <td>
                   {item.type ===
                   'GAME WITHDRAW CREDITS'
-                    ? 'Redeem'
-                    : 'Purchase'}
+                    ? t("Redeem")
+                    : t("Purchase")}
                 </td>
                 <td>${item.amount ?? 0}</td>
                 <td>$0</td>
@@ -1232,7 +1238,7 @@ function TransactionReportView({
                   colSpan="9"
                   className="py-8 text-slate-500"
                 >
-                  No transaction records found
+                  {t("No transaction records found")}
                 </td>
               </tr>
             )}
@@ -1280,6 +1286,7 @@ function GoldenDragonModal({
   runMoneyAction,
   resetPasswordToDefault
 }) {
+  const { t, intlLocale } = useHubLocale();
   const winningsDollars =
     Number(selected?.balance || 0);
 
@@ -1304,14 +1311,14 @@ function GoldenDragonModal({
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="text-xl font-bold text-[#005a99]">
             {modal === 'create' &&
-              'New/Update Customer'}
-            {modal === 'saved' && 'Message'}
-            {modal === 'purchase' && 'Purchase'}
-            {modal === 'redeem' && 'Redeem'}
+              t("New/Update Customer")}
+            {modal === 'saved' && t("Message")}
+            {modal === 'purchase' && t("Purchase")}
+            {modal === 'redeem' && t("Redeem")}
             {modal === 'resetPassword' &&
-              'Message'}
+              t("Message")}
             {modal === 'history' &&
-              'Game History'}
+              t("Game History")}
           </h2>
 
           <button
@@ -1327,7 +1334,7 @@ function GoldenDragonModal({
             <div className="mx-auto grid max-w-2xl grid-cols-2 gap-4">
               <label className="contents">
                 <span className="text-right font-bold">
-                  First Name
+                  {t("First Name")}
                 </span>
                 <input
                   value={form.firstName || ''}
@@ -1371,13 +1378,13 @@ function GoldenDragonModal({
                 onClick={saveCustomer}
                 className="rounded bg-[#0084bd] px-10 py-3 font-bold text-white"
               >
-                Save
+                {t("Save")}
               </button>
               <button
                 onClick={closeModal}
                 className="rounded bg-[#0084bd] px-10 py-3 font-bold text-white"
               >
-                Cancel
+                {t("Cancel")}
               </button>
             </div>
           </div>
@@ -1386,14 +1393,14 @@ function GoldenDragonModal({
         {modal === 'saved' && (
           <div>
             <div className="border-b px-8 py-6">
-              Save Successfully
+              {t("Saved successfully")}
             </div>
             <div className="flex justify-end p-5">
               <button
                 onClick={closeModal}
                 className="rounded bg-[#0084bd] px-10 py-3 font-bold text-white"
               >
-                OK
+                {t("OK")}
               </button>
             </div>
           </div>
@@ -1402,13 +1409,13 @@ function GoldenDragonModal({
         {(modal === 'purchase' || modal === 'redeem') && (
           <div className="space-y-5 p-8">
             <RedeemRow
-              label="Customer ID"
+              label={t("Customer ID")}
               value={getGoldenDragonCustomerId(
                 selected
               )}
             />
             <RedeemRow
-              label="Winnings"
+              label={t("Winnings")}
               value={`${toDragonCredits(
                 winningsDollars
               )} ($${toCurrency(
@@ -1416,7 +1423,7 @@ function GoldenDragonModal({
               )})`}
             />
             <RedeemRow
-              label="Game Loading Balance"
+              label={t("Game Loading Balance")}
               value={`$ ${toCurrency(
                 gameWalletBalance
               )}`}
@@ -1425,8 +1432,8 @@ function GoldenDragonModal({
             <div className="grid grid-cols-[140px_1fr] items-center border-b border-dashed border-slate-300 pb-4">
               <span className="text-right font-bold">
                 {modal === 'redeem'
-                  ? 'Redeem Amount'
-                  : 'Purchase Amount'}
+                  ? t("Redeem Amount")
+                  : t("Purchase Amount")}
               </span>
               <div className="flex items-center gap-4 pl-4">
                 <span className="font-bold text-cyan-600">
@@ -1442,7 +1449,7 @@ function GoldenDragonModal({
                   }
                   className="rounded bg-red-600 px-5 py-2 font-bold text-white"
                 >
-                  CLEAR
+                  {t("CLEAR")}
                 </button>
               </div>
             </div>
@@ -1450,8 +1457,8 @@ function GoldenDragonModal({
             <div className="grid grid-cols-[140px_1fr] items-center border-b border-dashed border-slate-300 pb-4">
               <span className="text-right font-bold">
                 {modal === 'redeem'
-                  ? 'Redeem Select'
-                  : 'Purchase Select'}
+                  ? t("Redeem Select")
+                  : t("Purchase Select")}
               </span>
               <div className="flex flex-wrap gap-2 pl-4">
                 {[1, 5, 10, 20, 50, 100].map(value => (
@@ -1484,7 +1491,7 @@ function GoldenDragonModal({
                     }
                     className="rounded bg-[#0084bd] px-7 py-2 font-bold text-white disabled:bg-slate-300"
                   >
-                    Max
+                    {t("Max")}
                   </button>
                 )}
               </div>
@@ -1501,13 +1508,13 @@ function GoldenDragonModal({
                 }
                 className="rounded bg-[#0084bd] px-10 py-3 font-bold text-white disabled:bg-slate-300"
               >
-                Save
+                {t("Save")}
               </button>
               <button
                 onClick={closeModal}
                 className="rounded bg-[#0084bd] px-10 py-3 font-bold text-white"
               >
-                Cancel
+                {t("Cancel")}
               </button>
             </div>
           </div>
@@ -1516,14 +1523,14 @@ function GoldenDragonModal({
         {modal === 'resetPassword' && (
           <div>
             <div className="border-b px-8 py-6">
-              Reset password to Customer ID?
+              {t("Reset password to Customer ID?")}
             </div>
             <div className="flex justify-end gap-4 p-5">
               <button
                 onClick={closeModal}
                 className="rounded bg-slate-500 px-8 py-3 font-bold text-white"
               >
-                Cancel
+                {t("Cancel")}
               </button>
               <button
                 onClick={
@@ -1531,7 +1538,7 @@ function GoldenDragonModal({
                 }
                 className="rounded bg-[#0084bd] px-8 py-3 font-bold text-white"
               >
-                OK
+                {t("OK")}
               </button>
             </div>
           </div>
@@ -1543,16 +1550,16 @@ function GoldenDragonModal({
               <thead className="bg-[#0084bd] text-white">
                 <tr>
                   <th className="px-3 py-2">
-                    Type
+                    {t("Type")}
                   </th>
                   <th className="px-3 py-2">
-                    Amount
+                    {t("Amount")}
                   </th>
                   <th className="px-3 py-2">
-                    Date
+                    {t("Date")}
                   </th>
                   <th className="px-3 py-2">
-                    Manager
+                    {t("Manager")}
                   </th>
                 </tr>
               </thead>
@@ -1563,7 +1570,7 @@ function GoldenDragonModal({
                     className="border-b"
                   >
                     <td className="px-3 py-2">
-                      {item.type}
+                      {t(item.type)}
                     </td>
                     <td className="px-3 py-2 font-semibold">
                       {item.amount ?? '-'}
@@ -1571,7 +1578,7 @@ function GoldenDragonModal({
                     <td className="px-3 py-2">
                       {formatDateTime(
                         item.acceptedAt ||
-                        item.created_at
+                        item.created_at, intlLocale
                       )}
                     </td>
                     <td className="px-3 py-2">
@@ -1609,6 +1616,7 @@ function MessageDialog({
   message,
   onClose
 }) {
+  const { t } = useHubLocale();
   return (
     <div className="fixed inset-0 z-60 flex items-start justify-center bg-black/50 pt-16">
       <div className="w-full max-w-lg rounded bg-white shadow-xl">
@@ -1631,7 +1639,7 @@ function MessageDialog({
             onClick={onClose}
             className="rounded bg-[#0084bd] px-10 py-3 font-bold text-white"
           >
-            OK
+            {t("OK")}
           </button>
         </div>
       </div>
@@ -1640,6 +1648,7 @@ function MessageDialog({
 }
 
 function KeyboardMock() {
+  const { t } = useHubLocale();
   const keys = [
     '`',
     '1',
@@ -1706,11 +1715,11 @@ function KeyboardMock() {
         </span>
       ))}
       <span className="rounded bg-cyan-500 px-4 py-2 font-bold text-white">
-        Accept
+        {t("Accept")}
       </span>
       <span className="w-60 rounded bg-sky-600 px-4 py-2" />
       <span className="rounded bg-cyan-500 px-4 py-2 font-bold text-white">
-        Cancel
+        {t("Cancel")}
       </span>
     </div>
   );

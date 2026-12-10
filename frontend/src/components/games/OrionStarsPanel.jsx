@@ -1,3 +1,5 @@
+import { hubMessage, hubServerMessage } from '../../i18n/hubLocale';
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import {
   useCallback,
   useEffect,
@@ -54,11 +56,11 @@ const ORION_NAV_ITEMS = [
   { label: 'Logout', icon: LogOut }
 ];
 
-const formatDateTime = value => {
+const formatDateTime = (value, intlLocale) => {
   if (!value) return '-';
 
   return new Intl.DateTimeFormat(
-    'en-CA',
+    intlLocale === 'en-US' ? 'en-CA' : intlLocale,
     {
       year: 'numeric',
       month: '2-digit',
@@ -87,6 +89,7 @@ export default function OrionStarsPanel({
   session,
   sessionId
 }) {
+  const { t, intlLocale } = useHubLocale();
   const activeSessionId = session?.id || sessionId;
 
   const [query, setQuery] = useState('');
@@ -418,7 +421,7 @@ export default function OrionStarsPanel({
         return;
       }
 
-      setActionError(error.response?.data?.error || 'The Orion Stars operation could not be completed.');
+      setActionError(hubServerMessage(error.response?.data?.error, hubMessage('The Orion Stars operation could not be completed.')));
     } finally {
       setActionBusy(false);
     }
@@ -439,17 +442,17 @@ export default function OrionStarsPanel({
             ⏳
           </div>
           <h3 className="text-xl font-bold text-slate-100">
-            Training Session Ended
+            {t("Training Session Ended")}
           </h3>
           <p className="mt-3 text-sm text-slate-400 leading-relaxed">
-            This training simulation session has completed its time tracking or was closed from the main dashboard tab. Operations are now locked.
+            {t("The simulation ended or was closed from the main dashboard. Operations are locked.")}
           </p>
           <button
             type="button"
             onClick={() => window.close()}
             className="mt-6 w-full rounded-xl bg-slate-800 py-3 text-sm font-semibold text-slate-200 border border-slate-700 transition hover:bg-slate-700 active:scale-[0.98]"
           >
-            Close This Window
+            {t("Close This Window")}
           </button>
         </div>
       </div>
@@ -464,31 +467,31 @@ export default function OrionStarsPanel({
       />
       <header className="orion-topbar">
         <h2 className="orion-brand">
-          OrionStars <span>(Release) / User Management</span>
+          {t("OrionStars")} <span>{t("(Release) / User Management")}</span>
         </h2>
         <div className="orion-topbar-actions">
           <button type="button" className="orion-pill orion-download-code">
-            Iphone download code
+            {t("Iphone download code")}
           </button>
-          <div className="orion-pill">Welcome TrainingStore&nbsp; (STORE)</div>
+          <div className="orion-pill">{t("Welcome TrainingStore  (STORE)")}</div>
         </div>
       </header>
 
       <div className="orion-walletbar">
         <span data-testid="orion-wallet-balance">
-          Balance:{hasWalletBalance ? formatOrionAmount(gameWalletBalance) : 'Loading…'}
+          {t("Balance:")}{hasWalletBalance ? formatOrionAmount(gameWalletBalance) : t("Loading…")}
         </span>
         <label className="orion-language">
           <Globe2 aria-hidden="true" size={19} strokeWidth={1.6} />
-          <span className="sr-only">Language</span>
-          <select defaultValue="English" aria-label="Language">
+          <span className="sr-only">{t("Language")}</span>
+          <select defaultValue="English" aria-label={t("Language")}>
             <option>English</option>
           </select>
         </label>
       </div>
 
       <div className="orion-workspace">
-        <aside className="orion-sidebar" aria-label="Orion Stars navigation">
+        <aside className="orion-sidebar" aria-label={t("Orion Stars navigation")}>
           {ORION_NAV_ITEMS.map(({ label, icon: Icon }, index) => (
             <button
               key={`${label}-${index}`}
@@ -496,14 +499,14 @@ export default function OrionStarsPanel({
               className={`orion-nav-item ${index === 0 ? 'is-active' : ''}`}
             >
               <Icon aria-hidden="true" size={20} strokeWidth={2.1} />
-              <span>{label}</span>
+              <span>{t(label)}</span>
             </button>
           ))}
         </aside>
 
         <main className="orion-main">
           <section className="orion-management-panel">
-            <h3 className="orion-section-title">User Management</h3>
+            <h3 className="orion-section-title">{t("User Management")}</h3>
             <div className="orion-divider" />
 
             <div className="orion-toolbar">
@@ -511,41 +514,41 @@ export default function OrionStarsPanel({
                 <input
                   value={query}
                   onChange={event => setQuery(event.target.value)}
-                  placeholder="ID or Account"
-                  aria-label="ID or Account"
+                  placeholder={t("ID or Account")}
+                  aria-label={t("ID or Account")}
                 />
                 <button type="button" onClick={fetchAccounts} className="orion-button orion-button-blue">
-                  Search
+                  {t("Search")}
                 </button>
               </div>
               <div className="orion-toolbar-actions">
                 <button type="button" onClick={() => openModal('create')} className="orion-button orion-button-purple">
-                  Create Player
+                  {t("Create Player")}
                 </button>
                 <button type="button" className="orion-button orion-button-purple">
-                  Announcement
+                  {t("Announcement")}
                 </button>
               </div>
             </div>
 
             <fieldset className="orion-prohibited-filter">
-              <legend>Display prohibited accounts:</legend>
-              <label><input type="radio" name="orion-prohibited" /> ON</label>
-              <label><input type="radio" name="orion-prohibited" defaultChecked /> OFF</label>
+              <legend>{t("Display prohibited accounts:")}</legend>
+              <label><input type="radio" name="orion-prohibited" /> {t("ON")}</label>
+              <label><input type="radio" name="orion-prohibited" defaultChecked /> {t("OFF")}</label>
             </fieldset>
 
             <div className="orion-account-card">
               <table className="orion-detail-table">
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>Account</th>
-                    <th>NickName</th>
-                    <th>Credit</th>
-                    <th>Total win</th>
-                    <th>Register Date</th>
-                    <th>Manager</th>
-                    <th>Status</th>
+                    <th>{t("ID")}</th>
+                    <th>{t("Account")}</th>
+                    <th>{t("NickName")}</th>
+                    <th>{t("Credit")}</th>
+                    <th>{t("Total win")}</th>
+                    <th>{t("Register Date")}</th>
+                    <th>{t("Manager")}</th>
+                    <th>{t("Status")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -555,26 +558,26 @@ export default function OrionStarsPanel({
                     <td>{selected?.nickname || selected?.game_username || ''}</td>
                     <td data-testid="orion-player-credit">{selected ? formatOrionAmount(selected.balance) : ''}</td>
                     <td>{selected ? '0' : ''}</td>
-                    <td>{selected ? formatDateTime(selected.created_at) : ''}</td>
-                    <td>{selected ? 'TrainingStore' : ''}</td>
-                    <td><span className="orion-status">Active</span></td>
+                    <td>{selected ? formatDateTime(selected.created_at, intlLocale) : ''}</td>
+                    <td>{selected ? t("TrainingStore") : ''}</td>
+                    <td><span className="orion-status">{t("Active")}</span></td>
                   </tr>
                   <tr className="orion-actions-row">
                     <td colSpan="8">
                       <div className="orion-account-actions orion-account-actions-primary">
-                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('recharge')} className="orion-button orion-button-red">Recharge</button>
-                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('redeem')} className="orion-button orion-button-purple">Redeem</button>
-                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('password')} className="orion-button orion-button-blue">Reset Password</button>
-                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('records')} className="orion-button orion-button-blue">Game Records</button>
-                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('records')} className="orion-button orion-button-blue">JP Records</button>
+                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('recharge')} className="orion-button orion-button-red">{t("Recharge")}</button>
+                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('redeem')} className="orion-button orion-button-purple">{t("Redeem")}</button>
+                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('password')} className="orion-button orion-button-blue">{t("Reset Password")}</button>
+                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('records')} className="orion-button orion-button-blue">{t("Game Records")}</button>
+                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('records')} className="orion-button orion-button-blue">{t("JP Records")}</button>
                       </div>
                     </td>
                   </tr>
                   <tr className="orion-actions-row">
                     <td colSpan="8">
                       <div className="orion-account-actions orion-account-actions-secondary">
-                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('records')} className="orion-button orion-button-blue">Transaction Records</button>
-                        <button type="button" disabled={selectedActionsDisabled} className="orion-button orion-button-blue">Device:Unbind</button>
+                        <button type="button" disabled={selectedActionsDisabled} onClick={() => openModal('records')} className="orion-button orion-button-blue">{t("Transaction Records")}</button>
+                        <button type="button" disabled={selectedActionsDisabled} className="orion-button orion-button-blue">{t("Device:Unbind")}</button>
                       </div>
                     </td>
                   </tr>
@@ -589,13 +592,13 @@ export default function OrionStarsPanel({
                 <thead>
                   <tr>
                     <th></th>
-                    <th>ID</th>
-                    <th>Account</th>
-                    <th>NickName</th>
-                    <th>Register Date</th>
-                    <th>Last Login</th>
-                    <th>Manager</th>
-                    <th>Status</th>
+                    <th>{t("ID")}</th>
+                    <th>{t("Account")}</th>
+                    <th>{t("NickName")}</th>
+                    <th>{t("Register Date")}</th>
+                    <th>{t("Last Login")}</th>
+                    <th>{t("Manager")}</th>
+                    <th>{t("Status")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -603,16 +606,16 @@ export default function OrionStarsPanel({
                     <tr key={account.id}>
                       <td>
                         <button type="button" onClick={() => setSelected(account)} className="orion-select-account">
-                          Update
+                          {t("Update")}
                         </button>
                       </td>
                       <td title={account.id}>{String(account.id).slice(0, 8)}</td>
                       <td>{account.game_username}</td>
                       <td>{account.nickname || account.game_username}</td>
-                      <td>{formatDateTime(account.created_at)}</td>
+                      <td>{formatDateTime(account.created_at, intlLocale)}</td>
                       <td>—</td>
-                      <td>TrainingStore</td>
-                      <td>Active</td>
+                      <td>{t("TrainingStore")}</td>
+                      <td>{t("Active")}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -627,70 +630,70 @@ export default function OrionStarsPanel({
           {modal === 'create' ? (
             <section className="orion-create-dialog" role="dialog" aria-modal="true" aria-labelledby="orion-create-title">
               <header className="orion-create-header">
-                <h3 id="orion-create-title">Create Player</h3>
-                <button type="button" onClick={closeModal} aria-label="Close Create Player">×</button>
+                <h3 id="orion-create-title">{t("Create Player")}</h3>
+                <button type="button" onClick={closeModal} aria-label={t("Close Create Player")}>×</button>
               </header>
               <form className="orion-create-form" onSubmit={event => { event.preventDefault(); runAction(); }}>
                 <div className="orion-create-row">
-                  <label htmlFor="orion-create-account">Account:</label>
+                  <label htmlFor="orion-create-account">{t("Account:")}</label>
                   <input
                     id="orion-create-account"
-                    aria-label="Account"
+                    aria-label={t("Account")}
                     value={form.gameUsername || ''}
                     onChange={event => updateForm('gameUsername', event.target.value)}
                     autoComplete="off"
                   />
                   <span className="orion-required-mark">*</span>
-                  <p className="orion-create-required">Use 13 or less characters with letters, underscore &amp; numbers.</p>
+                  <p className="orion-create-required">{t("Use up to 13 characters: letters, numbers, and underscores.")}</p>
                 </div>
 
                 <div className="orion-create-row">
-                  <label htmlFor="orion-create-nickname">NickName:</label>
+                  <label htmlFor="orion-create-nickname">{t("NickName:")}</label>
                   <input
                     id="orion-create-nickname"
-                    aria-label="NickName"
+                    aria-label={t("NickName")}
                     value={form.nickname || ''}
                     onChange={event => updateForm('nickname', event.target.value)}
                     autoComplete="off"
                   />
                   <span aria-hidden="true" />
-                  <p>Will be same as the account if not fill it</p>
+                  <p>{t("Leave blank to use the account name.")}</p>
                 </div>
 
                 <div className="orion-create-row">
-                  <label htmlFor="orion-create-password">Login password:</label>
+                  <label htmlFor="orion-create-password">{t("Login password:")}</label>
                   <input
                     id="orion-create-password"
-                    aria-label="Login password"
+                    aria-label={t("Login password")}
                     type="password"
                     value={form.password || ''}
                     onChange={event => updateForm('password', event.target.value)}
                     autoComplete="new-password"
                   />
                   <span className="orion-required-mark">*</span>
-                  <p className="orion-create-required">Use letters, underscore &amp; numbers.</p>
+                  <p className="orion-create-required">{t("Use letters, numbers, and underscores.")}</p>
                 </div>
 
                 <div className="orion-create-row">
-                  <label htmlFor="orion-create-password-confirmation">Confirm password:</label>
+                  <label htmlFor="orion-create-password-confirmation">{t("Confirm password:")}</label>
                   <input
                     id="orion-create-password-confirmation"
-                    aria-label="Confirm password"
+                    aria-label={t("Confirm password")}
                     type="password"
                     value={form.passwordConfirmation || ''}
                     onChange={event => updateForm('passwordConfirmation', event.target.value)}
                     autoComplete="new-password"
                   />
                   <span className="orion-required-mark">*</span>
-                  <p className="orion-create-required">Please re-enter the password</p>
+                  <p className="orion-create-required">{t("Re-enter the password.")}</p>
                 </div>
 
                 <button type="submit" disabled={actionBusy} className="orion-create-submit">
-                  {actionBusy ? 'Processing…' : 'Create Player'}
+                  {actionBusy ? t("Processing…") : t("Create Player")}
                 </button>
 
                 {actionError && (
-                  <p className="orion-create-error" role="alert">{actionError}</p>
+                  <p className="orion-create-error" role="alert">{t(actionError)}</p>
                 )}
               </form>
             </section>
@@ -702,10 +705,10 @@ export default function OrionStarsPanel({
 
               <div className="p-6">
                 <h3 className="mb-5 text-center text-xl font-bold text-sky-900">
-                  {modal === 'recharge' && 'Recharge'}
-                  {modal === 'redeem' && 'Redeem'}
-                  {modal === 'password' && 'Reset Password'}
-                  {modal === 'records' && 'Transaction Records'}
+                  {modal === 'recharge' && t("Recharge")}
+                  {modal === 'redeem' && t("Redeem")}
+                  {modal === 'password' && t("Reset Password")}
+                  {modal === 'records' && t("Transaction Records")}
                 </h3>
 
                 {modal === 'recharge' || modal === 'redeem' ? (
@@ -717,38 +720,38 @@ export default function OrionStarsPanel({
                     }}
                   >
                     <div className="orion-recharge-row">
-                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-id' : 'orion-redeem-id'}>ID:</label>
+                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-id' : 'orion-redeem-id'}>{t("ID:")}</label>
                       <input id={modal === 'recharge' ? 'orion-recharge-id' : 'orion-redeem-id'} value={selected?.id || ''} readOnly />
                     </div>
                     <div className="orion-recharge-row">
-                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-account' : 'orion-redeem-account'}>Account:</label>
+                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-account' : 'orion-redeem-account'}>{t("Account:")}</label>
                       <input id={modal === 'recharge' ? 'orion-recharge-account' : 'orion-redeem-account'} value={selected?.game_username || ''} readOnly />
                     </div>
                     <div className="orion-recharge-row">
-                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-credit' : 'orion-redeem-credit'}>Credit:</label>
+                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-credit' : 'orion-redeem-credit'}>{t("Credit:")}</label>
                       <input id={modal === 'recharge' ? 'orion-recharge-credit' : 'orion-redeem-credit'} value={selected ? formatOrionAmount(selected.balance) : ''} readOnly className="orion-recharge-value" />
                     </div>
                     <div className="orion-recharge-row">
-                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-total-win' : 'orion-redeem-total-win'}>Total win:</label>
+                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-total-win' : 'orion-redeem-total-win'}>{t("Total win:")}</label>
                       <input id={modal === 'recharge' ? 'orion-recharge-total-win' : 'orion-redeem-total-win'} value="0" readOnly className="orion-recharge-value" />
                     </div>
                     <div className="orion-recharge-row">
-                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-available' : 'orion-redeem-available'}>Available Balance:</label>
+                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-available' : 'orion-redeem-available'}>{t("Available Balance:")}</label>
                       <input id={modal === 'recharge' ? 'orion-recharge-available' : 'orion-redeem-available'} value={hasWalletBalance ? formatOrionAmount(gameWalletBalance) : 'Loading…'} readOnly className="orion-recharge-value" />
                     </div>
                     <div className="orion-recharge-row">
-                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-amount' : 'orion-redeem-amount'}>{modal === 'recharge' ? 'Recharge Amount:' : 'Redeem Amount:'}</label>
-                      <input id={modal === 'recharge' ? 'orion-recharge-amount' : 'orion-redeem-amount'} aria-label="Amount" type="number" min="1" value={form.amount || ''} onChange={event => updateForm('amount', event.target.value)} autoComplete="off" />
+                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-amount' : 'orion-redeem-amount'}>{modal === 'recharge' ? t("Recharge Amount:") : t("Redeem Amount:")}</label>
+                      <input id={modal === 'recharge' ? 'orion-recharge-amount' : 'orion-redeem-amount'} aria-label={t("Amount")} type="number" min="1" value={form.amount || ''} onChange={event => updateForm('amount', event.target.value)} autoComplete="off" />
                     </div>
                     <div className="orion-recharge-row orion-recharge-note-row">
-                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-note' : 'orion-redeem-note'}>Note:</label>
+                      <label htmlFor={modal === 'recharge' ? 'orion-recharge-note' : 'orion-redeem-note'}>{t("Note:")}</label>
                       <textarea id={modal === 'recharge' ? 'orion-recharge-note' : 'orion-redeem-note'} value={form.note || ''} onChange={event => updateForm('note', event.target.value)} rows="2" />
                     </div>
                     <button type="submit" disabled={actionBusy} className="orion-recharge-submit">
-                      {actionBusy ? 'Processing…' : modal === 'recharge' ? 'Recharge' : 'Redeem'}
+                      {actionBusy ? t("Processing…") : modal === 'recharge' ? t("Recharge") : t("Redeem")}
                     </button>
                     {actionError && (
-                      <p className="orion-recharge-error" role="alert">{actionError}</p>
+                      <p className="orion-recharge-error" role="alert">{t(actionError)}</p>
                     )}
                   </form>
                 ) : modal === 'records' ? (
@@ -756,25 +759,25 @@ export default function OrionStarsPanel({
                     <table className="w-full min-w-[760px] text-left text-sm">
                       <thead className="bg-sky-600 text-white">
                         <tr>
-                          <th className="px-3 py-2">Type</th>
-                          <th className="px-3 py-2">Amount</th>
-                          <th className="px-3 py-2">Game</th>
-                          <th className="px-3 py-2">Date</th>
-                          <th className="px-3 py-2">Manager</th>
+                          <th className="px-3 py-2">{t("Type")}</th>
+                          <th className="px-3 py-2">{t("Amount")}</th>
+                          <th className="px-3 py-2">{t("Game")}</th>
+                          <th className="px-3 py-2">{t("Date")}</th>
+                          <th className="px-3 py-2">{t("Manager")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {orionHistory.map(item => (
                           <tr key={item.id} className="border-b">
-                            <td className="px-3 py-2">{item.type}</td>
+                            <td className="px-3 py-2">{t(item.type)}</td>
                             <td className="px-3 py-2 font-semibold">{item.amount ?? '-'}</td>
                             <td className="px-3 py-2">{item.game}</td>
-                            <td className="px-3 py-2">{formatDateTime(item.acceptedAt || item.created_at)}</td>
+                            <td className="px-3 py-2">{formatDateTime(item.acceptedAt || item.created_at, intlLocale)}</td>
                             <td className="px-3 py-2">{item.manager}</td>
                           </tr>
                         ))}
                         {orionHistory.length === 0 && (
-                          <tr><td colSpan="5" className="px-3 py-6 text-center text-slate-500">No transaction records available</td></tr>
+                          <tr><td colSpan="5" className="px-3 py-6 text-center text-slate-500">{t("No transaction records available")}</td></tr>
                         )}
                       </tbody>
                     </table>
@@ -783,13 +786,13 @@ export default function OrionStarsPanel({
                   <div className="grid grid-cols-2 gap-4">
                     {modal !== 'password' && (
                       <label className="block text-sm font-semibold text-slate-800">
-                        <span className="mb-1 block">Amount</span>
+                        <span className="mb-1 block">{t("Amount")}</span>
                         <input type="number" value={form.amount || ''} onChange={event => updateForm('amount', event.target.value)} className="w-full rounded border bg-white px-3 py-2 font-normal text-slate-900 caret-slate-900 selection:bg-sky-200 selection:text-slate-900" />
                       </label>
                     )}
                     {modal === 'password' && (
                       <label className="block text-sm font-semibold text-slate-800">
-                        <span className="mb-1 block">New Password</span>
+                        <span className="mb-1 block">{t("New Password")}</span>
                         <input type="text" value={form.newPassword || ''} onChange={event => updateForm('newPassword', event.target.value)} className="w-full rounded border bg-white px-3 py-2 font-normal text-slate-900 caret-slate-900 selection:bg-sky-200 selection:text-slate-900" />
                       </label>
                     )}
@@ -798,13 +801,13 @@ export default function OrionStarsPanel({
               </div>
 
               <div className="grid grid-cols-2 border-t">
-                <button type="button" onClick={closeModal} className="py-4 font-semibold text-red-500">Close</button>
+                <button type="button" onClick={closeModal} className="py-4 font-semibold text-red-500">{t("Close")}</button>
                 {modal !== 'records' && modal !== 'recharge' && modal !== 'redeem' && (
-                  <button type="button" disabled={actionBusy} onClick={runAction} className="border-l py-4 font-semibold text-slate-700 disabled:cursor-wait disabled:text-slate-400">{actionBusy ? 'Processing…' : 'Confirm'}</button>
+                  <button type="button" disabled={actionBusy} onClick={runAction} className="border-l py-4 font-semibold text-slate-700 disabled:cursor-wait disabled:text-slate-400">{actionBusy ? t("Processing…") : t("Confirm")}</button>
                 )}
               </div>
               {actionError && (
-                <p className="border-t border-red-200 bg-red-50 px-6 py-3 text-sm font-semibold text-red-700" role="alert">{actionError}</p>
+                <p className="border-t border-red-200 bg-red-50 px-6 py-3 text-sm font-semibold text-red-700" role="alert">{t(actionError)}</p>
               )}
             </div>
           )}
@@ -815,15 +818,15 @@ export default function OrionStarsPanel({
         <div className="fixed inset-0 z-[99999] flex items-start justify-center bg-black/60 px-4 pt-[12vh]" role="presentation">
           <section className="min-h-[150px] w-full max-w-[600px] rounded-[15px] bg-white" role="alertdialog" aria-modal="true" aria-labelledby="orion-success-title" aria-describedby="orion-success-message">
             <h3 id="orion-success-title" className="px-[15px] py-[10px] text-[15px] font-bold text-[#444]">
-              Message
+              {t("Message")}
             </h3>
             <div className="mx-auto h-px w-[95%] bg-slate-300" aria-hidden="true" />
             <p id="orion-success-message" className="mt-[5px] px-[30px] font-sans text-[13px] leading-5 text-[#4c4c4c]">
-              {successPrompt.message}
+              {t(hubServerMessage(successPrompt.message, hubMessage("Player account created successfully.")))}
             </p>
             <div className="mb-[10px] mt-[15px] flex justify-end pr-[135px]">
               <button type="button" onClick={() => setSuccessPrompt(null)} className="h-[30px] w-[65px] rounded bg-[#0382b7] text-sm font-bold text-white hover:bg-[#026f9c]">
-              OK
+              {t("OK")}
               </button>
             </div>
           </section>

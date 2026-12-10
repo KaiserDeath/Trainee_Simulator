@@ -15,7 +15,7 @@ function StudioLesson({ lesson, complete, onComplete, busy, answer, onAnswer }) 
   const { t } = useHubLocale();
   return <article className="hub-home-card">
     <h2 id="hub-studio-active-lesson" tabIndex={-1}>{lesson.title}</h2>
-    <HubProgressBar label="Activity progress" percentage={complete ? 100 : 0} />
+    <HubProgressBar label={t("Activity progress")} percentage={complete ? 100 : 0} />
     <HubStudioLessonText text={lesson.body}/>
     {lesson.assetId&&<HubMediaItem assetId={lesson.assetId}/>}
     {!complete && lesson.question && <fieldset disabled={busy}><legend>{lesson.question}</legend>
@@ -120,7 +120,7 @@ export function HubStudioStudy({ release, lessonId, onStudyItem }) {
         <p className="hub-meta-label">{active.module.title}</p>
         <StudioLesson key={activeId} lesson={active.lesson} complete={isComplete} busy={busy || activeFeedback?.uncertain} onComplete={complete}
           answer={answers[activeId] ?? null} onAnswer={answer => setAnswers(previous => ({...previous, [activeId]: answer}))}/>
-        {isComplete && <HubLearningReceipt message={courseComplete ? 'Course completed.' : 'Lesson completed.'}/>}
+        {isComplete && <HubLearningReceipt message={courseComplete ? t("Course completed.") : t("Lesson completed.")}/>}
         {activeFeedback?.text && <p role="status">{t(activeFeedback.text)}</p>}
         {(activeFeedback?.uncertain || resource.error) && <div className="hub-inline-notice">
           <p role="alert">{t(activeFeedback?.uncertain ? 'Progress could not be confirmed. Refresh to check what was saved.' : 'Course progress could not be refreshed.')}</p>

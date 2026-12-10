@@ -1,8 +1,10 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 export default function PerformancePanel({ stats, unavailable }) {
+  const { t } = useHubLocale();
   if (!stats) {
     return (
       <p role="status" className="text-slate-500">
-        {unavailable ? 'Unable to load metrics. Retrying…' : 'Loading metrics…'}
+        {unavailable ? t("Unable to load metrics. Retrying…") : t("Loading metrics…")}
       </p>
     );
   }
@@ -14,11 +16,11 @@ export default function PerformancePanel({ stats, unavailable }) {
       <div className="mb-6">
 
         <h2 className="text-xl font-bold text-slate-800">
-          Performance
+          {t("Performance")}
         </h2>
 
         <p className="text-sm text-slate-500">
-          Live trainee metrics
+          {t("Live trainee metrics")}
         </p>
 
       </div>
@@ -30,7 +32,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         <div className="bg-slate-50 border rounded-xl p-4">
 
           <p className="text-sm text-slate-500">
-            Accuracy
+            {t("Accuracy")}
           </p>
 
           <h3 className="text-3xl font-bold text-slate-800">
@@ -43,7 +45,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         <div className="bg-slate-50 border rounded-xl p-4">
 
           <p className="text-sm text-slate-500">
-            Total Operations
+            {t("Total Operations")}
           </p>
 
           <h3 className="text-2xl font-bold text-slate-800">
@@ -56,7 +58,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         <div className="bg-slate-50 border rounded-xl p-4">
 
           <p className="text-sm text-slate-500">
-            Completed
+            {t("Completed")}
           </p>
 
           <h3 className="text-2xl font-bold text-green-600">
@@ -69,7 +71,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         <div className="bg-slate-50 border rounded-xl p-4">
 
           <p className="text-sm text-slate-500">
-            Pending
+            {t("Pending")}
           </p>
 
           <h3 className="text-2xl font-bold text-orange-500">
@@ -82,7 +84,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         <div className="bg-slate-50 border rounded-xl p-4">
 
           <p className="text-sm text-slate-500">
-            Incorrect
+            {t("Incorrect")}
           </p>
 
           <h3 className="text-2xl font-bold text-red-600">
@@ -95,7 +97,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         <div className="bg-slate-50 border rounded-xl p-4">
 
           <p className="text-sm text-slate-500">
-            Avg Process Time
+            {t("Avg Process Time")}
           </p>
 
           <h3 className="text-2xl font-bold text-slate-800">

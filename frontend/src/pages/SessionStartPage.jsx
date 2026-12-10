@@ -1,7 +1,9 @@
+import { useHubLocale } from "../i18n/HubLocaleContext";
 import { useState, useEffect } from "react";
 import client, { getSimulatorSettings } from "../api/client";
 
 export default function SessionStartPage({ onSessionCreated }) {
+  const { t } = useHubLocale();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -59,9 +61,9 @@ export default function SessionStartPage({ onSessionCreated }) {
         <div className="px-8 pt-8 pb-6 border-b border-slate-700">
           {/* 🧼 Cleaned Header: Click bypass mechanics completely removed */}
           <h1 className="text-2xl font-bold text-white select-none">
-            Simulador DOS
+            {t("Simulador DOS")}
           </h1>
-          <p className="text-slate-400 text-sm mt-1">Backoffice Operator Training</p>
+          <p className="text-slate-400 text-sm mt-1">{t("Backoffice Operator Training")}</p>
         </div>
 
         <div className="px-8 py-8 space-y-5">
@@ -69,15 +71,15 @@ export default function SessionStartPage({ onSessionCreated }) {
           {!confirmed ? (
             /* ── Step 1: Enter name ── */
             <>
-              <p className="text-slate-300 text-sm font-medium">Enter your name to continue:</p>
+              <p className="text-slate-300 text-sm font-medium">{t("Enter your name to continue:")}</p>
 
               <div className="space-y-3">
                 <div>
-                  <label htmlFor="trainee-first-name" className="block text-xs font-medium text-slate-400 mb-1">First Name</label>
+                  <label htmlFor="trainee-first-name" className="block text-xs font-medium text-slate-400 mb-1">{t("First Name")}</label>
                   <input
                     id="trainee-first-name"
                     type="text"
-                    placeholder="First name"
+                    placeholder={t("First name")}
                     value={firstName}
                     onChange={e => setFirstName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleConfirmName()}
@@ -85,11 +87,11 @@ export default function SessionStartPage({ onSessionCreated }) {
                   />
                 </div>
                 <div>
-                  <label htmlFor="trainee-last-name" className="block text-xs font-medium text-slate-400 mb-1">Last Name</label>
+                  <label htmlFor="trainee-last-name" className="block text-xs font-medium text-slate-400 mb-1">{t("Last Name")}</label>
                   <input
                     id="trainee-last-name"
                     type="text"
-                    placeholder="Last name"
+                    placeholder={t("Last name")}
                     value={lastName}
                     onChange={e => setLastName(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleConfirmName()}
@@ -98,20 +100,20 @@ export default function SessionStartPage({ onSessionCreated }) {
                 </div>
               </div>
 
-              {error && <p className="text-red-400 text-xs">{error}</p>}
+              {error && <p className="text-red-400 text-xs">{t(error)}</p>}
 
               <button
                 onClick={handleConfirmName}
                 className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 rounded-lg transition text-sm"
               >
-                Continue →
+                {t("Continue →")}
               </button>
             </>
           ) : (
             /* ── Step 2: Confirm and start ── */
             <>
               <div className="bg-slate-700/50 rounded-xl px-5 py-4 border border-slate-600">
-                <p className="text-xs text-slate-400 mb-1">Operator</p>
+                <p className="text-xs text-slate-400 mb-1">{t("Operator")}</p>
                 <p className="text-white font-semibold text-lg">
                   {firstName} {lastName}
                 </p>
@@ -120,33 +122,33 @@ export default function SessionStartPage({ onSessionCreated }) {
               <div className="bg-slate-700/30 rounded-xl px-5 py-4 border border-slate-600 space-y-1.5 text-sm text-slate-300">
                 <div className="flex items-center gap-2">
                   <span className="text-blue-400">⏱</span>
-                  <span>Session duration: <span className="font-semibold text-white">{sessionDurationMinutes} minutes</span></span>
+                  <span>{t("Session duration:")} <span className="font-semibold text-white">{sessionDurationMinutes} {t("minutes")}</span></span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-blue-400">⚡</span>
-                  <span>Operations will be generated automatically</span>
+                  <span>{t("Operations will be generated automatically")}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-blue-400">🎯</span>
-                  <span>Performance is reviewed using approved evaluation criteria</span>
+                  <span>{t("Performance is reviewed using approved evaluation criteria")}</span>
                 </div>
               </div>
 
-              {error && <p className="text-red-400 text-xs">{error}</p>}
+              {error && <p className="text-red-400 text-xs">{t(error)}</p>}
 
               <div className="flex gap-3">
                 <button
                   onClick={() => { setConfirmed(false); setError(""); }}
                   className="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-300 font-medium py-2.5 rounded-lg transition text-sm"
                 >
-                  ← Back
+                  {t("← Back")}
                 </button>
                 <button
                   onClick={handleStartSimulation}
                   disabled={loading}
                   className="flex-1 bg-green-600 hover:bg-green-500 disabled:opacity-60 text-white font-semibold py-2.5 rounded-lg transition text-sm"
                 >
-                  {loading ? "Starting..." : "▶ Start Simulation"}
+                  {loading ? t("Starting...") : t("▶ Start Simulation")}
                 </button>
               </div>
             </>

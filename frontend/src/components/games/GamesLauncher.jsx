@@ -1,6 +1,8 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 export default function GamesLauncher({
   session
 }) {
+  const { t } = useHubLocale();
   const openGame = path => {
     window.open(
       path,
@@ -20,11 +22,11 @@ export default function GamesLauncher({
     <div className="bg-white rounded-2xl shadow p-5">
       <div className="mb-6">
         <h3 className="text-lg font-semibold text-slate-800">
-          Game Backoffice Windows
+          {t("Game Backoffice Windows")}
         </h3>
 
         <p className="text-sm text-slate-500">
-          Open each simulated platform in a separate browser window so the operations dashboard stays visible.
+          {t("Open each simulated platform in a separate browser window so the operations dashboard stays visible.")}
         </p>
       </div>
 
@@ -40,7 +42,7 @@ export default function GamesLauncher({
           </p>
 
           <p className="mt-2 text-sm text-slate-500">
-            User Management, Recharge, Redeem, Reset Password, Transaction Records.
+            {t("User Management, Recharge, Redeem, Reset Password, Transaction Records.")}
           </p>
         </button>
 
@@ -56,7 +58,7 @@ export default function GamesLauncher({
           </p>
 
           <p className="mt-2 text-sm text-slate-500">
-              User Management, Add Player, Set Score, Score Log, Edit Password.
+              {t("User Management, Add Player, Set Score, Score Log, Edit Password.")}
           </p>
         </button>
 
@@ -71,7 +73,7 @@ export default function GamesLauncher({
           </p>
 
           <p className="mt-2 text-sm text-slate-500">
-            Customer Account, Mobile ID, Purchase, Redeem, Game History.
+            {t("Customer Account, Mobile ID, Purchase, Redeem, Game History.")}
           </p>
         </button>
       </div>

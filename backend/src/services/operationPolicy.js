@@ -49,7 +49,7 @@ function formatCredits(value) {
 }
 
 // The failed balance read is unavailable. The game history holds the evidence.
-export function buildReconciliationNote(operation) {
+export function buildReconciliationMessage(operation) {
   const before =
     Number(operation.game_balance_at_request || 0);
   const amount = Number(operation.amount || 0);
@@ -58,12 +58,15 @@ export function buildReconciliationNote(operation) {
     ? before + amount
     : Math.max(before - amount, 0);
 
-  return (
-    'The bot could not verify the balance. Check the game transaction history for this movement before answering. ' +
-    `Balance before: ${formatCredits(before)}. ` +
-    `Expected after: ${isAdd ? 'at least' : 'at most'} ${formatCredits(expected)}. ` +
-    `Movement amount: ${formatCredits(amount)}.`
-  );
+  const key = isAdd
+    ? 'The bot could not verify the balance. Check the game transaction history for this movement before answering. Balance before: {0}. Expected after: at least {1}. Movement amount: {2}.'
+    : 'The bot could not verify the balance. Check the game transaction history for this movement before answering. Balance before: {0}. Expected after: at most {1}. Movement amount: {2}.';
+  return { key, args: [formatCredits(before), formatCredits(expected), formatCredits(amount)] };
+}
+
+export function buildReconciliationNote(operation) {
+  const { key, args } = buildReconciliationMessage(operation);
+  return key.replace(/\{(\d+)\}/g, (_, index) => args[Number(index)]);
 }
 
 export function getMovementCancellationReason({

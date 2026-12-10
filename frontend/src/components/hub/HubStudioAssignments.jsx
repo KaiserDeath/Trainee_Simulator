@@ -33,7 +33,7 @@ export default function HubStudioAssignments() {
       <label>{t('Search assignments')}<input type="search" value={query} onChange={event=>setQuery(event.target.value)}/></label>
       {items.data.excluded?.length>0&&<div className="hub-inline-notice"><p>{t('Some assignments need an updated audience. Open the course and select eligible recipients again.')}</p><ul>{[...new Set(items.data.excluded.map(item=>item.courseTitle))].map(title=><li key={title}>{title}</li>)}</ul></div>}
       {results.length>0?<div className="hub-studio-table"><table><thead><tr><th scope="col">{t('Course')}</th><th scope="col">{t('Learner')}</th><th scope="col">{t('Status')}</th></tr></thead><tbody>
-        {results.map(row=><tr key={row.id}><td>{row.courseTitle} · v{row.version}</td><td>{row.learnerName}</td><td>{t(row.status==='assigned'?'Not started':row.status==='in_progress'?'In progress':row.status==='overdue'?'Overdue':'Completed')}</td></tr>)}
+        {results.map(row=><tr key={row.id}><td>{row.courseTitle} {t("· v")}{row.version}</td><td>{row.learnerName}</td><td>{t(row.status==='assigned'?'Not started':row.status==='in_progress'?'In progress':row.status==='overdue'?'Overdue':'Completed')}</td></tr>)}
       </tbody></table></div>:<p>{t('No course assignments found.')}</p>}
       {moreError&&<p role="alert">{t('Assignments could not be loaded.')}</p>}
       {cursor&&<button type="button" className="hub-secondary-button" disabled={moreBusy} onClick={loadMore}>{t('Load more')}</button>}

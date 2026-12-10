@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import '../../styles/workspace.css';
+import { useHubLocale } from '../../i18n/HubLocaleContext';
 
 export function WorkspaceDialog({
   title, description, icon, tone = 'neutral', busy = false,
@@ -47,17 +48,18 @@ export function WorkspaceDialog({
 }
 
 export function WorkspaceConfirm({
-  title, description, dismissLabel = 'Cancel', confirmLabel, busyLabel = 'Working…',
+  title, description, dismissLabel, confirmLabel, busyLabel,
   busy, onDismiss, onConfirm, error, lang, tone = 'caution', icon = <AlertTriangle size={21} />,
 }) {
+  const { t } = useHubLocale();
   return (
     <WorkspaceDialog title={title} description={description} icon={icon} tone={tone} busy={busy} onDismiss={onDismiss} lang={lang}>
       {error && <p className="work-dialog-error" role="alert">{error}</p>}
       <footer className="work-dialog-actions">
-        <button type="button" className="work-button" data-dialog-initial-focus disabled={busy} onClick={onDismiss}>{dismissLabel}</button>
+        <button type="button" className="work-button" data-dialog-initial-focus disabled={busy} onClick={onDismiss}>{dismissLabel ?? t("Cancel")}</button>
         {onConfirm && (
           <button type="button" className="work-button work-button-primary" disabled={busy} onClick={onConfirm}>
-            {busy ? busyLabel : confirmLabel}
+            {busy ? (busyLabel ?? t("Working…")) : confirmLabel}
           </button>
         )}
       </footer>

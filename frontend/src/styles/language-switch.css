@@ -1,0 +1,53 @@
+.hub-language-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid rgba(142, 174, 199, 0.24);
+  border-radius: 10px;
+  background: rgba(11, 29, 42, 0.75);
+}
+
+.hub-language-switch button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  color: #9eb1bf;
+  background: transparent;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hub-language-switch button[aria-pressed='true'] {
+  color: #07121b;
+  background: #61d5c2;
+}
+
+.hub-language-switch button:focus-visible {
+  outline: 3px solid rgba(97, 213, 194, 0.28);
+  outline-offset: 2px;
+}
+
+.simulator-workspace {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.simulator-language-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 12px;
+  background: #0f172a;
+}
+
+.simulator-workspace-body {
+  min-width: 0;
+  overflow: auto;
+}
+
+.simulator-workspace-body > :is(.trainer-console, .h-screen, .min-h-screen) {
+  height: 100%;
+  min-height: 100%;
+}

@@ -1,8 +1,10 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 export default function MainLayout({
   sidebar,
   header,
   children
 }) {
+  const { t } = useHubLocale();
   return (
     <div className="flex h-screen bg-white font-[Outfit,Inter,system-ui,sans-serif] text-[14px] text-[#1c2338]">
 
@@ -20,7 +22,7 @@ export default function MainLayout({
             S
           </span>
           <div>
-            <small className="block text-[10px] tracking-[.5px] text-[#8a93a8]">YOUR COMPANY</small>
+            <small className="block text-[10px] tracking-[.5px] text-[#8a93a8]">{t("YOUR COMPANY")}</small>
             <span className="font-semibold text-white">Simulador-dos</span>
           </div>
         </div>

@@ -64,3 +64,24 @@ test('a changed Golden Dragon password shows the Customer ID only after Reset', 
   await expect(page.getByText(customerId, { exact: true })).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
 });
+
+test('switching simulator languages preserves the search criterion and entered ID', async ({ page }) => {
+  await page.route(`**/api/games/${session.id}/Golden-Dragon/accounts**`, route => route.fulfill({
+    json: [changedAccount]
+  }));
+  await page.goto(`/games/golden-dragon/${session.id}`);
+  await page.getByLabel('Search field').selectOption('Mobile ID');
+  await page.getByLabel('Search value').fill(changedAccount.game_username);
+
+  await page.getByRole('button', { name: 'Español', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('option', { name: 'ID móvil', exact: true })).toHaveAttribute('value', 'Mobile ID');
+  await expect(page.getByLabel('Campo de búsqueda')).toHaveValue('Mobile ID');
+  await expect(page.getByLabel('Valor de búsqueda')).toHaveValue(changedAccount.game_username);
+
+  const search = page.waitForRequest(request => new URL(request.url()).searchParams.get('q') === changedAccount.game_username);
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await search;
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Buscar', exact: true })).toBeVisible();
+});

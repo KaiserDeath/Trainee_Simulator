@@ -1,3 +1,4 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import { useState } from 'react';
 import { useSessionReport } from '../../hooks/useSessionReport';
 import { StatCard } from './DashboardShared';
@@ -5,7 +6,8 @@ import AuditLogPanel from '../audit/AuditLogPanel';
 import { duration, explain, requirements, requirementValue, reviewResult, sentResult } from '../../domain/trainerReview';
 
 function LegacyReport({ report }) {
-  if (!report) return <div className="text-red-400 mt-8 bg-red-500/10 p-4 rounded-xl border border-red-500/20">Failed to load report data.</div>;
+  const { t, intlLocale } = useHubLocale();
+  if (!report) return <div className="text-red-400 mt-8 bg-red-500/10 p-4 rounded-xl border border-red-500/20">{t("Failed to load report data.")}</div>;
 
   const performance = report.performance || {};
   const {
@@ -112,7 +114,7 @@ function LegacyReport({ report }) {
     return op.score || 0;
   };
 
-  const formatRequirementValue = requirementValue;
+  const formatRequirementValue = (value, label) => requirementValue(value, label, t);
 
   const formatDuration = (seconds) => {
     const value = seconds == null || seconds === '' ? NaN : Number(seconds);
@@ -141,54 +143,54 @@ function LegacyReport({ report }) {
   return (
     <div className="space-y-8 animate-fade-in-up">
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-        Legacy scoring presentation (unchanged).
+        {t("Legacy scoring presentation (unchanged).")}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard title="Overall Score" value={overallScore} suffix="/ 100" />
-        <StatCard title="Accuracy" value={`${accValue.toFixed(1)}%`} />
-        <StatCard title="Processed" value={`${completedOperations} / ${initialOperationsCount}`} />
+        <StatCard title={t("Overall Score")} value={overallScore} suffix="/ 100" />
+        <StatCard title={t("Accuracy")} value={`${accValue.toFixed(1)}%`} />
+        <StatCard title={t("Processed")} value={`${completedOperations} / ${initialOperationsCount}`} />
         <div className="bg-slate-800/40 border border-slate-700/50 p-6 rounded-2xl flex flex-col justify-center items-center backdrop-blur-sm relative overflow-hidden group">
           <div className="absolute inset-0 bg-linear-to-br from-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-          <span className="text-sm text-slate-400 mb-2 font-medium">Final Grade</span>
-          <span className="text-xl font-bold text-amber-300">Provisional</span>
+          <span className="text-sm text-slate-400 mb-2 font-medium">{t("Final Grade")}</span>
+          <span className="text-xl font-bold text-amber-300">{t("Provisional")}</span>
         </div>
       </div>
       
       <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
         <div className="px-6 py-4 border-b border-slate-800 bg-slate-900/50 flex justify-between items-center">
-          <h3 className="font-semibold text-lg">Transaction History Breakdown</h3>
+          <h3 className="font-semibold text-lg">{t("Transaction History Breakdown")}</h3>
           <span className="text-xs bg-slate-800 text-slate-400 px-3 py-1 rounded-full">
-            {report.operations?.length || 0} Records
+            {report.operations?.length || 0} {t("Records")}
           </span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-900 border-b border-slate-800 text-slate-400 text-xs uppercase tracking-wider">
-                <th className="px-6 py-4 font-medium">Requested</th>
-                <th className="px-6 py-4 font-medium">Processed</th>
-                <th className="px-6 py-4 font-medium">Type</th>
-                <th className="px-6 py-4 font-medium">Customer</th>
-                <th className="px-6 py-4 font-medium">Mobile ID</th>
-                <th className="px-6 py-4 font-medium text-left">Requirements</th>
-                <th className="px-6 py-4 font-medium text-center">Sent Operation</th>
-                <th className="px-6 py-4 font-medium text-center">Expected Operation</th>
-                <th className="px-6 py-4 font-medium text-right">Handling Time</th>
-                <th className="px-6 py-4 font-medium text-center">Result</th>
-                <th className="px-6 py-4 font-medium text-right">Points</th>
+                <th className="px-6 py-4 font-medium">{t("Requested")}</th>
+                <th className="px-6 py-4 font-medium">{t("Processed")}</th>
+                <th className="px-6 py-4 font-medium">{t("Type")}</th>
+                <th className="px-6 py-4 font-medium">{t("Customer")}</th>
+                <th className="px-6 py-4 font-medium">{t("Mobile ID")}</th>
+                <th className="px-6 py-4 font-medium text-left">{t("Requirements")}</th>
+                <th className="px-6 py-4 font-medium text-center">{t("Sent Operation")}</th>
+                <th className="px-6 py-4 font-medium text-center">{t("Expected Operation")}</th>
+                <th className="px-6 py-4 font-medium text-right">{t("Handling Time")}</th>
+                <th className="px-6 py-4 font-medium text-center">{t("Result")}</th>
+                <th className="px-6 py-4 font-medium text-right">{t("Points")}</th>
               </tr>
             </thead>
             <tbody className="text-sm divide-y divide-slate-800/50 bg-slate-900/20">
               {report.operations?.map((op, idx) => (
                 <tr key={idx} className="hover:bg-slate-800/30 transition-colors">
                   <td className="px-6 py-4 text-slate-500 font-mono text-xs">
-                    {op.created_at ? new Date(op.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
+                    {op.created_at ? new Date(op.created_at).toLocaleTimeString(intlLocale, { hour: '2-digit', minute: '2-digit' }) : t("N/A")}
                   </td>
                   <td className="px-6 py-4 text-slate-500 font-mono text-xs">
-                    {op.processed_at ? new Date(op.processed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Pending'}
+                    {op.processed_at ? new Date(op.processed_at).toLocaleTimeString(intlLocale, { hour: '2-digit', minute: '2-digit' }) : t("Pending")}
                   </td>
                   <td className="px-6 py-4">
-                    <span className="text-slate-300 font-medium">{op.type}</span>
+                    <span className="text-slate-300 font-medium">{t(op.type)}</span>
                   </td>
                   <td className="px-6 py-4 text-slate-300">
                     <div className="font-medium">{getCustomerDisplay(op)}</div>
@@ -206,25 +208,25 @@ function LegacyReport({ report }) {
                           key={`${item.label}-${requirementIndex}`}
                           className={`rounded-md border px-2.5 py-1.5 text-xs ${item.ok ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/30' : 'bg-red-500/10 text-red-200 border-red-500/30'}`}
                         >
-                          <div className="font-semibold">{item.label}</div>
+                          <div className="font-semibold">{t(item.label)}</div>
                           <div className="mt-0.5 text-[11px] opacity-80">
-                            Posted: {formatRequirementValue(item.sent, item.label)}
+                            {t("Posted:")} {formatRequirementValue(item.sent, item.label)}
                           </div>
                           {item.expected !== '' && (
                             <div className="text-[11px] opacity-70">
-                              Expected: {formatRequirementValue(item.expected, item.label)}
+                              {t("Expected:")} {formatRequirementValue(item.expected, item.label)}
                             </div>
                           )}
                           {!item.ok && item.label === 'Game amount' && (
                             <div className="mt-1 text-[11px] font-semibold">
-                              Amount mismatch
+                              {t("Amount mismatch")}
                             </div>
                           )}
                         </div>
                       ))}
                       {getValidationRequirements(op).length === 0 && (
                         <span className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-slate-400">
-                          No checks
+                          {t("No checks")}
                         </span>
                       )}
                     </div>
@@ -263,6 +265,7 @@ function LegacyReport({ report }) {
 }
 
 export default function CompletedSessionReport({ sessionId, refreshKey = 0 }) {
+  const { t, intlLocale } = useHubLocale();
   const [filter, setFilter] = useState('Attention');
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
@@ -270,47 +273,47 @@ export default function CompletedSessionReport({ sessionId, refreshKey = 0 }) {
   const [selectedId, setSelectedId] = useState(null);
   const [retry, setRetry] = useState(0);
   const data = useSessionReport(sessionId, retry + refreshKey);
-  if (data.loading) return <p role="status">Loading session evidence…</p>;
-  if (data.error) return <div role="alert">Failed to load report data. <button onClick={() => setRetry((n) => n + 1)}>Retry report</button></div>;
+  if (data.loading) return <p role="status">{t("Loading session evidence…")}</p>;
+  if (data.error) return <div role="alert">{t("Failed to load report data.")} <button onClick={() => setRetry((n) => n + 1)}>{t("Retry report")}</button></div>;
   const report = data.report;
   const operations = report.operations || [];
   const visible = operations.filter((op) => (!type || op.type === type) && (!game || (op.game || op.game_account?.game) === game) && (filter === 'All' || (filter === 'Attention' ? reviewResult(op) !== 'Correct' : reviewResult(op) === filter)) && [op.id, op.type, op.game, op.game_account?.game, op.customerName, op.customer_name].join(' ').toLowerCase().includes(query.toLowerCase())).sort((a, b) => ['Incorrect', 'Unverified', 'Pending', 'Correct'].indexOf(reviewResult(a)) - ['Incorrect', 'Unverified', 'Pending', 'Correct'].indexOf(reviewResult(b)));
   const selected = visible.find((op) => op.id === selectedId) || visible[0];
   return <div className="space-y-6">
-    <p className="text-amber-200">Prototype evaluation metrics. Final grading thresholds require Trez approval.</p>
+    <p className="text-amber-200">{t("Prototype evaluation metrics. Final grading thresholds require Trez approval.")}</p>
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       {['Correct', 'Incorrect', 'Pending', 'Unverified'].map((result) => <StatCard key={result} title={result} value={operations.filter((op) => reviewResult(op) === result).length} />)}
     </div>
-    <p className="text-sm text-slate-400">Report accuracy: {Number(report.performance?.accuracy || 0).toFixed(1)}%. Accuracy uses processed operations. New operations retain the existing scorer's verdict at settlement; legacy checks use reconstructed evidence. Review completion is separate. Grading thresholds: Pending approval.</p>
-    <p className="text-sm text-amber-200">Legacy checks may depend on mutable account state and differ from the original result. New settlement snapshots preserve the recorded verdict and observed state; they do not reconstruct missing step-level evidence.</p>
-    <p className="text-sm text-slate-400">Report loaded: {data.fetchedAt ? new Date(data.fetchedAt).toLocaleString() : 'Not recorded'} (browser time zone). <button className="underline" onClick={() => setRetry((n) => n + 1)}>Refresh report</button></p>
-    <section aria-label="Operation review" className="rounded-xl border border-slate-700 p-4 space-y-4">
-      <h3 className="text-lg font-semibold">Mistakes &amp; evidence</h3>
+    <p className="text-sm text-slate-400">{t("Report accuracy:")} {Number(report.performance?.accuracy || 0).toFixed(1)}{t("%. Accuracy uses processed operations. New operations retain the existing scorer's verdict at settlement; legacy checks use reconstructed evidence. Review completion is separate. Grading thresholds: Pending approval.")}</p>
+    <p className="text-sm text-amber-200">{t("Legacy checks may depend on mutable account state and differ from the original result. New settlement snapshots preserve the recorded verdict and observed state; they do not reconstruct missing step-level evidence.")}</p>
+    <p className="text-sm text-slate-400">{t("Report loaded:")} {data.fetchedAt ? new Date(data.fetchedAt).toLocaleString(intlLocale) : t("Not recorded")} {t("(browser time zone).")} <button className="underline" onClick={() => setRetry((n) => n + 1)}>{t("Refresh report")}</button></p>
+    <section aria-label={t("Operation review")} className="rounded-xl border border-slate-700 p-4 space-y-4">
+      <h3 className="text-lg font-semibold">{t("Mistakes & evidence")}</h3>
       <div className="flex flex-wrap gap-3">
-        <label>Result <select aria-label="Operation result" className="bg-slate-800 p-2" value={filter} onChange={(e) => setFilter(e.target.value)}>{['Attention', 'Incorrect', 'Unverified', 'Pending', 'Correct', 'All'].map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label>Type <select aria-label="Operation type" className="bg-slate-800 p-2" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>{[...new Set(operations.map((op) => op.type).filter(Boolean))].sort().map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label>Game <select aria-label="Operation game" className="bg-slate-800 p-2" value={game} onChange={(e) => setGame(e.target.value)}><option value="">All games</option>{[...new Set(operations.map((op) => op.game || op.game_account?.game).filter(Boolean))].sort().map((value) => <option key={value}>{value}</option>)}</select></label>
-        <label>Find operation <input className="bg-slate-800 p-2" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ID, type, game or customer" /></label>
+        <label>{t("Result")} <select aria-label={t("Operation result")} className="bg-slate-800 p-2" value={filter} onChange={(e) => setFilter(e.target.value)}>{['Attention', 'Incorrect', 'Unverified', 'Pending', 'Correct', 'All'].map((value) => <option key={value} value={value}>{t(value)}</option>)}</select></label>
+        <label>{t("Type")} <select aria-label={t("Operation type")} className="bg-slate-800 p-2" value={type} onChange={(e) => setType(e.target.value)}><option value="">{t("All types")}</option>{[...new Set(operations.map((op) => op.type).filter(Boolean))].sort().map((value) => <option key={value}>{value}</option>)}</select></label>
+        <label>{t("Game")} <select aria-label={t("Operation game")} className="bg-slate-800 p-2" value={game} onChange={(e) => setGame(e.target.value)}><option value="">{t("All games")}</option>{[...new Set(operations.map((op) => op.game || op.game_account?.game).filter(Boolean))].sort().map((value) => <option key={value}>{value}</option>)}</select></label>
+        <label>{t("Find operation")} <input className="bg-slate-800 p-2" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("ID, type, game or customer")} /></label>
       </div>
       <div className="trainer-review-grid">
-        <div className="space-y-2" aria-label="Operation list">{!visible.length && <p>No operations match this filter.</p>}{visible.map((op) => <button key={op.id} aria-pressed={selected?.id === op.id} onClick={() => setSelectedId(op.id)} className="trainer-review-operation">
-          <strong>{op.type} · {reviewResult(op)}</strong><span>{op.customerName || op.customer_name || 'Customer not recorded'} · {op.game || op.game_account?.game || 'Game not recorded'}</span><span className="break-all">{op.id}</span>
+        <div className="space-y-2" aria-label={t("Operation list")}>{!visible.length && <p>{t("No operations match this filter.")}</p>}{visible.map((op) => <button key={op.id} aria-pressed={selected?.id === op.id} onClick={() => setSelectedId(op.id)} className="trainer-review-operation">
+          <strong>{t(op.type)} · {t(reviewResult(op))}</strong><span>{op.customerName || op.customer_name || t("Customer not recorded")} · {op.game || op.game_account?.game || t("Game not recorded")}</span><span className="break-all">{op.id}</span>
         </button>)}</div>
-        {selected && <article aria-label="Selected operation evidence" className="min-w-0 space-y-4">
-          <h4 className="font-semibold">{selected.type} · {reviewResult(selected)}</h4>
-          <p className="text-sm text-slate-400">Requested: {selected.created_at ? new Date(selected.created_at).toLocaleString() : 'Not recorded'} · Handling: {duration(selected.handling_time_seconds)}</p>
-          <p>Recorded terminal action: {sentResult(selected)} · Original stored result: {selected.original_is_correct === true ? 'Correct' : selected.original_is_correct === false ? 'Incorrect' : 'Not recorded'}</p>
-          <p>Evidence: {selected.evidence_status === 'captured_at_settlement' ? 'Immutable settlement snapshot' : 'Legacy reconstruction'}</p>
-          {reviewResult(selected) === 'Unverified' && <p className="text-amber-200">Unable to verify from available evidence. Missing or ambiguous evidence is not a confirmed mistake.</p>}
-          {!requirements(selected).length && <p>No structured checks recorded.</p>}
-          {requirements(selected).map((check, index) => { const issue = explain(check); return <section key={index} className="rounded-lg border border-slate-700 p-3 space-y-2">
-            <h5 className="font-semibold">{issue.title}</h5><p>{issue.explanation}</p><p className="text-sm text-slate-400">Expected procedure: {issue.instruction}</p><small>Source: report validation check “{check.label}” · {issue.code} v{issue.version}</small>
+        {selected && <article aria-label={t("Selected operation evidence")} className="min-w-0 space-y-4">
+          <h4 className="font-semibold">{t(selected.type)} · {t(reviewResult(selected))}</h4>
+          <p className="text-sm text-slate-400">{t("Requested:")} {selected.created_at ? new Date(selected.created_at).toLocaleString(intlLocale) : t("Not recorded")} {t("· Handling:")} {duration(selected.handling_time_seconds)}</p>
+          <p>{t("Recorded terminal action:")} {t(sentResult(selected))} {t("· Original stored result:")} {selected.original_is_correct === true ? t("Correct") : selected.original_is_correct === false ? t("Incorrect") : t("Not recorded")}</p>
+          <p>{t("Evidence:")} {selected.evidence_status === 'captured_at_settlement' ? t("Immutable settlement snapshot") : t("Legacy reconstruction")}</p>
+          {reviewResult(selected) === 'Unverified' && <p className="text-amber-200">{t("Unable to verify from available evidence. Missing or ambiguous evidence is not a confirmed mistake.")}</p>}
+          {!requirements(selected).length && <p>{t("No structured checks recorded.")}</p>}
+          {requirements(selected).map((check, index) => { const issue = explain(check, t); return <section key={index} className="rounded-lg border border-slate-700 p-3 space-y-2">
+            <h5 className="font-semibold">{issue.title}</h5><p>{issue.explanation}</p><p className="text-sm text-slate-400">{t("Expected procedure:")} {issue.instruction}</p><small>{t("Source: report validation check “{0}”", [t(check.label)])} · {issue.code} v{issue.version}</small>
           </section>; })}
-          <details><summary className="cursor-pointer">Linked trainee evidence timeline</summary><p className="text-sm text-slate-400 my-3">Only events explicitly linked by operation ID are included. Times use your browser time zone.</p>{selected.id ? <AuditLogPanel key={selected.id} sessionId={sessionId} operationId={selected.id} /> : <p>Operation ID not recorded; events cannot be linked.</p>}</details>
-          <p className="text-sm text-slate-500"><a className="underline" href="/hub">Open private coaching in Training Hub</a>. Notes keep their own revision history and do not change the recorded score.</p>
+          <details><summary className="cursor-pointer">{t("Linked trainee evidence timeline")}</summary><p className="text-sm text-slate-400 my-3">{t("Only events explicitly linked by operation ID are included. Times use your browser time zone.")}</p>{selected.id ? <AuditLogPanel key={selected.id} sessionId={sessionId} operationId={selected.id} /> : <p>{t("Operation ID not recorded; events cannot be linked.")}</p>}</details>
+          <p className="text-sm text-slate-500"><a className="underline" href="/hub">{t("Open private coaching in Training Hub")}</a>{t(". Notes keep their own revision history and do not change the recorded score.")}</p>
         </article>}
       </div>
     </section>
-    <details><summary className="cursor-pointer">Legacy report and full checks</summary><LegacyReport report={report} /></details>
+    <details><summary className="cursor-pointer">{t("Legacy report and full checks")}</summary><LegacyReport report={report} /></details>
   </div>;
 }

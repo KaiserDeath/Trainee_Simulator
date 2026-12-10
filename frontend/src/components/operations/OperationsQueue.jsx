@@ -1,3 +1,5 @@
+import { hubMessage, hubServerMessage } from '../../i18n/hubLocale';
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import {
   useCallback,
   useEffect,
@@ -87,6 +89,7 @@ export default function OperationsQueue({
   onCountsChange,
   onOperationProcessed
 }) {
+  const { t, intlLocale } = useHubLocale();
   const [operations, setOperations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [movementTab, setMovementTab] = useState('pending');
@@ -185,10 +188,7 @@ export default function OperationsQueue({
         conflict:
           err.response?.status === 409 ||
           code === 'OPERATION_ALREADY_PROCESSED',
-        error:
-          typeof message === 'string' && message
-            ? message
-            : 'Unable to process this transaction. Please try again.'
+        error: hubServerMessage(message, hubMessage('Unable to process this transaction. Please try again.'))
       };
     }
   };
@@ -460,15 +460,15 @@ export default function OperationsQueue({
     op.game_account?.game || op.game || '—';
 
   if (loading) {
-    return <p>Loading operations...</p>;
+    return <p>{t("Loading operations...")}</p>;
   }
 
   if (isSessionClosed) {
     return (
       <div className="bg-slate-100 p-8 rounded-xl border border-slate-300">
-        <h3 className="text-xl font-semibold text-slate-900">Session finished</h3>
+        <h3 className="text-xl font-semibold text-slate-900">{t("Session finished")}</h3>
         <p className="mt-3 text-slate-500">
-          The session is complete and pending operations are frozen. Review your final results in the reports tab.
+          {t("The session is complete and pending operations are frozen. Review your final results in the reports tab.")}
         </p>
       </div>
     );
@@ -494,7 +494,7 @@ export default function OperationsQueue({
                   : 'border-transparent text-[#59607a]'
               }`}
             >
-              {label}
+              {t(label)}
               <span className="ml-1.5 rounded-full bg-[#e6e8fa] px-[7px] py-px text-[11px] text-[#6d6fe0]">
                 {count}
               </span>
@@ -509,7 +509,7 @@ export default function OperationsQueue({
           aria-live="polite"
           className="mb-4 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-800"
         >
-          {movementStatus}
+          {t(movementStatus)}
         </p>
       )}
 
@@ -520,7 +520,7 @@ export default function OperationsQueue({
           : reconciliationOperations.length === 0
       ) && (
         <div className="border-t border-[#e8eaf2] py-12 text-center text-[15px] text-[#8a93a8]">
-          Nothing to process
+          {t("Nothing to process")}
         </div>
       )}
 
@@ -548,13 +548,13 @@ export default function OperationsQueue({
                   {getCustomerName(operation)} · {getEmail(operation)}
                 </p>
                 <p className="mt-1 text-xs text-[#7c8294]">
-                  player {getUsername(operation)} &nbsp;·&nbsp; {getMobileId(operation)}
+                  {t("player")} {getUsername(operation)} &nbsp;·&nbsp; {getMobileId(operation)}
                 </p>
                 <p className="mt-1 text-xs text-[#7c8294]">
-                  received {operation.created_at ? new Date(operation.created_at).toLocaleString() : '—'}
-                  &nbsp;·&nbsp; code {getOperationCode(operation)}
+                  {t("received")} {operation.created_at ? new Date(operation.created_at).toLocaleString(intlLocale) : '—'}
+{t("· code")} {getOperationCode(operation)}
                 </p>
-                <p className="my-2.5 text-xs">{operation.reconciliation_note}</p>
+                <p className="my-2.5 text-xs">{t(operation.reconciliation_message || operation.reconciliation_note)}</p>
 
                 <input
                   value={reason}
@@ -563,13 +563,13 @@ export default function OperationsQueue({
                     [operation.id]: event.target.value
                   }))}
                   maxLength={1000}
-                  placeholder="Reason (required) - e.g. found the bot's load in the game history"
+                  placeholder={t("Reason (required) - e.g. found the bot's load in the game history")}
                   className="w-full rounded-[7px] border border-[#e3d6c0] bg-[#fffaf2] p-3 text-[12.5px] outline-none focus:border-[#f0a81c]"
                 />
 
                 {reconciliationErrors[operation.id] && (
                   <p role="alert" className="mt-2 text-xs text-[#d93a3a]">
-                    {reconciliationErrors[operation.id]}
+                    {t(reconciliationErrors[operation.id])}
                   </p>
                 )}
 
@@ -580,7 +580,7 @@ export default function OperationsQueue({
                     onClick={() => answerReconciliation(operation, false)}
                     className="rounded-[7px] border border-[#efc4c4] bg-white px-3.5 py-2 text-xs font-semibold text-[#d93a3a] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    ⊗ It did not apply
+                    {t("⊗ It did not apply")}
                   </button>
                   <button
                     type="button"
@@ -588,7 +588,7 @@ export default function OperationsQueue({
                     onClick={() => answerReconciliation(operation, true)}
                     className="rounded-[7px] border border-[#9bd3b8] bg-white px-3.5 py-2 text-xs font-semibold text-[#16a068] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {submitting ? 'Saving…' : '⊙ It did apply'}
+                    {submitting ? t("Saving…") : t("⊙ It did apply")}
                   </button>
                 </div>
               </div>
@@ -617,27 +617,27 @@ export default function OperationsQueue({
                   {/* Status badge */}
                   {isReconciliation ? (
                     <div className="flex items-center gap-1 rounded-md border border-[#f0b94a] bg-[#fff3d6] px-3 py-1 text-xs">
-                      <span className="font-medium text-black">Status:</span>
-                      <span className="font-bold text-[#d8920a]">🕘 Pending reconciliation</span>
+                      <span className="font-medium text-black">{t("Status:")}</span>
+                      <span className="font-bold text-[#d8920a]">{t("🕘 Pending reconciliation")}</span>
                     </div>
                   ) : (
                   <div className="flex items-center gap-2 rounded-md border border-amber-500 bg-amber-500/25 px-3 py-1 text-xs">
-                    <span className="font-medium text-black">Status:</span>
+                    <span className="font-medium text-black">{t("Status:")}</span>
                     <div className="flex items-center gap-1">
                       <img src="/svg/icons/icon-process.svg" className="w-3.5 h-3.5" alt="" />
-                      <span className="font-bold text-amber-600 text-xs">Pending</span>
+                      <span className="font-bold text-amber-600 text-xs">{t("Pending")}</span>
                     </div>
                   </div>
                   )}
 
                   {/* Operation type + timestamp */}
                   <div className={`rounded-full px-8 py-2 text-center text-white text-sm ${theme.badgeBg}`}>
-                    <p className="uppercase font-semibold text-lg sm:text-sm">{operation.type}</p>
+                    <p className="uppercase font-semibold text-lg sm:text-sm">{t(operation.type)}</p>
                     <p className="text-[11px] opacity-90">
                       {operation.created_at
-                        ? new Date(operation.created_at).toLocaleDateString() +
+                        ? new Date(operation.created_at).toLocaleDateString(intlLocale) +
                           ' • ' +
-                          new Date(operation.created_at).toLocaleTimeString([], {
+                          new Date(operation.created_at).toLocaleTimeString(intlLocale, {
                             hour: '2-digit',
                             minute: '2-digit',
                             second: '2-digit'
@@ -650,12 +650,12 @@ export default function OperationsQueue({
                   <div className="flex items-center gap-2 ms-auto lg:ms-0">
                     <div className="flex items-center gap-2 bg-[#F9F9F9] rounded-xl py-1.5 px-4">
                       <img
-                        alt="Company"
+                        alt={t("Company")}
                         className="h-6 w-6 object-contain"
                         src="/company-logo.png"
                         onError={(e) => { e.target.style.display = 'none'; }}
                       />
-                      <span className="font-semibold text-[#525252] text-sm">Casino</span>
+                      <span className="font-semibold text-[#525252] text-sm">{t("Casino")}</span>
                     </div>
                   </div>
                 </div>
@@ -664,37 +664,37 @@ export default function OperationsQueue({
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-[1fr_1fr_1fr_1fr_1.25fr] px-6 pb-4 gap-y-2">
                   {/* Row 1 */}
                   <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
-                    <strong>Operation code</strong>
+                    <strong>{t("Operation code")}</strong>
                     <span className="text-[#292929] break-all">{getOperationCode(operation)}</span>
                   </div>
                   <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
-                    <strong>Name</strong>
+                    <strong>{t("Name")}</strong>
                     <span className="text-[#292929] break-all">{getCustomerName(operation)}</span>
                   </div>
 
                   {/* Mobile Id (Copy button erased) */}
                   <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
-                    <strong>Mobile Id</strong>
+                    <strong>{t("Mobile Id")}</strong>
                     <div className="flex items-center gap-1">
                       <span className="text-[#292929] break-all select-all">{mobileId}</span>
                     </div>
                   </div>
 
                   <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
-                    <strong>Kiosk</strong>
+                    <strong>{t("Kiosk")}</strong>
                     <span className="text-[#292929] break-all">{getKiosk(operation)}</span>
                   </div>
 
                   {/* Actions column – spans 2 rows */}
                   <div className="flex flex-col px-3 py-1 items-center border-0 md:row-span-2">
-                    <strong className="text-[13px] text-[#292929]">Actions</strong>
+                    <strong className="text-[13px] text-[#292929]">{t("Actions")}</strong>
                     {isReconciliation ? (
                       <button
                         type="button"
                         onClick={() => setMovementTab('reconciliation')}
                         className="mt-1 max-w-[160px] rounded-[10px] border border-[#f0b94a] bg-white px-3 py-2 text-center text-[11px] font-semibold text-[#4a5578] hover:bg-[#fff3d6] md:mt-2"
                       >
-                        Do not operate. Check it in Needs reconciliation →
+                        {t("Do not operate. Check it in Needs reconciliation →")}
                       </button>
                     ) : (
                     <div className="flex flex-wrap justify-center gap-2 mt-1 md:mt-2">
@@ -709,7 +709,7 @@ export default function OperationsQueue({
                         style={{ background: '#60CA49', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
                       >
                         <img src="/svg/check-fill.svg" className="h-4 w-4" alt="" />
-                        <span className="text-xs text-white font-semibold">Approve</span>
+                        <span className="text-xs text-white font-semibold">{t("Approve")}</span>
                       </button>
                       <button
                         type="button"
@@ -722,7 +722,7 @@ export default function OperationsQueue({
                         style={{ background: '#E74F4F', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
                       >
                         <img src="/svg/cancel-fill.svg" className="h-4 w-4" alt="" />
-                        <span className="text-xs text-white font-semibold">Cancel</span>
+                        <span className="text-xs text-white font-semibold">{t("Cancel")}</span>
                       </button>
                     </div>
                     )}
@@ -730,26 +730,26 @@ export default function OperationsQueue({
 
                   {/* Row 2 */}
                   <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
-                    <strong>Username</strong>
+                    <strong>{t("Username")}</strong>
                     <span className="text-[#292929] break-all select-all">{username}</span>
                   </div>
                   <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
-                    <strong>Email</strong>
+                    <strong>{t("Email")}</strong>
                     <span className="text-[#292929] break-all">{getEmail(operation)}</span>
                   </div>
                   <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
-                    <strong>Game</strong>
+                    <strong>{t("Game")}</strong>
                     <span className="text-[#292929] break-all">{getGame(operation)}</span>
                   </div>
                   <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
-                    <strong>Amount</strong>
+                    <strong>{t("Amount")}</strong>
                     <span className="text-[#292929] break-all">{operation.amount ?? '—'}</span>
                   </div>
                 </div>
 
                 {isReconciliation && (
                   <p className="px-9 pb-4 text-[11.5px] text-[#444]">
-                    <b className="text-[#222]">Reason:</b> {operation.reconciliation_note}
+                    <b className="text-[#222]">{t("Reason:")}</b> {t(operation.reconciliation_message || operation.reconciliation_note)}
                   </p>
                 )}
               </div>
@@ -769,19 +769,19 @@ export default function OperationsQueue({
               gridTemplateColumns: '0.8fr 0.6fr 0.8fr 0.8fr 0.7fr 0.6fr 0.7fr 0.5fr',
             }}
           >
-            <div>Username</div>
-            <div>Game</div>
-            <div>Game Id</div>
-            <div>Type</div>
-            <div>Request Date</div>
-            <div>Status</div>
-            <div>Company</div>
-            <div>Actions</div>
+            <div>{t("Username")}</div>
+            <div>{t("Game")}</div>
+            <div>{t("Game Id")}</div>
+            <div>{t("Type")}</div>
+            <div>{t("Request Date")}</div>
+            <div>{t("Status")}</div>
+            <div>{t("Company")}</div>
+            <div>{t("Actions")}</div>
           </div>
 
           {/* Data rows */}
           {requestOperations.length === 0 ? (
-            <div className="py-4 text-center text-slate-500">No pending requests</div>
+            <div className="py-4 text-center text-slate-500">{t("No pending requests")}</div>
           ) : (
             requestOperations.map(operation => {
               const username = getUsername(operation);
@@ -792,10 +792,10 @@ export default function OperationsQueue({
                   : operation.game_account?.game_username || '—';
               const operationType = operation.type;
               const createdDate = operation.created_at
-                ? new Date(operation.created_at).toLocaleDateString()
+                ? new Date(operation.created_at).toLocaleDateString(intlLocale)
                 : '—';
               const createdTime = operation.created_at
-                ? new Date(operation.created_at).toLocaleTimeString([], {
+                ? new Date(operation.created_at).toLocaleTimeString(intlLocale, {
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit'
@@ -830,7 +830,7 @@ export default function OperationsQueue({
 
                   {/* Type */}
                   <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500]">
-                    {operationType}
+                    {t(operationType)}
                   </div>
 
                   {/* Date & Time */}
@@ -844,7 +844,7 @@ export default function OperationsQueue({
                     <div className="rounded-[8px] flex items-center justify-center gap-[4px] py-[4px] w-[92px]">
                       <img className="w-[20px]" src="/svg/icons/icon-process.svg" alt="" />
                       <p className="text-orange-500/80 font-[Inter] font-bold text-[12px] leading-[24px]">
-                        Pending
+                        {t("Pending")}
                       </p>
                     </div>
                   </div>
@@ -852,13 +852,13 @@ export default function OperationsQueue({
                   {/* Company */}
                   <div className="flex items-center gap-2 bg-[#F9F9F9] rounded-xl py-1.5 px-2 mx-auto">
                     <img
-                      alt="Company"
+                      alt={t("Company")}
                       className="h-5 w-5 object-contain"
                       src="/company-logo.png"
                       onError={(e) => { e.target.style.display = 'none'; }}
                     />
                     <span className="hidden font-Inter font-semibold text-[#525252] text-xs leading-[150%] lg:block">
-                      Casino
+                      {t("Casino")}
                     </span>
                   </div>
 
@@ -910,7 +910,7 @@ export default function OperationsQueue({
               <button
                 onClick={() => setSelectedRequest(null)}
                 className="text-2xl leading-none text-slate-900"
-                aria-label="Close request form"
+                aria-label={t("Close request form")}
               >
                 ×
               </button>
@@ -918,50 +918,50 @@ export default function OperationsQueue({
 
             <div className="px-8 py-6">
               <h2 className="mb-6 text-center text-xl font-bold text-slate-800">
-                {requestTitles[selectedRequest.type]}
+                {t(requestTitles[selectedRequest.type])}
               </h2>
 
               <div className="grid grid-cols-2 gap-5">
                 <label className="block">
-                  <span className="mb-2 block text-sm font-medium text-slate-700">New Game ID</span>
+                  <span className="mb-2 block text-sm font-medium text-slate-700">{t("New Game ID")}</span>
                   <input
                     value={requestForm.gameId || ''}
                     onChange={event => updateRequestForm('gameId', event.target.value)}
-                    placeholder="New Game ID"
+                    placeholder={t("New Game ID")}
                     className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 caret-slate-900 placeholder:text-slate-500 outline-none focus:border-blue-500"
                   />
                 </label>
 
                 {selectedRequest.type !== 'REFRESH BALANCE' && (
                   <label className="block">
-                    <span className="mb-2 block text-sm font-medium text-slate-700">New Password</span>
+                    <span className="mb-2 block text-sm font-medium text-slate-700">{t("New Password")}</span>
                     <input
                       value={requestForm.newPassword || ''}
                       onChange={event => updateRequestForm('newPassword', event.target.value)}
-                      placeholder="New Password"
+                      placeholder={t("New Password")}
                       className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 caret-slate-900 placeholder:text-slate-500 outline-none focus:border-blue-500"
                     />
                   </label>
                 )}
 
                 <label className="block">
-                  <span className="mb-2 block text-sm font-medium text-slate-700">Kiosk</span>
+                  <span className="mb-2 block text-sm font-medium text-slate-700">{t("Kiosk")}</span>
                   <input
                     value={requestForm.kiosk || ''}
                     onChange={event => updateRequestForm('kiosk', event.target.value)}
-                    placeholder="Kiosk"
+                    placeholder={t("Kiosk")}
                     className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 caret-slate-900 placeholder:text-slate-500 outline-none focus:border-blue-500"
                   />
                 </label>
 
                 {selectedRequest.type === 'REFRESH BALANCE' && (
                   <label className="block">
-                    <span className="mb-2 block text-sm font-medium text-slate-700">Amount</span>
+                    <span className="mb-2 block text-sm font-medium text-slate-700">{t("Amount")}</span>
                     <input
                       type="number"
                       value={requestForm.amount || ''}
                       onChange={event => updateRequestForm('amount', event.target.value)}
-                      placeholder="Amount"
+                      placeholder={t("Amount")}
                       className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 caret-slate-900 placeholder:text-slate-500 outline-none focus:border-blue-500"
                     />
                   </label>
@@ -974,14 +974,14 @@ export default function OperationsQueue({
                 onClick={() => setSelectedRequest(null)}
                 className="py-4 font-semibold text-red-500 hover:bg-slate-50"
               >
-                Close
+                {t("Close")}
               </button>
               <button
                 onClick={confirmRequest}
                 disabled={!isRequestFormComplete}
                 className="border-l py-4 font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400"
               >
-                Confirm
+                {t("Confirm")}
               </button>
             </div>
           </div>

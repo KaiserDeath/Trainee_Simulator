@@ -1,3 +1,4 @@
+import { useHubLocale } from "../i18n/HubLocaleContext";
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import api, { submitSession } from '../api/client';
@@ -11,6 +12,7 @@ import GamesLauncher from '../components/games/GamesLauncher';
 
 
 export default function TraineeDashboard({ session, onSessionEnded }) {
+  const { t } = useHubLocale();
   const [activeView, setActiveView] = useState('movements');
   const [sessionState, setSessionState] = useState(session);
   const [performance, setPerformance] = useState(null);
@@ -88,7 +90,7 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
       await submitSession(sessionState.id);
     } catch (err) {
       console.error('Failed to submit session for evaluation', err);
-      alert('Unable to submit session for evaluation. Please try again.');
+      alert(t('Unable to submit session for evaluation. Please try again.'));
       return;
     }
 
@@ -178,6 +180,7 @@ function SessionCompleteOverlay({
   onSubmit,
   onRetry
 }) {
+  const { t } = useHubLocale();
   const minutes =
     session?.started_at && session?.ended_at
       ? Math.max(
@@ -203,47 +206,47 @@ function SessionCompleteOverlay({
           </div>
           <div>
             <p className="text-sm uppercase tracking-[0.24em] text-cyan-200/80">
-              Session Complete
+              {t("Session Complete")}
             </p>
             <h2 className="text-3xl font-semibold text-white">
-              Great work! You finished the module.
+              {t("Great work! You finished the module.")}
             </h2>
           </div>
         </div>
 
         <p className="mb-8 max-w-2xl text-slate-200">
-          Your session is now complete. Review the summary below, then submit your results or retry the simulator.
+          {t("Your session is now complete. Review the summary below, then submit your results or retry the simulator.")}
         </p>
 
         <div className="grid grid-cols-3 gap-4 mb-8">
           <div className="rounded-3xl border border-white/10 bg-white/10 p-5">
-            <p className="text-sm text-slate-300">Accuracy</p>
+            <p className="text-sm text-slate-300">{t("Accuracy")}</p>
             <p className="mt-3 text-3xl font-semibold text-white">
               {accuracy}
             </p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/10 p-5">
-            <p className="text-sm text-slate-300">Time Logged</p>
+            <p className="text-sm text-slate-300">{t("Time Logged")}</p>
             <p className="mt-3 text-3xl font-semibold text-white">
-              {minutes} min
+              {minutes} {t("min")}
             </p>
           </div>
           <div className="rounded-3xl border border-white/10 bg-white/10 p-5">
-            <p className="text-sm text-slate-300">Resolved</p>
+            <p className="text-sm text-slate-300">{t("Resolved")}</p>
             <p className="mt-3 text-3xl font-semibold text-white">
               {completed}
             </p>
           </div>
         </div>
 
-        {performanceUnavailable && <p role="status" className="mb-4 text-sm text-slate-300">Unable to refresh the score. Retrying…</p>}
+        {performanceUnavailable && <p role="status" className="mb-4 text-sm text-slate-300">{t("Unable to refresh the score. Retrying…")}</p>}
 
         <div className="mb-6 rounded-3xl border border-white/10 bg-slate-900/70 p-4 text-slate-300">
           <p className="text-sm">
-            Pending operations have been frozen. You may now submit your final results or try the simulation again.
+            {t("Pending operations have been frozen. You may now submit your final results or try the simulation again.")}
           </p>
           <p className="mt-2 text-xs text-slate-500">
-            {pending > 0 && `Note: ${pending} pending items were locked when the session closed.`}
+            {pending > 0 && t("Note: {0} pending items were locked when the session closed.", [pending])}
           </p>
         </div>
 
@@ -254,18 +257,18 @@ function SessionCompleteOverlay({
               onClick={onSubmit}
               className="w-full rounded-2xl bg-cyan-500 px-6 py-3 text-base font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-400 sm:w-auto"
             >
-              Submit for evaluation
+              {t("Submit for evaluation")}
             </button>
             <button
               type="button"
               onClick={onRetry}
               className="w-full rounded-2xl border border-slate-600 bg-slate-900/80 px-6 py-3 text-base font-semibold text-white transition hover:border-slate-400 sm:w-auto"
             >
-              Retry Session
+              {t("Retry Session")}
             </button>
           </div>
           <div className="text-sm text-slate-300">
-            Review detailed metrics in the reports tab anytime.
+            {t("Review detailed metrics in the reports tab anytime.")}
           </div>
         </div>
       </div>

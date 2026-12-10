@@ -54,6 +54,33 @@ Do not use gradients, bright badges everywhere, decorative charts without a
 decision purpose or the old white-on-white label treatment. Preserve authentic
 licensed simulator surfaces outside the Hub shell.
 
+## English and Spanish terminology
+
+Use neutral Latin American Spanish and US English. Address learners and staff
+as **tú** in Spanish. Use **usted** when a model response calls for formal
+customer communication. Keep Trez Backend, Orion Stars, Golden Dragon, Vblink,
+and acronyms such as CSA, CRM, KPI, and SLA as written.
+
+| English | Spanish | Usage |
+| --- | --- | --- |
+| Customer Service Agent (CSA) | Agente de atención al cliente (CSA) | Department job title |
+| Participant | Participante | Learner-facing role label |
+| Trainer | Capacitador | Staff role label |
+| HR | RRHH | Human Resources team |
+| Add Credits | Recargar créditos | Trez Backend movement |
+| Withdraw Credits | Retirar créditos | Trez Backend movement |
+| Reconciliation | Conciliación | Resolve an uncertain movement using evidence |
+| Game balance | Saldo del juego | Balance in the individual game account |
+| Game loading balance | Saldo disponible para recargas | Balance in the game's separate funding wallet |
+| Password reset | Restablecimiento de contraseña | Use “Restablecer contraseña” for the action |
+| Checkpoint | Control | Milestone in the curriculum |
+| Handling time | Tiempo de gestión | Time recorded for an operation |
+
+Use the shared locale provider and add Spanish copy for each new English UI
+key. Keep placeholders and control values identical across locales. In Studio
+and the question bank, pair localized fields against the same source version
+and use the existing review workflow.
+
 ## Four screen specifications
 
 ### Learner home

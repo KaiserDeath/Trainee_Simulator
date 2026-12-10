@@ -1,4 +1,5 @@
-﻿import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useHubLocale } from '../i18n/HubLocaleContext';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import api, {
   deleteSession as deleteSessionApi,
   getOperationTimeStats,
@@ -15,6 +16,7 @@ import TraineesDirectory from '../components/dashboard/TraineesDirectory';
 import '../styles/trainer-console.css';
 
 export default function DashboardPage() {
+  const { t, intlLocale } = useHubLocale();
   const [sessions, setSessions] = useState([]);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const selectedSession = sessions.find((session) => session.id === selectedSessionId) || null;
@@ -220,7 +222,9 @@ export default function DashboardPage() {
       return;
     }
 
-    if (!window.confirm(`Delete ${selectedSessionIds.size} selected session(s)?`)) {
+    if (!window.confirm(selectedSessionIds.size === 1
+      ? t("Delete the selected session?")
+      : t("Delete {0} selected sessions?", [selectedSessionIds.size]))) {
       return;
     }
 
@@ -235,7 +239,7 @@ export default function DashboardPage() {
       await fetchSessions();
     } catch (err) {
       console.error('Failed to delete selected sessions', err);
-      alert('Could not delete all selected sessions.');
+      alert(t("Could not delete all selected sessions."));
     }
   };
 
@@ -279,9 +283,9 @@ export default function DashboardPage() {
   return (
     <div className="trainer-console" data-sidebar-open={sidebarOpen}>
       <header className="trainer-console-topbar">
-        <div><strong>Trainer workspace</strong><span>Simulator controls · Sessions · Reports</span></div>
-        <button type="button" className="trainer-menu-toggle" aria-expanded={sidebarOpen} aria-controls="trainer-sidebar" onClick={() => setSidebarOpen((open) => !open)}>{sidebarOpen ? 'Close controls' : 'Menu & controls'}</button>
-        <span className="trainer-console-context">{dashboardSection === 'statistics' ? 'Statistics / All recorded sessions' : dashboardSection === 'settings' ? 'Settings / Simulator' : selectedSession ? 'Sessions / Report' : 'Sessions / Directory'}</span>
+        <div><strong>{t("Trainer workspace")}</strong><span>{t("Simulator controls · Sessions · Reports")}</span></div>
+        <button type="button" className="trainer-menu-toggle" aria-expanded={sidebarOpen} aria-controls="trainer-sidebar" onClick={() => setSidebarOpen((open) => !open)}>{sidebarOpen ? t("Close controls") : t("Menu & controls")}</button>
+        <span className="trainer-console-context">{dashboardSection === 'statistics' ? t("Statistics / All recorded sessions") : dashboardSection === 'settings' ? t("Settings / Simulator") : selectedSession ? t("Sessions / Report") : t("Sessions / Directory")}</span>
       </header>
       <DashboardSidebar dashboardSection={dashboardSection} onNavigate={(section) => { setDashboardSection(section); setSidebarOpen(false); }} />
 
@@ -292,9 +296,9 @@ export default function DashboardPage() {
             void fetchSessions();
             setStatsRefreshKey((key) => key + 1);
             setViewRefreshKey((key) => key + 1);
-          }} className="rounded border border-slate-600 px-4 py-2 text-slate-100 disabled:opacity-50">{sessionsRefreshing || statsRefreshing ? 'Updating…' : 'Update'}</button>
-          <span className="text-sm text-slate-400">Snapshot view. Use Update to load current data.</span>
-          {sessionsError && <p role="alert">{sessionsError}</p>}
+          }} className="rounded border border-slate-600 px-4 py-2 text-slate-100 disabled:opacity-50">{sessionsRefreshing || statsRefreshing ? t("Updating…") : t("Update")}</button>
+          <span className="text-sm text-slate-400">{t("Snapshot view. Use Update to load current data.")}</span>
+          {sessionsError && <p role="alert">{t(sessionsError)}</p>}
         </div>
         
         {dashboardSection === 'statistics' ? (
@@ -306,15 +310,15 @@ export default function DashboardPage() {
         ) : selectedSession ? (
           <div className="flex-1 overflow-y-auto p-8 relative z-10">
             <div className="mb-5 rounded border border-slate-700 bg-slate-900 p-4">
-              <label className="grid gap-2 text-sm text-slate-200">Session history for this entered name
+              <label className="grid gap-2 text-sm text-slate-200">{t("Session history for this entered name")}
                 <select className="min-h-11 w-full rounded border border-slate-600 bg-slate-950 p-2 text-slate-100" value={selectedSession.id} onChange={(event) => {
                   const next = relatedSessions.find((session) => session.id === event.target.value);
                   if (next) setSelectedSession(next);
                 }}>
-                  {relatedSessions.map((session) => <option key={session.id} value={session.id}>{session.started_at ? new Date(session.started_at).toLocaleString() : 'Date not recorded'} · {session.status} · {session.id.slice(0, 8)}</option>)}
+                  {relatedSessions.map((session) => <option key={session.id} value={session.id}>{session.started_at ? new Date(session.started_at).toLocaleString(intlLocale) : t("Date not recorded")} · {t(session.status)} · {session.id.slice(0, 8)}</option>)}
                 </select>
               </label>
-              <p className="mt-2 text-xs text-slate-400">{relatedSessions.length} sessions, newest first. Legacy sessions are grouped by entered name, which is not a verified account identity.</p>
+              <p className="mt-2 text-xs text-slate-400">{relatedSessions.length} {t("sessions, newest first. Legacy sessions are grouped by entered name, which is not a verified account identity.")}</p>
             </div>
             <header className="mb-8 flex flex-wrap gap-4 justify-between items-end border-b border-slate-800/50 pb-6">
               <div>
@@ -323,23 +327,23 @@ export default function DashboardPage() {
                   onClick={() => setSelectedSession(null)}
                   className="mb-4 inline-flex items-center rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-slate-700 hover:bg-slate-800"
                 >
-                  All Trainees
+                  {t("All Trainees")}
                 </button>
                 <h2 className="text-3xl font-bold text-white tracking-tight mb-2">
-                  {selectedSession.trainee_name}'s Session
+                  {t("Session for {0}", [selectedSession.trainee_name])}
                 </h2>
                 <p className="text-slate-400 font-mono text-sm">
-                  ID: {selectedSession.id}
+                  {t("ID:")} {selectedSession.id}
                 </p>
                 {selectedSession.status === 'submitted' && (
                   <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-violet-500/10 px-3 py-1 text-xs text-violet-200 border border-violet-500/20">
                     <span className="h-2.5 w-2.5 rounded-full bg-violet-300" />
-                    Submitted for evaluation
+                    {t("Submitted for evaluation")}
                   </p>
                 )}
                 {selectedSession.status === 'completed' && (
                   <p className="mt-2 text-xs text-slate-400">
-                    This completed session is available for evaluation submission.
+                    {t("This completed session is available for evaluation submission.")}
                   </p>
                 )}
               </div>
@@ -348,39 +352,39 @@ export default function DashboardPage() {
                 {selectedSession.status === 'active' && (
                   <button
                     onClick={async () => {
-                      if (window.confirm('Are you sure you want to stop this session?')) {
+                      if (window.confirm(t("Stop session?"))) {
                         await api.post(`/sessions/${selectedSession.id}/stop`);
                         fetchSessions();
                       }
                     }}
                     className="bg-red-500/10 text-red-500 border border-red-500/30 hover:bg-red-500 hover:text-white transition-all duration-300 px-6 py-2.5 rounded-lg font-semibold shadow-[0_0_20px_rgba(239,68,68,0.1)] hover:shadow-[0_0_20px_rgba(239,68,68,0.4)]"
                   >
-                    Stop Session
+                    {t("Stop Session")}
                   </button>
                 )}
 
                 <button
                   onClick={async () => {
-                    if (window.confirm('Delete this session permanently?')) {
+                    if (window.confirm(t("Delete this session permanently?"))) {
                       try {
                         await deleteSessionApi(selectedSession.id);
                         setSelectedSession(null);
                         await fetchSessions();
                       } catch (err) {
                         console.error('Failed to delete session', err);
-                        alert('Could not delete this session.');
+                        alert(t("Could not delete this session."));
                       }
                     }
                   }}
                   className="bg-slate-700 text-slate-100 border border-slate-600 hover:bg-slate-600 transition-all duration-300 px-6 py-2.5 rounded-lg font-semibold shadow-[0_0_20px_rgba(15,23,42,0.35)] hover:shadow-[0_0_20px_rgba(15,23,42,0.55)]"
                 >
-                  Delete Session
+                  {t("Delete Session")}
                 </button>
               </div>
             </header>
 
             {/* VIEW MODE TABS */}
-            <div className="trainer-session-tabs flex flex-wrap gap-3 mb-6 border-b border-slate-800/50 pb-4" role="group" aria-label="Session report views">
+            <div className="trainer-session-tabs flex flex-wrap gap-3 mb-6 border-b border-slate-800/50 pb-4" role="group" aria-label={t("Session report views")}>
               {selectedSession?.status === 'active' && (
               <button
                 aria-pressed={effectiveViewMode === 'live'}
@@ -391,7 +395,7 @@ export default function DashboardPage() {
                     : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                 }`}
               >
-                Operations
+                {t("Operations")}
               </button>
             )}
             <button
@@ -403,7 +407,7 @@ export default function DashboardPage() {
                     : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                 }`}
               >
-                Report
+                {t("Report")}
               </button>
               <button
                 aria-pressed={effectiveViewMode === 'session-statistics'}
@@ -414,7 +418,7 @@ export default function DashboardPage() {
                     : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                 }`}
               >
-                Session Statistics
+                {t("Session Statistics")}
               </button>
               <button
                 aria-pressed={effectiveViewMode === 'audit'}
@@ -425,7 +429,7 @@ export default function DashboardPage() {
                     : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                 }`}
               >
-                Audit Log
+                {t("Audit Log")}
               </button>
             </div>
 

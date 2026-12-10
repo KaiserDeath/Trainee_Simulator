@@ -159,7 +159,7 @@ function ModuleActivities({ path, module, requestedActivityId, busyActivityId, o
           onCompleteActivity={onCompleteActivity} onReloadProgress={onReloadProgress}
           reference={showReference && active === activity ? <HubLearningReference entries={references} moduleId={module.id} activeId={activeId}/> : null}/>)}
       </div>
-      {module.completed && <HubLearningReceipt message="Module completed"/>}
+      {module.completed && <HubLearningReceipt message={t("Module completed")}/>}
       <nav className="hub-player-actions" aria-label={t('Activity navigation')}>
         {activeIndex > 0 && <a className="hub-secondary-button" href={moduleHref(path, module, activities[activeIndex - 1].id)}>{t('Previous activity')}</a>}
         {nextActivity && <a className={activeComplete ? 'hub-primary-button' : 'hub-secondary-button'} href={moduleHref(path, module, nextActivity.id)}>{t('Continue to {0}', [t(nextActivity.title)])}</a>}
@@ -185,7 +185,7 @@ export default function HubLearningPath({ path, selectedModuleId, requestedActiv
     {!selectedModule.locked && selectedModule.prerequisites?.length > 0 && <details>
       <summary>{t('Prerequisites satisfied')}</summary><Prerequisites prerequisites={selectedModule.prerequisites}/>
     </details>}
-    <ProgressBar progress={selectedModule.progress || moduleProgress(selectedModule)} label="Module progress"/>
+    <ProgressBar progress={selectedModule.progress || moduleProgress(selectedModule)} label={t("Module progress")}/>
   </div>;
   const readingTime = moduleReadingMinutes(selectedModule);
   return (
