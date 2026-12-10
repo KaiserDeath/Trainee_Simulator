@@ -344,6 +344,7 @@
  .hub-light-theme .hub-identity {font-size:.8rem}
  .hub-light-theme .hub-language-switch button {padding:6px 8px}
  .hub-light-theme .hub-admin-accounts {padding:12px}
+ .hub-light-theme :is(.hub-admin-accounts > h2,.hub-page-header h1,.hub-learner-nav a) {overflow-wrap:anywhere}
  .hub-light-theme .hub-admin-accounts>.hub-eyebrow {display:none}
  .hub-light-theme .hub-directory-toolbar {margin:12px 0;gap:8px}
  .hub-light-theme .hub-learner-nav {gap:4px;padding:10px 0}
