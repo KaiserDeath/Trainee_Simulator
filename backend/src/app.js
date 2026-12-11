@@ -218,7 +218,7 @@ export function createApp(options = {}) {
       cohortService:options.hubCohortService||createHubCohortService({client:supabase}),
       trainingAssignmentService:options.hubTrainingAssignmentService||createHubTrainingAssignmentService({client:supabase}),
       contentTranslationService:options.hubContentTranslationService||createHubContentTranslationService({client:supabase}),
-      studioService: options.hubStudioService || createHubStudioService({ client: supabase, enabled: process.env.TREZ_HUB_STUDIO_ENABLED === 'true' }),
+      studioService: options.hubStudioService || createHubStudioService({ client: supabase, enabled: process.env.TREZ_HUB_STUDIO_ENABLED === 'true', pilotEnabled: process.env.TREZ_HUB_STUDIO_PILOT_ENABLED === 'true' }),
     })
   );
 
