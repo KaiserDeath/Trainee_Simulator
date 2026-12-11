@@ -191,3 +191,80 @@ test('sign-in recovery uses one form and returns the learner to sign-in',async({
   expect(recovered.username).toBe('Alex');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
+
+for (const spanish of [false, true]) {
+  for (const width of [1280, 390]) {
+    test(`Studio submission and approval in ${spanish ? 'Spanish' : 'English'} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      let administrator = false;
+      const group = { id: 'group-one', label: 'Onboarding team' };
+      const reviewer = { id: 'admin-test', label: 'Studio administrator' };
+      const record = {
+        id: 'bc754450-d240-4c22-a11f-9eac94221bd4', releaseId: release, revision: 1, title: 'Review course',
+        draftStatus: 'draft', reviewers: [reviewer], moduleCount: 0,
+        audience: { ...audience, learnerIds: [learner.id], cohortIds: [group.id], futureMembers: true, dueOn: '2027-01-14' },
+        document: { title: 'Review course', titleEs: '', description: '', descriptionEs: '', minutes: null, bilingual: false, modules: [] },
+      };
+      await page.route('**/api/hub/**', async route => {
+        const path = new URL(route.request().url()).pathname.replace('/api/hub', '');
+        if (path === '/context') return route.fulfill({ json: { subject: {
+          id: administrator ? reviewer.id : 'studio-trainer', displayName: 'Studio staff',
+          roles: administrator ? ['ADMIN'] : ['TRAINER'],
+        } } });
+        if (path === '/auth/csrf') return route.fulfill({ json: { csrfToken: 'studio-test' } });
+        if (path === '/trainer/postulantes') return route.fulfill({ json: { postulantes: [], page: { total: 0, nextCursor: null } } });
+        if (path === '/studio/audience') return route.fulfill({ json: { people: [learner], cohorts: [group] } });
+        if (path === '/studio/audience/preview') return route.fulfill({ json: { count: 2 } });
+        if (path === '/studio/courses') return route.fulfill({ json: { enabled: true, courses: [record], canReview: administrator } });
+        if (path === '/studio/courses/'+record.id) {
+          if (route.request().method() === 'GET') return route.fulfill({ json: { courses: [{ ...record, canApprove: administrator }] } });
+          const body = route.request().postDataJSON();
+          if (body.command === 'save') {
+            Object.assign(record, { document: body.document, audience: body.audience, revision: record.revision + 1 });
+            return route.fulfill({ json: { revision: record.revision } });
+          }
+          if (body.command === 'submit') {
+            if (!body.document.modules.length) return route.fulfill({ status: 400, json: { error: {
+              code: 'HUB_STUDIO_INVALID', message: 'Add a title and at least one complete lesson to each module.',
+            } } });
+            record.draftStatus = 'pending_review';
+            return route.fulfill({ json: { state: 'pending_review' } });
+          }
+          if (body.command === 'approve') {
+            Object.assign(record, { draftStatus: null, liveNumber: 1 });
+            return route.fulfill({ json: { state: 'published', assigned: 2 } });
+          }
+        }
+        return route.fulfill({ json: {} });
+      });
+      const name = (en, es) => spanish ? es : en;
+      await page.goto('/hub#hub-curriculum/'+record.id);
+      if (spanish) await selectHubLanguage(page, 'Español');
+      await page.getByRole('button', { name: name('Review and publish', 'Revisar y publicar') }).click();
+      await page.getByRole('button', { name: name('Submit for approval', 'Enviar para aprobación') }).click();
+      const alert = page.getByRole('alert').filter({ hasText: name('Add a title', 'Agrega un título') });
+      await expect(alert).toBeFocused();
+      await expect(alert).toBeInViewport();
+      await alert.getByRole('button', { name: name('Return to course content', 'Volver al contenido del curso') }).click();
+      await expect(page.locator('.hub-studio-canvas')).toBeFocused();
+      await page.getByRole('button', { name: name('Add module', 'Agregar módulo') }).click();
+      await page.getByRole('button', { name: name('Add lesson', 'Agregar lección') }).click();
+      await page.getByLabel(name('Lesson text', 'Texto de la lección')).fill('Practice the onboarding checklist.');
+      await page.getByRole('button', { name: name('Review and publish', 'Revisar y publicar') }).click();
+      await page.getByRole('button', { name: name('Submit for approval', 'Enviar para aprobación') }).click();
+      await expect(page.getByRole('status').filter({ hasText: name('Sent for approval.', 'Enviado para aprobación.') })).toBeVisible();
+
+      administrator = true;
+      await page.reload();
+      if (spanish) await selectHubLanguage(page, 'Español');
+      const summary = page.getByRole('heading', { name: name('Submitted audience', 'Destinatarios de la solicitud') }).locator('..');
+      await expect(summary).toContainText(learner.label);
+      await expect(summary).toContainText(group.label);
+      await expect(summary).toContainText(name('Includes future group members', 'Incluye a futuros miembros de los grupos'));
+      await expect(summary).toContainText(/14.*2027/);
+      await expect(page.locator('html')).toHaveJSProperty('scrollWidth', width);
+      await page.getByRole('button', { name: name('Approve and publish', 'Aprobar y publicar') }).click();
+      await expect(page.getByRole('status').filter({ hasText: name('Published. 2 new assignments.', 'Publicado. 2 nuevas asignaciones.') })).toBeVisible();
+    });
+  }
+}

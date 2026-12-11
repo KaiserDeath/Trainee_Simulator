@@ -44,3 +44,35 @@ export default function HubStudioAudience({ value, onChange, assignOnly = false,
     </>}
   </fieldset>;
 }
+
+export function HubStudioAudienceSummary({ audience }) {
+  const { t, formatDate } = useHubLocale();
+  const selection = audience ? [...audience.learnerIds, ...audience.cohortIds].join(',') : '';
+  const load = useCallback(() => getHubStudioAudience('', selection), [selection]);
+  const options = useHubResource(selection, load, Boolean(selection));
+  if (!audience) return <p>{t('Submitted audience is unavailable.')}</p>;
+
+  const allLearners = audience.mode === 'optional' && audience.allLearners;
+  const showSelection = audience.mode !== 'newHires' && !allLearners;
+  const selectedLabels = (items, ids) => (items || []).filter(item => ids.includes(item.id)).map(item => item.label);
+  const people = selectedLabels(options.data?.people, audience.learnerIds);
+  const groups = selectedLabels(options.data?.cohorts, audience.cohortIds);
+  return <section>
+    <h2>{t('Submitted audience')}</h2>
+    {audience.mode === 'newHires' && <p>{t('Eligible new hires receive this course when their accounts are activated.')}</p>}
+    {audience.mode === 'optional' && <p>{t('Make available as optional')}{allLearners && <> · {t('All signed-in learners')}</>}</p>}
+    {showSelection && <>
+      <p>{t('{0} people and {1} groups selected', [audience.learnerIds.length, audience.cohortIds.length])}</p>
+      {people.length > 0 && <p>{t('People')}: {people.join(', ')}</p>}
+      {groups.length > 0 && <p>{t('Groups')}: {groups.join(', ')}</p>}
+      {options.busy && <p role="status">{t('Loading recipient names…')}</p>}
+      {options.error && <p>{t('Audience options could not be loaded.')} <button type="button" onClick={options.refresh}>{t('Retry')}</button></p>}
+      {!options.busy && !options.error && people.length + groups.length < audience.learnerIds.length + audience.cohortIds.length &&
+        <p>{t('Some selected recipient names are unavailable.')}</p>}
+      {audience.cohortIds.length > 0 && <p>{t(audience.futureMembers ? 'Includes future group members' : 'Current group members only')}</p>}
+    </>}
+    {audience.mode === 'selected' && <p>{t('Due date (optional)')}: {audience.dueOn
+      ? formatDate(audience.dueOn, { dateStyle: 'medium', timeZone: 'UTC' })
+      : t('No due date')}</p>}
+  </section>;
+}

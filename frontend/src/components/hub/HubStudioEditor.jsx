@@ -3,7 +3,7 @@ import { getHubMediaLibrary, runHubStudioCommand } from '../../api/client';
 import { useHubLocale } from '../../i18n/HubLocaleContext';
 import HubMediaItem from './HubMediaItem';
 import HubStudioLessonText from './HubStudioLessonText';
-import HubStudioAudience from './HubStudioAudience';
+import HubStudioAudience, { HubStudioAudienceSummary } from './HubStudioAudience';
 import { emptyStudioAudience, studioError } from './studioDraftUi';
 import { useHubResource } from './useHubResource';
 
@@ -46,6 +46,10 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [submitError, setSubmitError] = useState(null);
+  const errorSummary = useRef(null);
+  const correctionFocus = useRef(false);
+  const buildEditor = useRef(null);
   const [saveState, setSaveState] = useState('saved');
   const [savedSnapshot,setSavedSnapshot] = useState(() => JSON.stringify({document:course.document,audience:course.audience||emptyStudioAudience}));
   const [showAssets, setShowAssets] = useState(false);
@@ -105,17 +109,42 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
     return () => window.removeEventListener('beforeunload', beforeUnload);
   }, [dirty]);
 
+  useEffect(() => {
+    if (!submitError) return;
+    errorSummary.current?.focus({ preventScroll: true });
+    errorSummary.current?.scrollIntoView({ block: 'center' });
+  }, [submitError]);
+
+  useEffect(() => {
+    if (tab !== 'build' || !correctionFocus.current) return;
+    correctionFocus.current = false;
+    buildEditor.current?.focus();
+  }, [tab]);
+
+  function returnToEditor() {
+    correctionFocus.current = true;
+    setLanguage(submitError.error?.response?.data?.error?.message ===
+      'Complete the Spanish text before submitting a bilingual course.' ? 'es' : 'en');
+    setSubmitError(null);
+    setTab('build');
+  }
+
   async function transition(command) {
     setBusy(true);
     setNotice('');
+    setSubmitError(null);
     try {
-      if (!await persist()) return;
+      if (!await persist()) {
+        if (command === 'submit') setSubmitError({ saveFailed: true });
+        return;
+      }
       const { data } = await runHubStudioCommand(course.id, {
         command, releaseId: course.releaseId, revision: revision.current, document, note, reviewerId,
       });
       await onUpdate(data);
     } catch (error) {
-      setNotice(studioError(error, t));
+      if (command === 'submit') setSubmitError({ error });
+      else setNotice(studioError(error, t));
     } finally {
       setBusy(false);
     }
@@ -154,9 +183,9 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
       {document.bilingual && <label>{t('Language')}<select value={language} onChange={event => setLanguage(event.target.value)}><option value="en">English</option><option value="es">Español</option></select></label>}
     </header>
     {course.reviewNote && <p className="hub-inline-notice">{t('Reviewer feedback')}<br/>{course.reviewNote}</p>}
-    {notice && <p role="alert">{notice}</p>}
+    {notice && !submitError?.saveFailed && <p role="alert">{notice}</p>}
     {!readonly && <div className="hub-studio-tabs" aria-label={t('Course editor')}>
-      <button type="button" aria-pressed={tab === 'build'} onClick={() => { setTab('build'); setPreview(false); }}>{t('Build')}</button>
+      <button type="button" aria-pressed={tab === 'build'} onClick={() => { setTab('build'); setPreview(false); setSubmitError(null); }}>{t('Build')}</button>
       <button type="button" aria-pressed={tab === 'publish'} onClick={() => { setTab('publish'); setPreview(false); }}>{t('Review and publish')}</button>
     </div>}
     {(preview || readonly) && <HubStudioPreview document={document} language={language}/>}
@@ -178,7 +207,7 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
         </div>)}
         <button type="button" className="hub-secondary-button" onClick={()=>{const next=newModule(t('Untitled module'));setDocument({...document,modules:[...document.modules,next]});setSelected({moduleId:next.id});}}>{t('Add module')}</button>
       </div>
-      <div className="hub-studio-canvas">
+      <div className="hub-studio-canvas" ref={buildEditor} tabIndex={-1} aria-label={t('Course editor')}>
         <label>{t('Course title')}<input value={document[localKey('title')]} maxLength={200} onChange={event=>setDocument({...document,[localKey('title')]:event.target.value})}/></label>
         <label>{t('Description')}<textarea value={document[localKey('description')]} maxLength={1000} onChange={event=>setDocument({...document,[localKey('description')]:event.target.value})}/></label>
         <label>{t('Estimated minutes')}<input type="number" min={1} max={10000} value={document.minutes??''} onChange={event=>setDocument({...document,minutes:event.target.value?Number(event.target.value):null})}/></label>
@@ -208,9 +237,15 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
       <p>{t('{0} modules',[document.modules.length])} · {t(document.bilingual?'English and Spanish':'English')}</p>
       <label>{t('Reviewer (optional)')}<select value={reviewerId} onChange={event=>setReviewer(event.target.value)}><option value="">{t('Any eligible administrator')}</option>{(course.reviewers||[]).map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
       {course.reviewers?.length===0&&<p role="status">{t('No reviewer is currently available. Your course can wait in the review queue.')}</p>}
+      {submitError && <div className="hub-inline-notice" ref={errorSummary} tabIndex={-1} role="alert">
+        <p>{submitError.saveFailed ? notice : studioError(submitError.error, t)}</p>
+        {!submitError.saveFailed && submitError.error?.response?.data?.error?.code === 'HUB_STUDIO_INVALID' &&
+          <button type="button" className="hub-secondary-button" onClick={returnToEditor}>{t('Return to course content')}</button>}
+      </div>}
       <button type="button" className="hub-primary-button" disabled={busy||saveState==='conflict'} onClick={()=>transition('submit')}>{t('Submit for approval')}</button>
     </div>}
     {course.draftStatus==='pending_review'&&course.canApprove&&<div className="hub-studio-publish">
+      <HubStudioAudienceSummary audience={course.audience}/>
       <label>{t('Feedback for the author')}<textarea value={note} onChange={event=>setNote(event.target.value)} maxLength={2000}/></label>
       <button type="button" className="hub-primary-button" disabled={busy} onClick={()=>transition('approve')}>{t('Approve and publish')}</button>
       <button type="button" className="hub-secondary-button" disabled={busy||!note.trim()} onClick={()=>transition('changes')}>{t('Request changes')}</button>
