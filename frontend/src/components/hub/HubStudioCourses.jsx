@@ -17,6 +17,7 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
   const [course, setCourse] = useState(null);
   const flush = useRef(null);
   const [editorKey, setEditorKey] = useState(0);
+  const [contentLanguage, setContentLanguage] = useState(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [busy, setBusy] = useState(false);
@@ -115,7 +116,9 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
   return <>
     {course&&<div className="hub-studio" hidden={!editorVisible}>
       {editorVisible&&notice&&<p role="status">{notice}</p>}
-      <HubStudioEditor key={editorKey} course={course} flushRef={flush} onExit={async()=>{await onNavigateCourse();await catalog.refresh();}} onReload={()=>request(()=>open(course.id))} onUpdate={async data=>{
+      <HubStudioEditor key={editorKey} course={course}
+        language={contentLanguage?.courseId===course.id ? contentLanguage.language : 'en'}
+        setLanguage={language=>setContentLanguage({courseId:course.id,language})} flushRef={flush} onExit={async()=>{await onNavigateCourse();await catalog.refresh();}} onReload={()=>request(()=>open(course.id))} onUpdate={async data=>{
         await request(async()=>{await catalog.refresh();await open(course.id);});
         if(data.state==='published')setNotice(t('Published. {0} new assignments.',[data.assigned||0]));
         else if(data.state==='pending_review')setNotice(t('Sent for approval.'));

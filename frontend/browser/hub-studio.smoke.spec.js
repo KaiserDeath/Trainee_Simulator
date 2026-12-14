@@ -47,7 +47,7 @@ test('trainer creates, autosaves and submits from the course workspace',async({p
   await page.getByLabel('Lesson title').fill('First shift');
   await page.getByLabel('Lesson text').fill('Review the onboarding checklist.');
   await expect.poll(()=>commands.some(command=>command.command==='save'&&command.document.modules[0]?.lessons[0]?.title==='First shift')).toBe(true);
-  await page.getByRole('button',{name:'Review and publish'}).click();
+  await page.getByRole('button',{name:'Review and submit'}).click();
   await page.getByRole('button',{name:'Alex Learner'}).click();
   await page.getByRole('button',{name:'Submit for approval'}).click();
   await expect(page.getByRole('status').filter({hasText:'Sent for approval.'})).toBeVisible();
@@ -240,8 +240,8 @@ for (const spanish of [false, true]) {
       const name = (en, es) => spanish ? es : en;
       await page.goto('/hub#hub-curriculum/'+record.id);
       if (spanish) await selectHubLanguage(page, 'Español');
-      await page.getByRole('button', { name: name('Review and publish', 'Revisar y publicar') }).click();
-      await page.getByRole('button', { name: name('Submit for approval', 'Enviar para aprobación') }).click();
+      await page.getByRole('button', { name: name('Review and submit', 'Revisar y enviar para aprobación') }).click();
+      await page.getByRole('button', { name: name('Submit for approval', 'Enviar para aprobación'), exact: true }).click();
       const alert = page.getByRole('alert').filter({ hasText: name('Add a title', 'Agrega un título') });
       await expect(alert).toBeFocused();
       await expect(alert).toBeInViewport();
@@ -249,14 +249,66 @@ for (const spanish of [false, true]) {
       await expect(page.locator('.hub-studio-canvas')).toBeFocused();
       await page.getByRole('button', { name: name('Add module', 'Agregar módulo') }).click();
       await page.getByRole('button', { name: name('Add lesson', 'Agregar lección') }).click();
+      const removeLesson = page.getByRole('button', { name: name('Remove lesson', 'Quitar lección'), exact: true });
+      page.once('dialog', async dialog => {
+        expect(dialog.message()).toBe(name('Remove this lesson from the draft?', '¿Quitar esta lección del borrador?'));
+        await dialog.dismiss();
+      });
+      await removeLesson.click();
+      await expect(removeLesson).toBeVisible();
+      page.once('dialog', dialog => dialog.accept());
+      await removeLesson.click();
+      await expect(removeLesson).toHaveCount(0);
+      const removeModule = page.getByRole('button', { name: name('Remove module', 'Quitar módulo'), exact: true });
+      page.once('dialog', async dialog => {
+        expect(dialog.message()).toBe(name('Remove this module and its lessons from the draft?', '¿Quitar este módulo y sus lecciones del borrador?'));
+        await dialog.dismiss();
+      });
+      await removeModule.click();
+      await expect(removeModule).toBeVisible();
+      await page.getByRole('button', { name: name('Add lesson', 'Agregar lección') }).click();
       await page.getByLabel(name('Lesson text', 'Texto de la lección')).fill('Practice the onboarding checklist.');
-      await page.getByRole('button', { name: name('Review and publish', 'Revisar y publicar') }).click();
-      await page.getByRole('button', { name: name('Submit for approval', 'Enviar para aprobación') }).click();
+      await page.getByLabel(name('Knowledge check question', 'Pregunta de repaso')).fill('What should you use?');
+      await page.getByRole('textbox', { name: name('Answer 1', 'Respuesta 1'), exact: true }).fill('The checklist');
+      await page.getByRole('textbox', { name: name('Answer 2', 'Respuesta 2'), exact: true }).fill('A guess');
+      await page.getByRole('combobox', { name: name('Correct answer', 'Respuesta correcta'), exact: true }).selectOption('0');
+      await page.getByRole('checkbox', { name: name('Include Spanish', 'Incluir español') }).check();
+      const language = page.getByRole('combobox', { name: name('Course content language', 'Idioma del contenido del curso') });
+      await expect(page.locator('.hub-studio-canvas').getByRole('combobox', { name: name('Course content language', 'Idioma del contenido del curso') })).toBeVisible();
+      await language.selectOption('es');
+      await page.getByLabel(name('Course title', 'Título del curso')).fill('Curso de verificación');
+      await page.getByLabel(name('Knowledge check question', 'Pregunta de repaso')).fill('¿Qué debes usar?');
+      await page.getByRole('textbox', { name: name('Answer 1', 'Respuesta 1'), exact: true }).fill('La lista de verificación');
+      await page.getByRole('textbox', { name: name('Answer 2', 'Respuesta 2'), exact: true }).fill('Una suposición');
+      await page.getByRole('button', { name: name('Review and submit', 'Revisar y enviar para aprobación') }).click();
+      await expect(page.getByRole('heading', { name: name('People', 'Personas'), level: 3 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: name('Groups', 'Grupos'), level: 3 })).toBeVisible();
+      const futureMembers = page.getByRole('checkbox', { name: name('Include future group members', 'Incluir a futuros miembros de los grupos') });
+      expect(await futureMembers.evaluate(input => {
+        const label = input.closest('label');
+        return getComputedStyle(label).display === 'flex' && input.getBoundingClientRect().left - label.getBoundingClientRect().left < 12;
+      })).toBe(true);
+      await page.getByRole('button', { name: name('Submit for approval', 'Enviar para aprobación'), exact: true }).click();
       await expect(page.getByRole('status').filter({ hasText: name('Sent for approval.', 'Enviado para aprobación.') })).toBeVisible();
 
+      await expect(language).toHaveValue('es');
+      await expect(page.getByRole('heading', { name: 'Curso de verificación', exact: true })).toBeVisible();
+      await expect(page.getByText(name('Correct answer', 'Respuesta correcta'), { exact: true })).toHaveCount(0);
+
       administrator = true;
+      await page.goto('/hub#hub-curriculum');
       await page.reload();
       if (spanish) await selectHubLanguage(page, 'Español');
+      await page.getByRole('button', { name: name('Open review', 'Abrir revisión'), exact: true }).click();
+      await expect(page.getByRole('listitem').filter({ hasText: 'The checklist' })).toContainText(name('Correct answer', 'Respuesta correcta'));
+      await language.selectOption('es');
+      await expect(page.getByRole('listitem').filter({ hasText: 'La lista de verificación' })).toContainText(name('Correct answer', 'Respuesta correcta'));
+      const feedback = page.getByRole('textbox', { name: name('Feedback for the author', 'Comentarios para el autor') });
+      await expect(feedback).toHaveAccessibleDescription(name('Feedback is required to request changes.', 'Escribe un comentario para solicitar cambios.'));
+      const changes = page.getByRole('button', { name: name('Request changes', 'Solicitar cambios') });
+      await expect(changes).toBeDisabled();
+      await feedback.fill('Please review the example.');
+      await expect(changes).toBeEnabled();
       const summary = page.getByRole('heading', { name: name('Submitted audience', 'Destinatarios de la solicitud') }).locator('..');
       await expect(summary).toContainText(learner.label);
       await expect(summary).toContainText(group.label);

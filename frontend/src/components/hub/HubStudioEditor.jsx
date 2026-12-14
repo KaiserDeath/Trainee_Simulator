@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { getHubMediaLibrary, runHubStudioCommand } from '../../api/client';
 import { useHubLocale } from '../../i18n/HubLocaleContext';
 import HubMediaItem from './HubMediaItem';
@@ -18,7 +18,8 @@ function reorder(items, from, to) {
   return result;
 }
 
-function HubStudioPreview({ document, language = 'en' }) {
+function HubStudioPreview({ document, language = 'en', showAnswerKey = false }) {
+  const { t } = useHubLocale();
   const localized = (record, key) => language === 'es' ? record[key + 'Es'] : record[key];
   return <article className="hub-home-card hub-studio-preview">
     <h2>{localized(document,'title')}</h2><p>{localized(document,'description')}</p>
@@ -28,19 +29,19 @@ function HubStudioPreview({ document, language = 'en' }) {
         <h4>{localized(lesson,'title')}</h4>
         <HubStudioLessonText text={localized(lesson,'body')}/>
         {lesson.assetId && <HubMediaItem assetId={lesson.assetId}/>}
-        {localized(lesson,'question') && <><p>{localized(lesson,'question')}</p><ul>{localized(lesson,'options').map((option,index) => <li key={index}>{option}</li>)}</ul></>}
+        {localized(lesson,'question') && <><p>{localized(lesson,'question')}</p><ul>{localized(lesson,'options').map((option,index) => <li key={index}>{option}{showAnswerKey && lesson.answer === index && <> — <strong>{t('Correct answer')}</strong></>}</li>)}</ul></>}
       </article>)}
     </section>)}
   </article>;
 }
 
-export default function HubStudioEditor({ course, flushRef, onExit, onReload, onUpdate }) {
+export default function HubStudioEditor({ course, language, setLanguage, flushRef, onExit, onReload, onUpdate }) {
   const { t } = useHubLocale();
   const [document, setDocument] = useState(course.document);
   const [audience, setAudience] = useState(course.audience || emptyStudioAudience);
   const [tab, setTab] = useState('build');
   const [preview, setPreview] = useState(false);
-  const [language, setLanguage] = useState('en');
+  const feedbackHintId = useId();
   const [selected, setSelected] = useState(null);
   const [reviewerId, setReviewer] = useState('');
   const [note, setNote] = useState('');
@@ -173,6 +174,8 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
     input.focus();
   }
 
+  const languageControl = document.bilingual && <label>{t('Course content language')}<select value={language} onChange={event => setLanguage(event.target.value)}><option value="en">English</option><option value="es">Español</option></select></label>;
+
   return <section aria-label={t('Course editor')} className="hub-studio-editor">
     <header className="hub-studio-toolbar">
       <button type="button" className="hub-secondary-button" onClick={async () => { if (await persist()) await onExit(); }}>{t('Back to courses')}</button>
@@ -180,15 +183,17 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
       {saveState === 'failed' && <button type="button" onClick={persist}>{t('Retry')}</button>}
       {saveState === 'conflict' && <details><summary>{t('Review draft conflict')}</summary><p>{t('Copy your edits before opening the latest draft.')}</p><button type="button" onClick={onReload}>{t('Open latest draft')}</button></details>}
       <button type="button" className="hub-secondary-button" aria-pressed={preview} onClick={() => setPreview(value => !value)}>{t('Preview as learner')}</button>
-      {document.bilingual && <label>{t('Language')}<select value={language} onChange={event => setLanguage(event.target.value)}><option value="en">English</option><option value="es">Español</option></select></label>}
     </header>
     {course.reviewNote && <p className="hub-inline-notice">{t('Reviewer feedback')}<br/>{course.reviewNote}</p>}
     {notice && !submitError?.saveFailed && <p role="alert">{notice}</p>}
     {!readonly && <div className="hub-studio-tabs" aria-label={t('Course editor')}>
       <button type="button" aria-pressed={tab === 'build'} onClick={() => { setTab('build'); setPreview(false); setSubmitError(null); }}>{t('Build')}</button>
-      <button type="button" aria-pressed={tab === 'publish'} onClick={() => { setTab('publish'); setPreview(false); }}>{t('Review and publish')}</button>
+      <button type="button" aria-pressed={tab === 'publish'} onClick={() => { setTab('publish'); setPreview(false); }}>{t('Review and submit')}</button>
     </div>}
-    {(preview || readonly) && <HubStudioPreview document={document} language={language}/>}
+    {(preview || readonly) && <>
+      {languageControl}
+      <HubStudioPreview document={document} language={language} showAnswerKey={course.draftStatus==='pending_review' && course.canApprove}/>
+    </>}
     {!readonly && !preview && tab === 'build' && <div className="hub-studio-builder">
       <div className="hub-studio-outline">
         <h2>{t('Course outline')}</h2>
@@ -208,12 +213,13 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
         <button type="button" className="hub-secondary-button" onClick={()=>{const next=newModule(t('Untitled module'));setDocument({...document,modules:[...document.modules,next]});setSelected({moduleId:next.id});}}>{t('Add module')}</button>
       </div>
       <div className="hub-studio-canvas" ref={buildEditor} tabIndex={-1} aria-label={t('Course editor')}>
+        <label className="hub-studio-checkbox"><input type="checkbox" checked={document.bilingual} onChange={event=>{setDocument({...document,bilingual:event.target.checked});if(!event.target.checked)setLanguage('en');}}/>{t('Include Spanish')}</label>
+        {languageControl}
         <label>{t('Course title')}<input value={document[localKey('title')]} maxLength={200} onChange={event=>setDocument({...document,[localKey('title')]:event.target.value})}/></label>
         <label>{t('Description')}<textarea value={document[localKey('description')]} maxLength={1000} onChange={event=>setDocument({...document,[localKey('description')]:event.target.value})}/></label>
         <label>{t('Estimated minutes')}<input type="number" min={1} max={10000} value={document.minutes??''} onChange={event=>setDocument({...document,minutes:event.target.value?Number(event.target.value):null})}/></label>
         {!showAssets&&<button type="button" className="hub-secondary-button" onClick={()=>setShowAssets(true)}>{t('Choose cover image')}</button>}
         {showAssets&&<label>{t('Cover image')}<select value={document.coverAssetId||''} onChange={event=>setDocument({...document,coverAssetId:event.target.value||null})}><option value="">{t('Choose an asset')}</option>{images.map(asset=><option key={asset.id} value={asset.id}>{asset.title}</option>)}</select></label>}
-        <label className="hub-studio-checkbox"><input type="checkbox" checked={document.bilingual} onChange={event=>{setDocument({...document,bilingual:event.target.checked});if(!event.target.checked)setLanguage('en');}}/>{t('Include Spanish')}</label>
         {module && <label>{t('Module title')}<input value={module[localKey('title')]} maxLength={200} onChange={event=>updateModule(module.id,{[localKey('title')]:event.target.value})}/></label>}
         {lesson && <>
           <label>{t('Lesson title')}<input value={lesson[localKey('title')]} maxLength={200} onChange={event=>updateLesson(module,lesson.id,{[localKey('title')]:event.target.value})}/></label>
@@ -226,13 +232,13 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
           <label>{t('Knowledge check question')}<input value={lesson[localKey('question')]} maxLength={500} onChange={event=>updateLesson(module,lesson.id,{[localKey('question')]:event.target.value})}/></label>
           {(lesson.question || lesson.questionEs) && <div>{[0,1].map(index=><label key={index}>{t('Answer {0}',[index+1])}<input value={lesson[localKey('options')][index]||''} maxLength={200} onChange={event=>{const key=localKey('options');const values=[lesson[key][0]||'',lesson[key][1]||''];values[index]=event.target.value;updateLesson(module,lesson.id,{[key]:values});}}/></label>)}
             <label>{t('Correct answer')}<select value={lesson.answer??''} onChange={event=>updateLesson(module,lesson.id,{answer:event.target.value===''?null:Number(event.target.value)})}><option value="">{t('Choose the correct answer')}</option><option value="0">{t('Answer {0}',[1])}</option><option value="1">{t('Answer {0}',[2])}</option></select></label></div>}
-          <button type="button" className="hub-secondary-button" onClick={()=>{updateModule(module.id,{lessons:module.lessons.filter(item=>item.id!==lesson.id)});setSelected({moduleId:module.id});}}>{t('Remove lesson')}</button>
+          <button type="button" className="hub-secondary-button" onClick={()=>{if(!window.confirm(t('Remove this lesson from the draft?')))return;updateModule(module.id,{lessons:module.lessons.filter(item=>item.id!==lesson.id)});setSelected({moduleId:module.id});}}>{t('Remove lesson')}</button>
         </>}
-        {module&&!lesson&&<button type="button" className="hub-secondary-button" onClick={()=>{setDocument({...document,modules:document.modules.filter(item=>item.id!==module.id)});setSelected(null);}}>{t('Remove module')}</button>}
+        {module&&!lesson&&<button type="button" className="hub-secondary-button" onClick={()=>{if(!window.confirm(t('Remove this module and its lessons from the draft?')))return;setDocument({...document,modules:document.modules.filter(item=>item.id!==module.id)});setSelected(null);}}>{t('Remove module')}</button>}
       </div>
     </div>}
     {!readonly&&!preview&&tab==='publish'&&<div className="hub-studio-publish">
-      <h2>{t('Review and publish')}</h2>
+      <h2>{t('Review and submit')}</h2>
       <HubStudioAudience value={audience} onChange={setAudience} disabled={busy}/>
       <p>{t('{0} modules',[document.modules.length])} · {t(document.bilingual?'English and Spanish':'English')}</p>
       <label>{t('Reviewer (optional)')}<select value={reviewerId} onChange={event=>setReviewer(event.target.value)}><option value="">{t('Any eligible administrator')}</option>{(course.reviewers||[]).map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
@@ -246,7 +252,8 @@ export default function HubStudioEditor({ course, flushRef, onExit, onReload, on
     </div>}
     {course.draftStatus==='pending_review'&&course.canApprove&&<div className="hub-studio-publish">
       <HubStudioAudienceSummary audience={course.audience}/>
-      <label>{t('Feedback for the author')}<textarea value={note} onChange={event=>setNote(event.target.value)} maxLength={2000}/></label>
+      <label>{t('Feedback for the author')}<textarea aria-describedby={feedbackHintId} value={note} onChange={event=>setNote(event.target.value)} maxLength={2000}/></label>
+      <p id={feedbackHintId}>{t('Feedback is required to request changes.')}</p>
       <button type="button" className="hub-primary-button" disabled={busy} onClick={()=>transition('approve')}>{t('Approve and publish')}</button>
       <button type="button" className="hub-secondary-button" disabled={busy||!note.trim()} onClick={()=>transition('changes')}>{t('Request changes')}</button>
     </div>}

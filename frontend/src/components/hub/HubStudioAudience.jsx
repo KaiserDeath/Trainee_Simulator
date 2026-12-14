@@ -36,7 +36,7 @@ export default function HubStudioAudience({ value, onChange, assignOnly = false,
       {options.error && <p role="alert">{t('Audience options could not be loaded.')} <button type="button" onClick={options.refresh}>{t('Retry')}</button></p>}
       <div className="hub-studio-recipient-list">
         {[[options.data?.people, 'learnerIds', 'People'], [options.data?.cohorts, 'cohortIds', 'Groups']].map(([items, key, label]) => <div key={key}>
-          <h4>{t(label)}</h4>
+          <h3>{t(label)}</h3>
           {(items || []).map(item => <button type="button" key={item.id} className="hub-secondary-button" aria-pressed={value[key].includes(item.id)} onClick={() => toggle(key, item.id)}>{item.label}</button>)}
         </div>)}
       </div>

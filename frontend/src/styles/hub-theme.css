@@ -530,7 +530,7 @@
 .hub-studio :is(.hub-studio-tabs,.hub-studio-outline,.hub-studio-audience) button[aria-pressed="true"] { background: #e3f4ed; border-color: #007a5e; color: #005642; }
 .hub-studio [aria-pressed]:focus-visible { outline: 2px solid #007a5e; outline-offset: 3px; }
 .hub-studio-reorder { display: flex; gap: .3rem; }
-.hub-studio :is(.hub-studio-checkbox) { display: flex; align-items: center; }
+.hub-studio label.hub-studio-checkbox { display: flex; align-items: center; }
 .hub-studio-audience { display: grid; gap: .65rem; border: 0; margin: 0; padding: 0; }
 .hub-studio-recipient-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8rem; }
 .hub-studio-recipient-list button { margin: 0 .3rem .3rem 0; }
