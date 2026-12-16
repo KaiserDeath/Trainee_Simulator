@@ -65,6 +65,44 @@ test('trainer creates, autosaves and submits from the course workspace',async({p
   await expect.poll(()=>catalogReads).toBeGreaterThan(before);
 });
 
+test('Studio keeps the assignment outcome visible and distinguishes a retry with zero new assignments', async ({page}) => {
+  const course = { ...coverCourse, coverAssetId:null, liveNumber:1 };
+  let submissions = 0;
+  await page.route('**/api/hub/**', route => {
+    const path = new URL(route.request().url()).pathname.replace('/api/hub','');
+    if (path === '/context') return route.fulfill({json:{subject:{id:'studio-trainer',roles:['TRAINER']}}});
+    if (path === '/trainer/postulantes' || path === '/staff/postulantes') return route.fulfill({json:{postulantes:[]}});
+    if (path === '/workspace/catalog') return route.fulfill({json:{courses:[],modules:[],activities:[]}});
+    if (path === '/auth/csrf') return route.fulfill({json:{csrfToken:'studio-test'}});
+    if (path === '/studio/audience') return route.fulfill({json:{people:[learner],cohorts:[]}});
+    if (path === '/studio/audience/preview') return route.fulfill({json:{count:1}});
+    if (path === '/studio/courses') return route.fulfill({json:{enabled:true,courses:[course]}});
+    if (path === `/studio/courses/${course.id}`) {
+      expect(route.request().postDataJSON().audience.learnerIds).toEqual([learner.id]);
+      submissions++;
+      if (submissions === 1) return route.fulfill({status:503,json:{error:{message:'Course Studio data is temporarily unavailable.'}}});
+      return route.fulfill({json:{assigned:submissions === 2 ? 1 : 0}});
+    }
+    return route.fulfill({json:{}});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/hub#hub-curriculum');
+  const open = page.getByRole('button',{name:'Assign',exact:true});
+  const dialog = page.getByRole('dialog');
+  const assign = dialog.getByRole('button',{name:'Assign course',exact:true});
+  await open.click();
+  await dialog.getByRole('button',{name:learner.label}).click();
+  await assign.click();
+  await expect(dialog.getByRole('alert')).toBeFocused();
+  await assign.click();
+  await expect(dialog.getByRole('status')).toHaveText('1 new assignment');
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  await open.click();
+  await dialog.getByRole('button',{name:learner.label}).click();
+  await assign.click();
+  await expect(dialog.getByRole('heading',{name:'No new assignments',exact:true})).toBeFocused();
+});
+
 test('HR opens one recovery dialog from a learner record',async({page})=>{
   const id='cd7674cc-f016-4806-9f2d-cb4724714810';
   const account={id,username:'Alearner',displayName:'Alex Learner',status:'active',canResetPassword:true,enrolments:[]};

@@ -99,6 +99,16 @@ export function createHubAdministrationService({ client, trainerVisibilityResolv
     return result.data;
   }
 
+  async function confirmExistingEnrolment(learnerIdentityId, courseId) {
+    const result = await client.from('hub_enrolments').select('status')
+      .eq('identity_id', learnerIdentityId).eq('course_id', courseId).maybeSingle();
+    if (result.error || !result.data) throw dbError(result.error);
+    if (result.data.status === 'withdrawn') {
+      throw new HubError(409, 'HUB_COURSE_ENROLMENT_WITHDRAWN', 'This enrolment was withdrawn. Contact your training administrator.');
+    }
+    return { identity_id: learnerIdentityId, course_id: courseId, existing: true };
+  }
+
   return Object.freeze({
     async listCourses() {
       const result = await client
@@ -141,7 +151,10 @@ export function createHubAdministrationService({ client, trainerVisibilityResolv
       const learnerIdentityId = requireUuid(learnerIdentityIdValue, 'learnerIdentityId');
       const courseId = requireUuid(courseIdValue, 'courseId');
       if (await isScopedAssignmentAvailable?.()) {
-        return rpc('hub_assign_supported_course', { p_subject: identity.subjectId, p_target: learnerIdentityId, p_course: courseId });
+        const enrolment = await rpc('hub_assign_supported_course', { p_subject: identity.subjectId, p_target: learnerIdentityId, p_course: courseId });
+        if (enrolment?.existing) return confirmExistingEnrolment(learnerIdentityId, courseId);
+        if (!enrolment?.id) throw dbError();
+        return enrolment;
       }
       const actor = await actorRecord(identity);
       if (!await trainerVisibilityResolver.canViewLearner({ actor, identity, learnerIdentityId, client })) {
@@ -156,7 +169,7 @@ export function createHubAdministrationService({ client, trainerVisibilityResolv
         status: 'assigned',
       }, { onConflict: 'identity_id,course_id', ignoreDuplicates: true }).select('*').maybeSingle();
       if (result.error) throw dbError(result.error);
-      return result.data || { identity_id: learnerIdentityId, course_id: courseId, existing: true };
+      return result.data || confirmExistingEnrolment(learnerIdentityId, courseId);
     },
 
     createContentVersion(identity, body) {

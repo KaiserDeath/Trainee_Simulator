@@ -50,6 +50,7 @@
 .work-dialog .work-dialog-description p { margin: 8px 0 0; }
 .work-dialog .work-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--work-line); }
 .work-dialog .work-dialog-error { padding: 10px 12px; margin: 12px 0 0; border-radius: 8px; color: var(--work-red); background: var(--work-red-soft); }
+.work-dialog .work-dialog-feedback { padding: 10px 12px; margin: 12px 0 0; border-radius: 8px; color: var(--dialog-accent); background: var(--dialog-tint); overflow-wrap: anywhere; }
 .work-dialog-field { display: grid; gap: 6px; font-size: .9rem; font-weight: 650; }
 .work-dialog-field :is(input, select) { min-width: 0; width: 100%; padding: 10px 12px; min-height: 44px; border: 1px solid var(--work-control); border-radius: 8px; color: var(--work-ink); background: var(--work-surface); font: 400 .95rem/1.5 var(--work-font); }
 .work-dialog-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; }

@@ -539,17 +539,18 @@ try {
   assert.equal(assessmentReport.status, 200, JSON.stringify(assessmentReport.body));
 
   const course = expectData(await supabase.from('hub_courses').select('id').eq('stable_code', 'trez-operator-foundations').single(), 'read course');
-  const trainerGrant = await request(`/admin/trainers/${trainer.identity.id}/postulantes/${trainee.identity.id}`, {
-    jar: adminA.jar, csrf: adminA.csrf, method: 'PUT', body: {},
-  });
-  assert.equal(trainerGrant.status, 200, JSON.stringify(trainerGrant.body));
-  const enrolment = await request(`/trainer/postulantes/${trainee.identity.id}/enrolments`, {
+  const assignCourse = () => request(`/trainer/postulantes/${trainee.identity.id}/enrolments`, {
     jar: trainer.session.jar,
     csrf: trainer.session.csrf,
     method: 'POST',
     body: { courseId: course.id },
   });
+  const enrolment = await assignCourse();
   assert.equal(enrolment.status, 201, JSON.stringify(enrolment.body));
+  assert.equal(enrolment.body.enrolment.assigned_by_identity_id, trainer.identity.id);
+  const duplicate = await assignCourse();
+  assert.equal(duplicate.status, 201, JSON.stringify(duplicate.body));
+  assert.equal(duplicate.body.enrolment.existing, true);
 
   const cohortBody={title:`Auth cohort ${runId}`,courseId:course.id,dueOn:'2026-12-15',learnerIds:[trainee.identity.id],expectedRevision:0,idempotencyKey:`cohort-${runId}`};
   assert.equal((await request('/cohorts')).status,401);
@@ -570,6 +571,7 @@ try {
   const path = await request('/learning-path', { jar: trainee.session.jar });
   assert.equal(path.status, 200);
   assert.equal(path.body.enrolments.length, 1);
+  assert.equal(path.body.enrolments[0].id, enrolment.body.enrolment.id);
   const firstModule = path.body.enrolments[0].modules[0];
   const legacyPointer = {kind:'module', courseId:course.id, moduleId:firstModule.id, activityId:firstModule.activities[0].id};
   const resume = () => request('/learning-resume', {jar:trainee.session.jar});
