@@ -75,7 +75,7 @@ export default function HubEvaluationRuntime({attemptId,onReturn}){
     <p role="status" aria-live="polite" aria-atomic="true" id="hub-assessment-time-notice">{t(timeNotice)}</p>
     {!view&&!notice&&<p role="status">{t("Opening assigned assessment…")}</p>}
     {view?.status==='in_progress'&&<>
-      <HubProgressBar label="Attempt progress" percentage={stepProgressPercentage(
+      <HubProgressBar label={t("Attempt progress")} percentage={stepProgressPercentage(
         (view.completedActions ?? 0) + Number(view.theorySubmitted === true),
         (view.totalActions ?? 0) + 1
       )} />

@@ -1,3 +1,4 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import { useState, useEffect, useCallback } from 'react';
 import { getCustomers, getCustomerHistory } from '../../api/client';
 
@@ -13,17 +14,18 @@ function isPending(item) {
 }
 
 function OperationBadge({ type, amount }) {
+  const { t } = useHubLocale();
   const isAdd = type === 'ADD CREDITS' || type === 'ADD_CREDITS';
   const isWithdraw = type === 'WITHDRAW CREDITS' || type === 'WITHDRAW_CREDITS';
   if (isAdd) return (
     <div className="inline-flex flex-col items-center rounded-lg bg-purple-100 px-3 py-1 min-w-25">
-      <span className="text-[10px] font-bold uppercase text-purple-700 tracking-wide">Add Credits</span>
+      <span className="text-[10px] font-bold uppercase text-purple-700 tracking-wide">{t("Add Credits")}</span>
       <span className="text-base font-bold text-purple-700">{amount ?? '—'}</span>
     </div>
   );
   if (isWithdraw) return (
     <div className="inline-flex flex-col items-center rounded-lg bg-orange-100 px-3 py-1 min-w-25">
-      <span className="text-[10px] font-bold uppercase text-orange-700 tracking-wide">Withdraw Credits</span>
+      <span className="text-[10px] font-bold uppercase text-orange-700 tracking-wide">{t("Withdraw Credits")}</span>
       <span className="text-base font-bold text-orange-700">{amount ?? '—'}</span>
     </div>
   );
@@ -36,6 +38,7 @@ function OperationBadge({ type, amount }) {
 }
 
 function StatusBadge({ status }) {
+  const { t } = useHubLocale();
   const s = (status || '').toUpperCase();
   const map = {
     APPROVED: 'bg-green-100 text-green-700 border-green-300',
@@ -47,7 +50,7 @@ function StatusBadge({ status }) {
   const icon = s === 'APPROVED' ? '✓' : s === 'CANCELLED' ? '✕' : s === 'PENDING' ? '⏱' : '';
   return (
     <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${cls}`}>
-      {icon && <span>{icon}</span>}{status || '—'}
+      {icon && <span>{icon}</span>}{t(status || '—')}
     </span>
   );
 }
@@ -75,6 +78,7 @@ function Pagination({ page, totalPages, onChange }) {
 // ─── History View (full page, not modal) ─────────────────────────────────────
 
 function HistoryView({ customer, session, onBack }) {
+  const { t } = useHubLocale();
   const [activeTab, setActiveTab] = useState('Movements');
   const [history, setHistory] = useState(null);
   const [page, setPage] = useState(1);
@@ -100,7 +104,7 @@ function HistoryView({ customer, session, onBack }) {
           onClick={onBack}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition shadow-sm"
         >
-          ← Back
+          {t("← Back")}
         </button>
       </div>
 
@@ -129,28 +133,28 @@ function HistoryView({ customer, session, onBack }) {
           {/* Header row */}
           <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
             <p className="text-sm font-medium text-slate-600">
-              Movements of <span className="font-bold text-slate-800">{customer.username}</span>
+              {t("Movements of")} <span className="font-bold text-slate-800">{customer.username}</span>
             </p>
             <Pagination page={page} totalPages={totalPages} onChange={setPage} />
           </div>
 
           {/* Table */}
           {history === null ? (
-            <div className="py-16 text-center text-slate-400 text-sm">Loading history...</div>
+            <div className="py-16 text-center text-slate-400 text-sm">{t("Loading history...")}</div>
           ) : history.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 text-sm">No movement history found.</div>
+            <div className="py-16 text-center text-slate-400 text-sm">{t("No movement history found.")}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-900 text-white">
                   <tr>
-                    <th className="px-4 py-3 font-medium">Operation code</th>
-                    <th className="px-4 py-3 font-medium">Player</th>
-                    <th className="px-4 py-3 font-medium">Game</th>
-                    <th className="px-4 py-3 font-medium">Operation</th>
-                    <th className="px-4 py-3 font-medium">Date</th>
-                    <th className="px-4 py-3 font-medium">Manager</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
+                    <th className="px-4 py-3 font-medium">{t("Operation code")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Player")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Game")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Operation")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Date")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Manager")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Status")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -163,7 +167,7 @@ function HistoryView({ customer, session, onBack }) {
                         <div className="flex items-center gap-2">
                           <span className="text-slate-400">👤</span>
                           <div>
-                            <p className="text-xs text-slate-600">ID: {item.game_username || item.mobile_id || '—'}</p>
+                            <p className="text-xs text-slate-600">{t("ID:")} {item.game_username || item.mobile_id || '—'}</p>
                             <p className="text-xs text-slate-400">{customer.email}</p>
                           </div>
                         </div>
@@ -173,10 +177,10 @@ function HistoryView({ customer, session, onBack }) {
                         <OperationBadge type={item.type} amount={item.amount} />
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-500">
-                        <div><span className="font-medium text-slate-400">R: </span>{formatDate(item.created_at || item.requested_at)}</div>
-                        <div><span className="font-medium text-slate-400">A: </span>{isPending(item) ? '—' : formatDate(item.processed_at || item.approved_at || item.created_at)}</div>
+                        <div><span className="font-medium text-slate-400">{t("R:")} </span>{formatDate(item.created_at || item.requested_at)}</div>
+                        <div><span className="font-medium text-slate-400">{t("A:")} </span>{isPending(item) ? '—' : formatDate(item.processed_at || item.approved_at || item.created_at)}</div>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{item.processed_by || item.manager || 'Bot'}</td>
+                      <td className="px-4 py-3 text-slate-600">{item.processed_by || item.manager || t("Bot")}</td>
                       <td className="px-4 py-3"><StatusBadge status={item.status || 'APPROVED'} /></td>
                     </tr>
                   ))}
@@ -191,7 +195,7 @@ function HistoryView({ customer, session, onBack }) {
       {(activeTab === 'Transactions' || activeTab === 'Transfers') && (
         <div className="rounded-2xl bg-white shadow overflow-hidden">
           <div className="py-20 text-center text-slate-400 text-sm">
-            No data available.
+            {t("No data available.")}
           </div>
         </div>
       )}
@@ -202,6 +206,7 @@ function HistoryView({ customer, session, onBack }) {
 // ─── Games Modal ─────────────────────────────────────────────────────────────
 
 function GamesModal({ customer, onClose }) {
+  const { t } = useHubLocale();
   const accounts = customer.game_accounts || [];
   const gameStyle = {
     'Orion Stars': 'bg-indigo-50 border-indigo-200',
@@ -213,24 +218,24 @@ function GamesModal({ customer, onClose }) {
       <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-800">Game Accounts</h2>
+            <h2 className="text-lg font-bold text-slate-800">{t("Game Accounts")}</h2>
             <p className="text-sm text-slate-500">{customer.username} — {customer.email}</p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
         </div>
         <div className="p-6 space-y-3">
           {accounts.length === 0 ? (
-            <p className="text-center text-slate-400 py-8 text-sm">No game accounts found.</p>
+            <p className="text-center text-slate-400 py-8 text-sm">{t("No game accounts found.")}</p>
           ) : accounts.map(acc => (
             <div key={acc.id} className={`rounded-xl border p-4 ${gameStyle[acc.game] || 'bg-slate-50 border-slate-200'}`}>
               <div className="flex items-center justify-between">
                 <div>
                   <p className="font-semibold text-slate-800">{acc.game}</p>
-                  <p className="text-sm text-slate-500 mt-0.5">ID: <span className="font-mono">{acc.game_username || acc.mobile_id || '—'}</span></p>
-                  {acc.kiosk && <p className="text-xs text-slate-400 mt-0.5">Kiosk: {acc.kiosk}</p>}
+                  <p className="text-sm text-slate-500 mt-0.5">{t("ID:")} <span className="font-mono">{acc.game_username || acc.mobile_id || '—'}</span></p>
+                  {acc.kiosk && <p className="text-xs text-slate-400 mt-0.5">{t("Kiosk:")} {acc.kiosk}</p>}
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-slate-400">Balance</p>
+                  <p className="text-xs text-slate-400">{t("Balance")}</p>
                   <p className="text-xl font-bold text-slate-800">${Number(acc.balance || 0).toFixed(2)}</p>
                 </div>
               </div>
@@ -245,6 +250,7 @@ function GamesModal({ customer, onClose }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function CustomerPanel({ session }) {
+  const { t } = useHubLocale();
   const [searchType, setSearchType] = useState('All');
   const [query, setQuery] = useState('');
   const [customers, setCustomers] = useState([]);
@@ -295,7 +301,7 @@ export default function CustomerPanel({ session }) {
     <div className="space-y-5">
       {/* Search bar */}
       <div className="rounded-2xl bg-white shadow p-6">
-        <p className="text-sm font-medium text-slate-600 mb-3">Select type:</p>
+        <p className="text-sm font-medium text-slate-600 mb-3">{t("Select type:")}</p>
         <div className="flex items-center gap-3">
           {/* Type dropdown */}
           <select
@@ -306,9 +312,9 @@ export default function CustomerPanel({ session }) {
             }}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white outline-none focus:border-blue-500 min-w-37.5"
           >
-            <option value="All">All</option>
-            <option value="Username">Username</option>
-            <option value="Email">Email</option>
+            <option value="All">{t("All")}</option>
+            <option value="Username">{t("Username")}</option>
+            <option value="Email">{t("Email")}</option>
           </select>
 
           {/* Input — only shown when a specific type is selected */}
@@ -317,7 +323,7 @@ export default function CustomerPanel({ session }) {
               value={query}
               onChange={e => setQuery(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleSearch()}
-              placeholder="Write here"
+              placeholder={t("Write here")}
               className="w-full max-w-md rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500"            />
           )}
 
@@ -327,7 +333,7 @@ export default function CustomerPanel({ session }) {
             disabled={loading || (needsInput && !query.trim())}
             className="rounded-lg bg-slate-700 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-600 disabled:opacity-50 transition"
           >
-            {loading ? 'Searching...' : 'Search'}
+            {loading ? t("Searching...") : t("Search")}
           </button>
         </div>
       </div>
@@ -337,26 +343,26 @@ export default function CustomerPanel({ session }) {
         <div className="rounded-2xl bg-white shadow overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100">
             <p className="text-sm text-slate-600">
-              Total customers found: <span className="font-semibold text-slate-800">{customers.length}</span>
+              {t("Total customers found:")} <span className="font-semibold text-slate-800">{customers.length}</span>
             </p>
           </div>
 
           {loading ? (
-            <div className="py-16 text-center text-slate-400 text-sm">Searching...</div>
+            <div className="py-16 text-center text-slate-400 text-sm">{t("Searching...")}</div>
           ) : customers.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 text-sm">No customers found.</div>
+            <div className="py-16 text-center text-slate-400 text-sm">{t("No customers found.")}</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="bg-slate-900 text-white">
                   <tr>
-                    <th className="px-4 py-3 font-medium">Username</th>
-                    <th className="px-4 py-3 font-medium">Name</th>
-                    <th className="px-4 py-3 font-medium">Last name</th>
-                    <th className="px-4 py-3 font-medium">Amount</th>
-                    <th className="px-4 py-3 font-medium">History</th>
-                    <th className="px-4 py-3 font-medium">Games</th>
-                    <th className="px-4 py-3 font-medium">Email</th>
+                    <th className="px-4 py-3 font-medium">{t("Username")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Name")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Last name")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Amount")}</th>
+                    <th className="px-4 py-3 font-medium">{t("History")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Games")}</th>
+                    <th className="px-4 py-3 font-medium">{t("Email")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -376,7 +382,7 @@ export default function CustomerPanel({ session }) {
                           onClick={() => setHistoryCustomer(c)}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-600 transition"
                         >
-                          🕐 See History
+                          {t("🕐 See History")}
                         </button>
                       </td>
                       <td className="px-4 py-3">
@@ -384,7 +390,7 @@ export default function CustomerPanel({ session }) {
                           onClick={() => setGamesCustomer(c)}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 transition"
                         >
-                          🎮 See Games
+                          {t("🎮 See Games")}
                         </button>
                       </td>
                       <td className="px-4 py-3 text-slate-500">{c.email}</td>

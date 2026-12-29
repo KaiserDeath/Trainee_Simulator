@@ -55,10 +55,10 @@ try{
    phase='wait for deployed private display companions';let learning;
    for(let attempt=0;attempt<40;attempt++){
     const response=await context.request.get(`${origin}/api/hub/learning-path`);if(response.ok())learning=await response.json();
-    if(learning?.displayTranslations?.revision==='2026-11-04.1')break;
+    if(learning?.displayTranslations?.revision==='2026-12-10.1')break;
     await new Promise(resolve=>setTimeout(resolve,5000));
    }
-   assert.equal(learning?.displayTranslations?.revision,'2026-11-04.1','Deployed backend did not provide the new companion pack');
+   assert.equal(learning?.displayTranslations?.revision,'2026-12-10.1','Deployed backend did not provide the new companion pack');
    const {displayTranslations,...canonical}=learning;report.learningPayloadBytes={canonical:Buffer.byteLength(JSON.stringify(canonical)),withTranslations:Buffer.byteLength(JSON.stringify(learning))};
    assert.ok(!JSON.stringify(displayTranslations).includes('What must be verified before changing customer credits?'));
    await page.reload();await page.getByRole('button',{name:'Cerrar sesión',exact:true}).waitFor();

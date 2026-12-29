@@ -131,7 +131,7 @@ export function createHubAccountService({ authClientFactory, serviceClient, auth
       }));
     },
 
-    async createAccount({ firstName: firstNameValue, surname: surnameValue, roles: roleValues, preferredLocale, newHire = false }) {
+    async createAccount({ firstName: firstNameValue, surname: surnameValue, roles: roleValues, preferredLocale, newHire = false }, { trainerId } = {}) {
       const firstName = normalizePersonName(firstNameValue, 'First name');
       const surname = normalizePersonName(surnameValue, 'Surname');
       const roles = normalizeRoles(roleValues);
@@ -188,6 +188,14 @@ export function createHubAccountService({ authClientFactory, serviceClient, auth
         if (emailUpdate.error) throw emailUpdate.error;
         const assignments = await serviceClient.from('hub_role_assignments').insert(roleResult.data.map((role) => ({ identity_id: identity.id, role_id: role.id })));
         if (assignments.error) throw assignments.error;
+        if (trainerId) {
+          const link = await serviceClient.from('hub_trainer_learner_assignments').insert({
+            trainer_identity_id: trainerId,
+            learner_identity_id: identity.id,
+            assigned_by_identity_id: trainerId,
+          });
+          if (link.error) throw link.error;
+        }
         if (newHire === true && roles.includes('postulante')) {
           const activation = await serviceClient.from('hub_identities').update({ studio_new_hire: true }).eq('id',identity.id);
           if (activation.error) throw activation.error;
@@ -205,6 +213,12 @@ export function createHubAccountService({ authClientFactory, serviceClient, auth
         };
       } catch (error) {
         if (identityId) {
+          if (trainerId) {
+            try {
+              await serviceClient.from('hub_trainer_learner_assignments').delete()
+                .eq('trainer_identity_id', trainerId).eq('learner_identity_id', identityId);
+            } catch {}
+          }
           try {
             await serviceClient.from('hub_role_assignments').delete().eq('identity_id', identityId);
           } catch {}
@@ -218,8 +232,16 @@ export function createHubAccountService({ authClientFactory, serviceClient, auth
       }
     },
 
-    async createPostulante({ firstName, surname, newHire }) {
-      return this.createAccount({ firstName, surname, newHire, roles: ['postulante'], preferredLocale: 'en' });
+    async createPostulante({ firstName, surname, newHire }, actor) {
+      let trainerId;
+      if (actor?.roles.includes('TRAINER')) {
+        const trainer = await serviceClient.from('hub_identities').select('id')
+          .eq('external_subject_reference', actor.subjectId).eq('status', 'active').maybeSingle();
+        if (trainer.error) throw persistenceError();
+        if (!trainer.data) throw new HubError(403, 'HUB_IDENTITY_NOT_PROVISIONED', 'The Hub identity is not active.');
+        trainerId = trainer.data.id;
+      }
+      return this.createAccount({ firstName, surname, newHire, roles: ['postulante'], preferredLocale: 'en' }, { trainerId });
     },
 
     async listPostulantes() {

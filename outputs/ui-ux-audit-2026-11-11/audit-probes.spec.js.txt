@@ -1,0 +1,61 @@
+import {test,expect} from '@playwright/test';
+const json=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+const learner={id:'learner-1',username:'Alearner',displayName:'Ada Learner',status:'active',roles:['POSTULANTE'],enrolments:[]};
+async function fixture(page,role='TRAINER'){
+ const calls=[];
+ await page.route('**/api/hub/**',route=>{const url=new URL(route.request().url()),path=url.pathname;calls.push(path+url.search);
+ if(path.endsWith('/context'))return json(route,{subject:{id:'actor',displayName:'Staff member',roles:[role]}});
+ if(path.endsWith('/csrf'))return json(route,{csrfToken:'fixture'});
+ if(path.endsWith('/learning-path'))return json(route,{enrolments:[]});
+ if(path.endsWith('/scored-evaluations'))return json(route,{evaluations:[{id:'eval',title:'Checkpoint',attempts:[{id:'attempt',attempt_in_set:1,status:'scored',score:100}]}]});
+ if(path.endsWith('/trainer/postulantes/learner-1'))return json(route,{postulante:learner});
+ if(path.endsWith('/staff/postulantes')||path.endsWith('/trainer/postulantes'))return json(route,{postulantes:url.searchParams.get('search')==='missing'?[]:[learner],page:{total:url.searchParams.get('search')==='missing'?0:1,nextCursor:null,retrievedAt:'2026-11-08T12:00:00Z'}});
+ if(path.endsWith('/staff/courses'))return json(route,{courses:[]});
+ if(path.endsWith('/assessment/settings'))return json(route,{settings:{operation_types:[]}});
+ if(path.endsWith('/assessment/report'))return json(route,{attempts:[],statistics:{}});
+ if(path.endsWith('/notes'))return json(route,{notes:[],nextCursor:null});
+ if(path.endsWith('/evidence'))return json(route,{attempts:[]});
+ return json(route,{});
+ });return calls;
+}
+
+import AxeBuilder from '@axe-core/playwright';
+import fs from 'node:fs';
+const out='../outputs/ui-ux-audit-2026-11-11/';
+test('audit browser back and rendered states',async({page})=>{
+ await fixture(page);await page.goto('/hub#hub-management');
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.getByRole('button',{name:'Ada Learner',exact:true})).toBeVisible();
+ await page.screenshot({path:out+'directory-mobile.png',fullPage:true});
+ await page.getByRole('button',{name:'Ada Learner',exact:true}).click();
+ await page.getByRole('link',{name:'Coaching',exact:true}).last().click();
+ await page.getByLabel('Coaching note').fill('UNSAVED AUDIT DRAFT');
+ let dialogs=0;page.on('dialog',async d=>{dialogs++;await d.dismiss();});
+ await page.goBack();await page.goBack();
+ await expect(page.getByRole('button',{name:'Ada Learner',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Ada Learner',exact:true}).click();
+ await page.getByRole('link',{name:'Coaching',exact:true}).last().click();
+ const draftAfterBack=await page.getByLabel('Coaching note').inputValue();
+ const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+ await page.getByRole('link',{name:'Evaluations',exact:true}).last().click();
+ await page.screenshot({path:out+'empty-evaluations.png',fullPage:true});
+ const emptyDetail=await page.locator('.hub-learner-detail').innerText();
+ fs.writeFileSync(out+'trainer-observations.json',JSON.stringify({dialogs,draftAfterBack,emptyDetail,axe:axe.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)}))},null,2));
+});
+test('audit empty learner results',async({page})=>{
+ await fixture(page,'POSTULANTE');await page.route('**/api/hub/scored-evaluations',r=>json(r,{evaluations:[]}));await page.goto('/hub#/results');
+ await expect(page.getByRole('heading',{name:'My results'})).toBeVisible();await expect(page.getByText('Loading…',{exact:true})).toHaveCount(0);
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:out+'results-empty-mobile.png',fullPage:true});
+ const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa','wcag22aa']).analyze();
+ fs.writeFileSync(out+'learner-observations.json',JSON.stringify({text:await page.locator('main').innerText(),axe:axe.violations.map(v=>({id:v.id,impact:v.impact}))},null,2));
+});
+test('audit coaching retry and result refresh feedback',async({page})=>{
+ await fixture(page);let reads=0;
+ await page.route('**/api/hub/**/notes',r=>{reads++;return json(r,{error:{message:'Temporary outage'}},503);});
+ await page.goto('/hub#hub-detail/learner-1/coaching');
+ await expect(page.getByText('Could not load or save. Please retry.',{exact:true})).toBeVisible();
+ const before=reads;await page.getByRole('button',{name:'Update snapshot',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Ada Learner'})).toBeVisible();
+ await page.waitForTimeout(300);
+ fs.writeFileSync(out+'retry-observations.json',JSON.stringify({notesReadsBeforeUpdate:before,notesReadsAfterUpdate:reads,errorStillVisible:await page.getByText('Could not load or save. Please retry.',{exact:true}).isVisible()},null,2));
+});

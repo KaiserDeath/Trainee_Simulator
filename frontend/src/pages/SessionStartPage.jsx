@@ -1,7 +1,8 @@
+import { useHubLocale } from "../i18n/HubLocaleContext";
 import { useState, useEffect } from "react";
 import client, { getSimulatorSettings } from "../api/client";
-import { useHubLocale } from '../i18n/HubLocaleContext';
 import '../styles/workspace.css';
+import '../styles/simulator-shell.css';
 
 // `identity` is the signed-in Hub account. The server records that account's name
 // on the session, so only the identity-free prototype asks for one.

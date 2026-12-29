@@ -9,10 +9,10 @@ const GoldenDragonPanel = lazy(() => import('./components/games/GoldenDragonPane
 const VblinkPanel = lazy(() => import('./components/games/VblinkPanel'));
 const HubPage = lazy(() => import('./pages/HubPage'));
 import SimulatorIdentityBoundary from './components/hub/SimulatorIdentityBoundary';
-
+import { HubLocaleProvider, HubLanguageSwitch } from './i18n/HubLanguageProvider';
 import { useHubLocale } from './i18n/HubLocaleContext';
+
 import { SESSION_KEY } from './domain/simulatorSession';
-import './styles/simulator-shell.css';
 
 const AUTH_REQUIRED = import.meta.env.PROD || import.meta.env.VITE_TREZ_AUTH_REQUIRED === 'true';
 const HUB_AVAILABLE = AUTH_REQUIRED || import.meta.env.VITE_TREZ_HUB_ENABLED === 'true';
@@ -48,6 +48,7 @@ function getDocumentTitle(path) {
 }
 
 function SimulatorApp({ identity }) {
+  const {t}=useHubLocale();
   // ⚡ Keep track of the path in a state variable so React re-renders when it shifts
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
   const hubEnabled = import.meta.env.VITE_TREZ_HUB_ENABLED === 'true';
@@ -64,8 +65,8 @@ function SimulatorApp({ identity }) {
   });
 
   useEffect(() => {
-    document.title = getDocumentTitle(currentPath);
-  }, [currentPath]);
+    document.title = t(getDocumentTitle(currentPath));
+  }, [currentPath,t]);
 
   // Listen to popstate events (when browser back/forward buttons or pushState triggers occur)
   useEffect(() => {
@@ -116,13 +117,13 @@ function SimulatorApp({ identity }) {
 
   if (isHubRoute) return <HubPage />;
 
-  if (gameMatch) return <OrionStarsPanel session={session} sessionId={gameMatch[1]} />;
-  if (goldenDragonMatch) return <GoldenDragonPanel session={session} sessionId={goldenDragonMatch[1]} />;
-  if (vblinkMatch) return <VblinkPanel session={session} sessionId={vblinkMatch[1]} />;
+  if (gameMatch) return <SimulatorWorkspace><OrionStarsPanel session={session} sessionId={gameMatch[1]} /></SimulatorWorkspace>;
+  if (goldenDragonMatch) return <SimulatorWorkspace><GoldenDragonPanel session={session} sessionId={goldenDragonMatch[1]} /></SimulatorWorkspace>;
+  if (vblinkMatch) return <SimulatorWorkspace><VblinkPanel session={session} sessionId={vblinkMatch[1]} /></SimulatorWorkspace>;
   
   // 🔒 Secure the trainer view utilizing your protection layer
   if (isTrainer) {
-    return <TrainerDashboard />;
+    return <SimulatorWorkspace><TrainerDashboard /></SimulatorWorkspace>;
   }
 
   if (!session) {
@@ -132,13 +133,13 @@ function SimulatorApp({ identity }) {
   return <SimulatorWorkspace hubHref="/hub#/practice" sessionActive><TraineeDashboard session={session} hubHref={HUB_AVAILABLE ? '/hub#/practice' : undefined} onSessionEnded={handleSessionEnded} /></SimulatorWorkspace>;
 }
 
-// Links the simulator back to the Hub. Game windows open in their own tab without it.
+// Game windows open in their own tab and keep only the language control.
 function SimulatorWorkspace({children,hubHref,sessionActive=false}){
   const {t}=useHubLocale();
-  if(!HUB_AVAILABLE)return children;
   return <div className="simulator-workspace">
-    <div className="simulator-toolbar">
-      <nav aria-label={t('Trez Training Hub')}><a href={hubHref}><ArrowLeft size={16} aria-hidden="true"/>{t('Back to Training Hub')}</a>{sessionActive&&<span>{t('Your session timer keeps running if you leave.')}</span>}</nav>
+    <div className="simulator-language-toolbar">
+      {HUB_AVAILABLE&&hubHref&&<nav aria-label={t('Trez Training Hub')}><a href={hubHref}><ArrowLeft size={16} aria-hidden="true"/>{t('Back to Training Hub')}</a>{sessionActive&&<span>{t('Your session timer keeps running if you leave.')}</span>}</nav>}
+      <HubLanguageSwitch/>
     </div>
     <div className="simulator-workspace-body">{children}</div>
   </div>;
@@ -156,6 +157,14 @@ function AppContent(){
 class ApplicationBoundary extends Component {
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
-  render(){return this.state.failed?<main className="hub-state-page"><h1>Workspace could not load</h1><p>Reload to get the latest application files. Saved progress remains on the server.</p><button type="button" onClick={()=>window.location.reload()}>Reload application</button></main>:this.props.children;}
+  render(){return this.state.failed?<ApplicationError/>:this.props.children;}
 }
-export default function App(){return <ApplicationBoundary><Suspense fallback={<main aria-busy="true"><p role="status">Loading…</p></main>}><AppContent/></Suspense></ApplicationBoundary>;}
+function ApplicationError(){
+  const {t}=useHubLocale();
+  return <main className="hub-state-page text-slate-100"><h1>{t('Workspace could not load')}</h1><p>{t('Reload to get the latest application files. Saved progress remains on the server.')}</p><button type="button" onClick={()=>window.location.reload()}>{t('Reload application')}</button></main>;
+}
+function ApplicationLoading(){
+  const {t}=useHubLocale();
+  return <main className="p-4 text-slate-100" aria-busy="true"><p role="status">{t('Loading…')}</p></main>;
+}
+export default function App(){return <HubLocaleProvider><ApplicationBoundary><Suspense fallback={<ApplicationLoading/>}><AppContent/></Suspense></ApplicationBoundary></HubLocaleProvider>;}

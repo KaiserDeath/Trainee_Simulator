@@ -72,7 +72,7 @@ test('Spanish login validation and server errors stay readable when the language
  await page.route('**/api/hub/**',route=>route.fulfill({status:401,json:{error:{message:'Invalid username or password.'}}}));
  await page.goto('/hub#/learn');await selectHubLanguage(page, 'Español');
  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();await expect(page.getByLabel('Usuario',{exact:true})).toBeFocused();
- expect(await page.getByLabel('Usuario',{exact:true}).evaluate(input=>input.validationMessage)).toBe('Complete este campo.');
+ expect(await page.getByLabel('Usuario',{exact:true}).evaluate(input=>input.validationMessage)).toBe('Completa este campo.');
  await page.getByLabel('Usuario',{exact:true}).fill('ExistingEmployee');await page.getByLabel('Contraseña',{exact:true}).fill('fixture-only');
  await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();await expect(page.getByRole('status')).toHaveText('El usuario o la contraseña son incorrectos.');
  await selectHubLanguage(page, 'English');await expect(page.getByLabel('Username',{exact:true})).toHaveValue('ExistingEmployee');await expect(page.getByRole('status')).toHaveText('Invalid username or password.');
@@ -94,7 +94,7 @@ test('assessment language switching preserves answer IDs, entered values and the
  await selectHubLanguage(page, 'English');await expect(page.getByRole('radio',{name:view.questions[0].choices[0].label,exact:true})).toBeChecked();expect(starts).toBe(opened);
  await selectHubLanguage(page, 'Español');await page.getByRole('button',{name:'Registrar respuestas teóricas',exact:true}).click();await expect(page.getByText('Respuestas teóricas registradas.',{exact:true})).toBeVisible();
  expect(writes[0].body.answers).toEqual({'verification-first':'safe-choice'});
- await page.getByRole('button',{name:'Registrar acción',exact:true}).click();await expect(page.getByRole('alert')).toHaveText('No se pudo registrar la acción. Reinténtela.');await expect(page.getByRole('alert')).toBeFocused();
+ await page.getByRole('button',{name:'Registrar acción',exact:true}).click();await expect(page.getByRole('alert')).toHaveText('No se pudo registrar la acción. Inténtalo de nuevo.');await expect(page.getByRole('alert')).toBeFocused();
  await expect(page.getByLabel('ID de juego',{exact:true})).toHaveValue('OS_Locale123');expect(writes[1].body.identifier).toBe('OS_Locale123');expect(writes[1].body.actionCode).toBe('CREATE_ACCOUNT');
  await selectHubLanguage(page, 'English');await expect(page.getByRole('alert')).toHaveText('The action could not be recorded. Retry this action.');
 });

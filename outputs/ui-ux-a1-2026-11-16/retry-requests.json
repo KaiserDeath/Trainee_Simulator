@@ -1,0 +1,10 @@
+{
+  "fixture": "synthetic empty coaching",
+  "notesReadsBefore": 1,
+  "notesReadsAfter": 2,
+  "evidenceReadsBefore": 1,
+  "evidenceReadsAfter": 2,
+  "writes": 0,
+  "retryResponseBodyBytes": 45,
+  "scope": "One deliberate retry; JSON body bytes only, excluding headers and transport. Not provider egress."
+}

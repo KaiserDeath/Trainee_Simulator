@@ -1,4 +1,5 @@
-﻿
+import { useHubLocale } from "../../i18n/HubLocaleContext";
+
 
 import { useSessionReport } from '../../hooks/useSessionReport';
 import {
@@ -8,12 +9,13 @@ import {
 import { formatDurationValue } from './dashboardFormatters';
 
 export default function SessionStatisticsView({ sessionId, refreshKey = 0 }) {
+  const { t } = useHubLocale();
   const { report, loading } = useSessionReport(sessionId, refreshKey);
 
   if (loading) {
     return (
       <div className="text-slate-500 animate-pulse mt-8">
-        Loading session statistics...
+        {t("Loading session statistics...")}
       </div>
     );
   }
@@ -21,7 +23,7 @@ export default function SessionStatisticsView({ sessionId, refreshKey = 0 }) {
   if (!report) {
     return (
       <div className="text-red-400 mt-8 bg-red-500/10 p-4 rounded-xl border border-red-500/20">
-        Failed to load session statistics.
+        {t("Failed to load session statistics.")}
       </div>
     );
   }
@@ -61,22 +63,22 @@ export default function SessionStatisticsView({ sessionId, refreshKey = 0 }) {
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
         <StatCard
           glyph="gauge"
-          title="Session Accuracy"
+          title={t("Session Accuracy")}
           value={`${accuracy.toFixed(1)}%`}
         />
         <StatCard
           glyph="pulse"
-          title="Completed"
+          title={t("Completed")}
           value={`${performance.completedOperations || 0} / ${performance.totalOperations || 0}`}
         />
         <StatCard
           glyph="clock"
-          title="Avg Handling"
+          title={t("Avg Handling")}
           value={formatDurationValue(averageHandlingSeconds)}
         />
         <StatCard
           glyph="layers"
-          title="Incorrect"
+          title={t("Incorrect")}
           value={performance.incorrectOperations || 0}
         />
       </section>
@@ -86,10 +88,10 @@ export default function SessionStatisticsView({ sessionId, refreshKey = 0 }) {
           <div className="mb-5 flex items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-semibold text-white">
-                Session Mix
+                {t("Session Mix")}
               </h3>
               <p className="text-sm text-slate-500">
-                Requests and movements in this session only.
+                {t("Requests and movements in this session only.")}
               </p>
             </div>
             <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-cyan-500/20 bg-cyan-500/10 text-cyan-300">
@@ -99,19 +101,19 @@ export default function SessionStatisticsView({ sessionId, refreshKey = 0 }) {
 
           <div className="space-y-4">
             <SessionRatioBar
-              label="Movements"
+              label={t("Movements")}
               value={movementTotal}
               total={performance.totalOperations || 0}
               barClass="bg-linear-to-r from-cyan-400 to-blue-400"
             />
             <SessionRatioBar
-              label="Requests"
+              label={t("Requests")}
               value={requestTotal}
               total={performance.totalOperations || 0}
               barClass="bg-linear-to-r from-violet-400 to-fuchsia-400"
             />
             <SessionRatioBar
-              label="Pending"
+              label={t("Pending")}
               value={performance.pendingOperations || 0}
               total={performance.totalOperations || 0}
               barClass="bg-linear-to-r from-amber-400 to-orange-400"
@@ -122,10 +124,10 @@ export default function SessionStatisticsView({ sessionId, refreshKey = 0 }) {
         <div className="xl:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
           <div className="mb-5">
             <h3 className="text-lg font-semibold text-white">
-              Operation Types
+              {t("Operation Types")}
             </h3>
             <p className="text-sm text-slate-500">
-              Counts, results, and handling time within this session.
+              {t("Counts, results, and handling time within this session.")}
             </p>
           </div>
           <SessionOperationTable rows={operationRows} />
@@ -135,10 +137,10 @@ export default function SessionStatisticsView({ sessionId, refreshKey = 0 }) {
       <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
         <div className="mb-5">
           <h3 className="text-lg font-semibold text-white">
-            Games In This Session
+            {t("Games In This Session")}
           </h3>
           <p className="text-sm text-slate-500">
-            Operation volume by game for the selected trainee session.
+            {t("Operation volume by game for the selected trainee session.")}
           </p>
         </div>
         <SessionDistributionGrid
@@ -150,10 +152,10 @@ export default function SessionStatisticsView({ sessionId, refreshKey = 0 }) {
       <section className="rounded-2xl border border-slate-800 bg-slate-900/50 p-6">
         <div className="mb-5">
           <h3 className="text-lg font-semibold text-white">
-            Type Distribution
+            {t("Type Distribution")}
           </h3>
           <p className="text-sm text-slate-500">
-            Relative volume for each operation type in this session.
+            {t("Relative volume for each operation type in this session.")}
           </p>
         </div>
         <SessionDistributionGrid
@@ -327,10 +329,11 @@ function SessionRatioBar({
 }
 
 function SessionOperationTable({ rows }) {
+  const { t } = useHubLocale();
   if (!rows.length) {
     return (
       <div className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-sm text-slate-500">
-        No operations recorded for this session.
+        {t("No operations recorded for this session.")}
       </div>
     );
   }
@@ -340,12 +343,12 @@ function SessionOperationTable({ rows }) {
       <table className="w-full text-left text-sm">
         <thead>
           <tr className="border-b border-slate-800 bg-slate-950/70 text-xs uppercase tracking-wider text-slate-400">
-            <th className="px-4 py-3 font-medium">Type</th>
-            <th className="px-4 py-3 text-right font-medium">Total</th>
-            <th className="px-4 py-3 text-right font-medium">Correct</th>
-            <th className="px-4 py-3 text-right font-medium">Incorrect</th>
-            <th className="px-4 py-3 text-right font-medium">Pending</th>
-            <th className="px-4 py-3 text-right font-medium">Avg Handling</th>
+            <th className="px-4 py-3 font-medium">{t("Type")}</th>
+            <th className="px-4 py-3 text-right font-medium">{t("Total")}</th>
+            <th className="px-4 py-3 text-right font-medium">{t("Correct")}</th>
+            <th className="px-4 py-3 text-right font-medium">{t("Incorrect")}</th>
+            <th className="px-4 py-3 text-right font-medium">{t("Pending")}</th>
+            <th className="px-4 py-3 text-right font-medium">{t("Avg Handling")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800/60 bg-slate-900/20">
@@ -355,7 +358,7 @@ function SessionOperationTable({ rows }) {
               className="hover:bg-slate-800/30"
             >
               <td className="px-4 py-3 font-medium text-slate-200">
-                {row.label}
+                {t(row.label)}
               </td>
               <td className="px-4 py-3 text-right font-mono text-slate-300">
                 {row.count}
@@ -384,10 +387,11 @@ function SessionDistributionGrid({
   rows,
   maxCount
 }) {
+  const { t } = useHubLocale();
   if (!rows.length) {
     return (
       <div className="rounded-xl border border-dashed border-slate-800 p-6 text-center text-sm text-slate-500">
-        No distribution data for this session.
+        {t("No distribution data for this session.")}
       </div>
     );
   }
@@ -408,10 +412,10 @@ function SessionDistributionGrid({
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <p className="font-semibold text-slate-100">
-                  {row.label}
+                  {t(row.label)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {row.count} operations
+                  {row.count} {t("operations")}
                 </p>
               </div>
               <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-cyan-500/20 bg-cyan-500/10 text-cyan-300">
@@ -428,13 +432,13 @@ function SessionDistributionGrid({
 
             <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-md border border-emerald-500/20 bg-emerald-500/10 py-2 text-emerald-200">
-                {row.correct} OK
+                {row.correct} {t("OK")}
               </div>
               <div className="rounded-md border border-red-500/20 bg-red-500/10 py-2 text-red-200">
-                {row.incorrect} Bad
+                {row.incorrect} {t("Bad")}
               </div>
               <div className="rounded-md border border-amber-500/20 bg-amber-500/10 py-2 text-amber-200">
-                {row.pending} Open
+                {row.pending} {t("Open")}
               </div>
             </div>
           </div>

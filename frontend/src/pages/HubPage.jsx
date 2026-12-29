@@ -9,7 +9,7 @@ import {hubText} from '../i18n/hubLocale';
 import {hubServerMessage} from '../i18n/hubLocale';
 import {hubMessage} from '../i18n/hubLocale';
 import {useHubLocale} from '../i18n/HubLocaleContext';
-import {HubLocaleProvider,HubLanguageSwitch} from '../i18n/HubLanguageProvider';
+import {HubLanguageSwitch} from '../i18n/HubLanguageProvider';
 import {hubValidationMessage} from '../i18n/hubLocale';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Activity, BookOpen, ChartNoAxesColumn, Gauge, MonitorPlay, SlidersHorizontal, ChevronDown, ClipboardCheck, GraduationCap, Images, LayoutGrid, Menu, MessagesSquare, Settings2, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
@@ -128,10 +128,9 @@ const workspaceIcons = {
   simulator: MonitorPlay, 'simulator-statistics': Gauge, 'simulator-settings': SlidersHorizontal,
 };
 
-export default function HubPage(){return <HubLocaleProvider><HubScreen/></HubLocaleProvider>;}
-
-function HubScreen() {
+export default function HubPage() {
   const {t,locale,setIdentity,contentTranslationUnavailable,contentTranslationIssues} = useHubLocale();
+  useEffect(()=>{document.title=t('Trez Training Hub');},[t]);
   const localizeValidity=event=>event.target.setCustomValidity?.(t(hubValidationMessage(event.target.validity)));
   const clearValidity=event=>event.target.setCustomValidity?.('');
   const [context, setContext] = useState(null);

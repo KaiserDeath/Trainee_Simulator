@@ -472,7 +472,7 @@ export function createHubRouter({
   router.post(
     '/staff/postulantes',
     requireHubRole(HUB_ROLES.TRAINER, HUB_ROLES.RRHH),
-    asyncRoute(async (req, res) => res.status(201).json(await accountService.createPostulante(req.body || {})))
+    asyncRoute(async (req, res) => res.status(201).json(await accountService.createPostulante(req.body || {}, req.hubIdentity)))
   );
 
   router.patch(

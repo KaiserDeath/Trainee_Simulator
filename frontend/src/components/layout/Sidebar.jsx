@@ -1,3 +1,4 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import { useState } from 'react';
 
 const OPERATION_VIEWS = ['movements', 'requests'];
@@ -49,6 +50,7 @@ export default function Sidebar({
   onViewChange,
   counts = {}
 }) {
+  const { t } = useHubLocale();
   const [operationsOpen, setOperationsOpen] = useState(true);
 
   const itemClass = view =>
@@ -76,7 +78,7 @@ export default function Sidebar({
         }`}
       >
         <Icon name="operations" />
-        Operations
+        {t("Operations")}
         <span className={`ml-auto transition-transform ${operationsOpen ? 'rotate-180' : ''}`}>
           <Icon name="chevron" className="h-3.5 w-3.5" />
         </span>
@@ -92,7 +94,7 @@ export default function Sidebar({
             {activeView === 'movements' && (
               <span className="h-1.5 w-1.5 rounded-full bg-[#13e0f5]" />
             )}
-            New Movements
+            {t("New Movements")}
             <Badge count={counts.movements} />
           </button>
           <button
@@ -103,7 +105,7 @@ export default function Sidebar({
             {activeView === 'requests' && (
               <span className="h-1.5 w-1.5 rounded-full bg-[#13e0f5]" />
             )}
-            Games Requests
+            {t("Games Requests")}
             <Badge count={counts.requests} />
           </button>
         </div>
@@ -115,7 +117,7 @@ export default function Sidebar({
         className={itemClass('customers')}
       >
         <Icon name="customers" />
-        Customers
+        {t("Customers")}
       </button>
 
       <button
@@ -124,7 +126,7 @@ export default function Sidebar({
         className={itemClass('games')}
       >
         <Icon name="games" />
-        Games
+        {t("Games")}
       </button>
 
       <button
@@ -133,7 +135,7 @@ export default function Sidebar({
         className={itemClass('reports')}
       >
         <Icon name="reports" />
-        Reports
+        {t("Reports")}
       </button>
     </nav>
   );

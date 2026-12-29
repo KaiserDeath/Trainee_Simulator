@@ -1,0 +1,15 @@
+{
+  "baselineCommit": "e973be2",
+  "fixtureRows": 1005,
+  "pageSize": 50,
+  "measurement": "JSON response bodies only; excludes HTTP overhead and provider metering",
+  "baseline": {
+    "directoryRequests": 21,
+    "jsonBytes": 98387
+  },
+  "current": {
+    "directoryRequests": 1,
+    "jsonBytes": 4727
+  },
+  "reductionPercent": 95.2
+}

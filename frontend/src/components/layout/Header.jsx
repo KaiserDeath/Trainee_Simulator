@@ -1,7 +1,9 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import { useState, useEffect } from "react";
 import client from "../../api/client";
 
 function Clock() {
+  const { intlLocale } = useHubLocale();
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -12,16 +14,17 @@ function Clock() {
   return (
     <div>
       <b className="block text-[17px] text-[#6d6fe0]">
-        {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}
+        {now.toLocaleTimeString(intlLocale, { hour: "2-digit", minute: "2-digit", hour12: false })}
       </b>
       <small className="text-[11px] text-[#666677]">
-        {now.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric" })}
+        {now.toLocaleDateString(intlLocale, { weekday: "long", month: "short", day: "numeric", year: "numeric" })}
       </small>
     </div>
   );
 }
 
 export default function Header({ session, traineeName, onSessionEnded, onRefreshSession }) {
+  const { t } = useHubLocale();
   const [confirming, setConfirming] = useState(false);
   const [ending, setEnding] = useState(false);
 
@@ -92,7 +95,7 @@ export default function Header({ session, traineeName, onSessionEnded, onRefresh
 
         {/* Center: title */}
         <h1 className="text-[22px] font-bold tracking-[1px] bg-gradient-to-r from-[#6d6fe0] to-[#8a5fc9] bg-clip-text text-transparent">
-          DASHBOARD
+          {t("DASHBOARD")}
         </h1>
 
         {/* Right: trainee info + timer + end button */}
@@ -105,7 +108,7 @@ export default function Header({ session, traineeName, onSessionEnded, onRefresh
                 : 'bg-slate-50 text-slate-700 border-slate-200'
             }`}>
               <span className={timeLeftSeconds < 60 ? 'text-red-500 animate-bounce' : 'text-slate-400'}>⏱</span>
-              <span>Time Remaining:</span>
+              <span>{t("Time Remaining:")}</span>
               <span className="font-mono text-base font-bold">{formatTime(timeLeftSeconds)}</span>
             </div>
           )}
@@ -114,7 +117,7 @@ export default function Header({ session, traineeName, onSessionEnded, onRefresh
             <div className="h-[38px] w-[38px] rounded-full bg-gradient-to-br from-[#5b7cff] to-[#a6c0ff]" />
             <div>
               <b className="block text-[13px] text-[#1c2338]">{traineeName || session?.trainee_name || "—"}</b>
-              <small className="text-[11px] text-[#6d6fe0]">OPERATOR</small>
+              <small className="text-[11px] text-[#6d6fe0]">{t("OPERATOR")}</small>
             </div>
           </div>
 
@@ -122,7 +125,7 @@ export default function Header({ session, traineeName, onSessionEnded, onRefresh
             onClick={handleEndClick}
             className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-500 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow transition"
           >
-            <span>⏹</span> End Simulation
+            <span>⏹</span> {t("End Simulation")}
           </button>
         </div>
       </div>
@@ -133,9 +136,9 @@ export default function Header({ session, traineeName, onSessionEnded, onRefresh
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6 space-y-4">
             <div className="text-center">
               <div className="text-4xl mb-3">⏹</div>
-              <h3 className="text-lg font-bold text-slate-800">End Simulation?</h3>
+              <h3 className="text-lg font-bold text-slate-800">{t("End Simulation?")}</h3>
               <p className="text-sm text-slate-500 mt-1">
-                This will end your session early and submit your results. This action cannot be undone.
+                {t("This will end your session early and submit your results. This action cannot be undone.")}
               </p>
             </div>
 
@@ -145,14 +148,14 @@ export default function Header({ session, traineeName, onSessionEnded, onRefresh
                 disabled={ending}
                 className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2.5 rounded-lg transition text-sm"
               >
-                Cancel
+                {t("Cancel")}
               </button>
               <button
                 onClick={handleConfirmEnd}
                 disabled={ending}
                 className="flex-1 bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white font-semibold py-2.5 rounded-lg transition text-sm"
               >
-                {ending ? "Ending..." : "Yes, End Session"}
+                {ending ? t("Ending...") : t("Yes, End Session")}
               </button>
             </div>
           </div>

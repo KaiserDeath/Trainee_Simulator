@@ -11,6 +11,7 @@ import {
 
 import {
   assertReconciliationAnswer,
+  buildReconciliationMessage,
   buildReconciliationNote,
   getMovementCancellationReason,
   isPendingReconciliation
@@ -119,6 +120,7 @@ export async function getPendingOperations(
       ? {
           ...visible,
           needs_reconciliation: true,
+          reconciliation_message: buildReconciliationMessage(operation),
           reconciliation_note:
             buildReconciliationNote(operation)
         }

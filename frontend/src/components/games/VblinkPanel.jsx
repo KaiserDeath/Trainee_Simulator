@@ -1,3 +1,4 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import {
   useCallback,
   useEffect,
@@ -14,6 +15,7 @@ import {
   resetGamePassword,
   searchGameAccounts
 } from '../../api/client';
+import { hubMessage, hubServerMessage } from '../../i18n/hubLocale';
 import PlayerInGameModal from './PlayerInGameModal.jsx';
 import { isPlayerInGameError } from './playerInGame.js';
 
@@ -26,7 +28,7 @@ const PASSWORD_HINT =
   'Length must be 6-16 characters! Must include a combination of numbers and letters, and allows some special characters: !@#$%^/.,()';
 
 const NOT_AVAILABLE_MSG =
-  'OPSS, QUITE CLOSE BUT NOT HERE 😛';
+  'This feature is unavailable in the simulation.';
 
 const HARDCODED = {
   operatorName: 'Atencionpre1',
@@ -61,6 +63,7 @@ const useClock = () => {
 };
 
 export default function VblinkPanel({ session, sessionId }) {
+  const { t } = useHubLocale();
   const activeSessionId = session?.id || sessionId;
   const now = useClock();
 
@@ -263,7 +266,7 @@ export default function VblinkPanel({ session, sessionId }) {
       await fetchAccounts();
       setNotice({ title: 'Message', message: 'Player created successfully' });
     } catch (err) {
-      setFormError(err.response?.data?.error || 'Could not create player');
+      setFormError(hubServerMessage(err.response?.data?.error, hubMessage('Could not create player')));
     }
   };
 
@@ -282,14 +285,14 @@ export default function VblinkPanel({ session, sessionId }) {
     try {
       if (value > 0) {
         if (value > gameWalletBalance) {
-          setFormError(`Maximum allowed: ${gameWalletBalance.toFixed(2)}`);
+          setFormError(hubMessage('Maximum allowed: {0}', [gameWalletBalance.toFixed(2)]));
           return;
         }
         await rechargeGameAccount(selected.id, value);
       } else {
         const abs = Math.abs(value);
         if (abs > playerScore) {
-          setFormError(`Player score is ${playerScore.toFixed(2)}`);
+          setFormError(hubMessage('Player score is {0}', [playerScore.toFixed(2)]));
           return;
         }
         await redeemGameAccount(selected.id, abs);
@@ -304,7 +307,7 @@ export default function VblinkPanel({ session, sessionId }) {
         return;
       }
 
-      setFormError(err.response?.data?.error || 'Set Score failed');
+      setFormError(hubServerMessage(err.response?.data?.error, hubMessage('Set Score failed')));
     }
   };
 
@@ -325,7 +328,7 @@ export default function VblinkPanel({ session, sessionId }) {
       await fetchAccounts();
       setNotice({ title: 'Message', message: 'Password reset successfully' });
     } catch (err) {
-      setFormError(err.response?.data?.error || 'Password reset failed');
+      setFormError(hubServerMessage(err.response?.data?.error, hubMessage('Password reset failed')));
     }
   };
 
@@ -353,17 +356,17 @@ export default function VblinkPanel({ session, sessionId }) {
             ⏳
           </div>
           <h3 className="text-xl font-bold text-slate-100">
-            Training Session Ended
+            {t("Training Session Ended")}
           </h3>
           <p className="mt-3 text-sm text-slate-400 leading-relaxed">
-            This training simulation session has completed its time tracking or was closed from the main dashboard tab. Operations are now locked.
+            {t("The simulation ended or was closed from the main dashboard. Operations are locked.")}
           </p>
           <button
             type="button"
             onClick={() => window.close()}
             className="mt-6 w-full rounded-xl bg-slate-800 py-3 text-sm font-semibold text-slate-200 border border-slate-700 transition hover:bg-slate-700 active:scale-[0.98]"
           >
-            Close This Window
+            {t("Close This Window")}
           </button>
         </div>
       </div>
@@ -424,7 +427,7 @@ export default function VblinkPanel({ session, sessionId }) {
           updateForm={updateForm}
           submit={submitAddPlayer}
           close={closeModal}
-          error={formError}
+          error={t(formError)}
           maximum={HARDCODED.myScore}
         />
       )}
@@ -436,7 +439,7 @@ export default function VblinkPanel({ session, sessionId }) {
           updateForm={updateForm}
           submit={submitSetScore}
           close={closeModal}
-          error={formError}
+          error={t(formError)}
           gameWalletBalance={gameWalletBalance}
           playerScore={playerScore}
         />
@@ -449,7 +452,7 @@ export default function VblinkPanel({ session, sessionId }) {
           updateForm={updateForm}
           submit={submitEditPassword}
           close={closeModal}
-          error={formError}
+          error={t(formError)}
         />
       )}
 
@@ -463,8 +466,8 @@ export default function VblinkPanel({ session, sessionId }) {
 
       {notice && (
         <MessageDialog
-          title={notice.title}
-          message={notice.message}
+          title={t(notice.title)}
+          message={t(notice.message)}
           onClose={() => setNotice(null)}
         />
       )}
@@ -476,6 +479,7 @@ export default function VblinkPanel({ session, sessionId }) {
 // HEADER
 // ======================================================
 function Header({ now, view }) {
+  const { t } = useHubLocale();
   const viewLabel =
     view === 'home'
       ? 'Home'
@@ -492,17 +496,17 @@ function Header({ now, view }) {
           className="rounded-full bg-cyan-500 px-4 py-1.5 text-sm font-semibold text-white shadow-sm"
           data-testid="vblink-my-score"
         >
-          My score: {HARDCODED.myScore}
+          {t("My score:")} {HARDCODED.myScore}
         </span>
         <span className="text-sm text-slate-500">
-          📅 system time: {formatDateTime(now)} UTC-00:00
+          {t("📅 system time:")} {formatDateTime(now)} {t("UTC-00:00")}
         </span>
         <span className="text-sm text-slate-500">{viewLabel}</span>
       </div>
       <div className="flex items-center gap-3">
         <span className="text-slate-500 text-lg">❓</span>
         <span className="rounded border border-green-400 bg-white px-4 py-1.5 text-sm text-green-600">
-          🟢 Contact Customer Service
+          {t("🟢 Contact Customer Service")}
         </span>
       </div>
     </header>
@@ -513,6 +517,7 @@ function Header({ now, view }) {
 // SIDEBAR (full height, wider, larger font)
 // ======================================================
 function Sidebar({ view, setView, showNotAvailable, onSearchSubmit }) {
+  const { t } = useHubLocale();
   const [openUM, setOpenUM] = useState(true);
   const [localSearch, setLocalSearch] = useState('');
 
@@ -537,7 +542,7 @@ function Sidebar({ view, setView, showNotAvailable, onSearchSubmit }) {
       <div className="border-b border-slate-700 px-4 py-4">
         <div className="relative">
           <input
-            placeholder="Search..."
+            placeholder={t("Search...")}
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -558,7 +563,7 @@ function Sidebar({ view, setView, showNotAvailable, onSearchSubmit }) {
         className={itemClass(view === 'home')}
         data-testid="vblink-sidebar-home"
       >
-        🏠 Home
+        {t("🏠 Home")}
       </button>
 
       <button
@@ -567,7 +572,7 @@ function Sidebar({ view, setView, showNotAvailable, onSearchSubmit }) {
         className={itemClass(view === 'userManagement' || view === 'searchUser')}
         data-testid="vblink-sidebar-user-management"
       >
-        👤 User management {openUM ? '˄' : '˅'}
+        {t("👤 User management")} {openUM ? '˄' : '˅'}
       </button>
 
       {openUM && (
@@ -580,7 +585,7 @@ function Sidebar({ view, setView, showNotAvailable, onSearchSubmit }) {
             }`}
             data-testid="vblink-sidebar-user-management-sub"
           >
-            👤 User Management
+            {t("👤 User Management")}
           </button>
           <button
             type="button"
@@ -590,33 +595,33 @@ function Sidebar({ view, setView, showNotAvailable, onSearchSubmit }) {
             }`}
             data-testid="vblink-sidebar-search-user"
           >
-            🔍 Search User
+            {t("🔍 Search User")}
           </button>
           <button
             type="button"
             onClick={showNotAvailable}
             className="block w-full pl-12 py-3 text-left text-base text-slate-300 hover:bg-slate-700"
           >
-            ✅ Online Player
+            {t("✅ Online Player")}
           </button>
         </div>
       )}
 
       <button type="button" onClick={showNotAvailable} className={itemClass(false)}>
-        ⚙ Deposit setting
+        {t("⚙ Deposit setting")}
       </button>
       <button type="button" onClick={showNotAvailable} className={itemClass(false)}>
-        📄 Record enquiry
+        {t("📄 Record enquiry")}
       </button>
       <button type="button" onClick={showNotAvailable} className={itemClass(false)}>
-        🧾 Personal Info
+        {t("🧾 Personal Info")}
       </button>
       <button
         type="button"
         onClick={showNotAvailable}
         className="block w-full px-6 py-4 text-left text-base text-orange-400 hover:bg-slate-700"
       >
-        ↪ Logout
+        {t("↪ Logout")}
       </button>
     </aside>
   );
@@ -626,6 +631,7 @@ function Sidebar({ view, setView, showNotAvailable, onSearchSubmit }) {
 // BREADCRUMB
 // ======================================================
 function Breadcrumb({ view, setView }) {
+  const { t } = useHubLocale();
   return (
     <div className="mb-4 flex gap-2">
       <button
@@ -633,16 +639,16 @@ function Breadcrumb({ view, setView }) {
         onClick={() => setView('home')}
         className="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
       >
-        Home
+        {t("Home")}
       </button>
       {view === 'userManagement' && (
         <span className="rounded border border-green-400 bg-green-50 px-4 py-2 text-sm text-green-700">
-          ● User Management ×
+          {t("● User Management ×")}
         </span>
       )}
       {view === 'searchUser' && (
         <span className="rounded border border-green-400 bg-green-50 px-4 py-2 text-sm text-green-700">
-          ● Search User ×
+          {t("● Search User ×")}
         </span>
       )}
     </div>
@@ -653,6 +659,7 @@ function Breadcrumb({ view, setView }) {
 // HOME VIEW (decorative)
 // ======================================================
 function HomeView() {
+  const { t } = useHubLocale();
   const cards = [
     { icon: '👤', label: 'Registration today', value: HARDCODED.registrationToday, color: 'bg-cyan-100 text-cyan-600' },
     { icon: '👥', label: 'Login today', value: HARDCODED.loginToday, color: 'bg-cyan-100 text-cyan-600' },
@@ -663,7 +670,7 @@ function HomeView() {
   return (
     <div>
       <button className="mb-4 rounded bg-cyan-100 px-5 py-2 text-sm font-medium text-cyan-700 hover:bg-cyan-200">
-        Refresh
+        {t("Refresh")}
       </button>
       <div className="grid grid-cols-4 gap-5">
         {cards.map(c => (
@@ -673,7 +680,7 @@ function HomeView() {
                 {c.icon}
               </div>
               <div>
-                <p className="text-sm text-slate-500">{c.label}</p>
+                <p className="text-sm text-slate-500">{t(c.label)}</p>
                 <p className="text-2xl font-bold text-slate-800">{c.value}</p>
               </div>
             </div>
@@ -695,20 +702,21 @@ function UserManagementView({
   openScoreLog,
   showNotAvailable
 }) {
+  const { t } = useHubLocale();
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-slate-800">User Management</h1>
+      <h1 className="text-2xl font-bold text-slate-800">{t("User Management")}</h1>
 
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3">
           <span className="rounded bg-rose-500 px-4 py-1.5 text-sm font-semibold text-white">
-            {HARDCODED.operatorName} - Agents List
+            {HARDCODED.operatorName} {t("- Agents List")}
           </span>
           <button onClick={showNotAvailable} className="text-sm font-medium text-cyan-600 hover:text-cyan-800">
-            Agent total report
+            {t("Agent total report")}
           </button>
           <button onClick={showNotAvailable} className="text-sm font-medium text-cyan-600 hover:text-cyan-800">
-            Refresh
+            {t("Refresh")}
           </button>
         </div>
 
@@ -716,12 +724,12 @@ function UserManagementView({
           <thead className="bg-[#6c63ff] text-white">
             <tr>
               <th className="py-4 font-medium">#</th>
-              <th className="py-4 font-medium">User Name</th>
-              <th className="py-4 font-medium">Score</th>
-              <th className="py-4 font-medium">Invite Code</th>
-              <th className="py-4 font-medium">Regional restrictions</th>
-              <th className="py-4 font-medium">Build up time</th>
-              <th className="py-4 font-medium">Action</th>
+              <th className="py-4 font-medium">{t("User Name")}</th>
+              <th className="py-4 font-medium">{t("Score")}</th>
+              <th className="py-4 font-medium">{t("Invite Code")}</th>
+              <th className="py-4 font-medium">{t("Regional restrictions")}</th>
+              <th className="py-4 font-medium">{t("Build up time")}</th>
+              <th className="py-4 font-medium">{t("Action")}</th>
             </tr>
           </thead>
           <tbody>
@@ -740,7 +748,7 @@ function UserManagementView({
                       onClick={showNotAvailable}
                       className="rounded bg-amber-400 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-amber-500"
                     >
-                      {label}
+                      {t(label)}
                     </button>
                   ))}
                 </div>
@@ -753,26 +761,26 @@ function UserManagementView({
       <section className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3">
           <span className="rounded bg-rose-500 px-4 py-1.5 text-sm font-semibold text-white">
-            {HARDCODED.operatorName} - Players list
+            {HARDCODED.operatorName} {t("- Players list")}
           </span>
           <button
             onClick={() => openModal('addPlayer')}
             className="text-sm font-medium text-cyan-600 hover:text-cyan-800"
             data-testid="vblink-add-player-btn"
           >
-            Add Player
+            {t("Add Player")}
           </button>
           <button onClick={showNotAvailable} className="text-sm font-medium text-cyan-600 hover:text-cyan-800">
-            Players Total Report
+            {t("Players Total Report")}
           </button>
           <button onClick={showNotAvailable} className="text-sm font-medium text-cyan-600 hover:text-cyan-800">
-            Enable All Players
+            {t("Enable All Players")}
           </button>
           <button onClick={showNotAvailable} className="text-sm font-medium text-cyan-600 hover:text-cyan-800">
-            Disable All Players
+            {t("Disable All Players")}
           </button>
           <button onClick={showNotAvailable} className="text-sm font-medium text-cyan-600 hover:text-cyan-800">
-            Reload PlayerList
+            {t("Reload PlayerList")}
           </button>
         </div>
 
@@ -801,6 +809,7 @@ function SearchUserView({
   openModal,
   openScoreLog
 }) {
+  const { t } = useHubLocale();
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
       <div className="mb-5 flex items-center gap-8">
@@ -823,7 +832,7 @@ function SearchUserView({
         <input
           value={searchTerm}
           onChange={e => setSearchTerm(e.target.value)}
-          placeholder="Enter user name"
+          placeholder={t("Enter user name")}
           className="h-10 w-80 rounded-md border border-slate-300 px-4 text-sm outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
           data-testid="vblink-search-input"
         />
@@ -832,7 +841,7 @@ function SearchUserView({
           className="rounded-md bg-cyan-500 px-8 font-semibold text-white shadow-sm hover:bg-cyan-600"
           data-testid="vblink-search-ok"
         >
-          OK
+          {t("OK")}
         </button>
       </div>
 
@@ -851,29 +860,30 @@ function SearchUserView({
 // PLAYERS TABLE
 // ======================================================
 function PlayersTable({ accounts, selected, setSelected, openModal, openScoreLog }) {
+  const { t } = useHubLocale();
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[1100px] border-collapse text-center">
         <thead className="bg-[#6c63ff] text-white">
           <tr>
             <th className="py-4 px-3 font-medium text-base">#</th>
-            <th className="py-4 px-3 font-medium text-base">User Name</th>
-            <th className="py-4 px-3 font-medium text-base">Player Level</th>
-            <th className="py-4 px-3 font-medium text-base">Score</th>
-            <th className="py-4 px-3 font-medium text-base">Slotmania Score</th>
-            <th className="py-4 px-3 font-medium text-base">Bonus Score</th>
-            <th className="py-4 px-3 font-medium text-base">Convertible Bonus Score</th>
-            <th className="py-4 px-3 font-medium text-base">Safe</th>
-            <th className="py-4 px-3 font-medium text-base">Online</th>
-            <th className="py-4 px-3 font-medium text-base">Build up time</th>
-            <th className="py-4 px-3 font-medium text-base">Action</th>
+            <th className="py-4 px-3 font-medium text-base">{t("User Name")}</th>
+            <th className="py-4 px-3 font-medium text-base">{t("Player Level")}</th>
+            <th className="py-4 px-3 font-medium text-base">{t("Score")}</th>
+            <th className="py-4 px-3 font-medium text-base">{t("Slotmania Score")}</th>
+            <th className="py-4 px-3 font-medium text-base">{t("Bonus Score")}</th>
+            <th className="py-4 px-3 font-medium text-base">{t("Convertible Bonus Score")}</th>
+            <th className="py-4 px-3 font-medium text-base">{t("Safe")}</th>
+            <th className="py-4 px-3 font-medium text-base">{t("Online")}</th>
+            <th className="py-4 px-3 font-medium text-base">{t("Build up time")}</th>
+            <th className="py-4 px-3 font-medium text-base">{t("Action")}</th>
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-slate-100">
           {accounts.length === 0 && (
             <tr>
               <td colSpan="11" className="py-8 text-center text-slate-500">
-                No players to display
+                {t("No players to display")}
               </td>
             </tr>
           )}
@@ -894,7 +904,7 @@ function PlayersTable({ accounts, selected, setSelected, openModal, openScoreLog
                 <td>0</td>
                 <td>0</td>
                 <td>
-                  <span className="rounded-full bg-slate-200 px-3 py-1 text-xs text-slate-600">Offline</span>
+                  <span className="rounded-full bg-slate-200 px-3 py-1 text-xs text-slate-600">{t("Offline")}</span>
                 </td>
                 <td>{formatDateTime(a.created_at)}</td>
                 <td>
@@ -907,14 +917,14 @@ function PlayersTable({ accounts, selected, setSelected, openModal, openScoreLog
                       className="rounded bg-amber-400 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-amber-500"
                       data-testid={`vblink-set-score-${a.game_username}`}
                     >
-                      Set Score
+                      {t("Set Score")}
                     </button>
                     <button
                       onClick={() => openScoreLog(a)}
                       className="rounded bg-amber-400 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-amber-500"
                       data-testid={`vblink-score-log-${a.game_username}`}
                     >
-                      Score Log
+                      {t("Score Log")}
                     </button>
                     <button
                       onClick={() => {
@@ -924,7 +934,7 @@ function PlayersTable({ accounts, selected, setSelected, openModal, openScoreLog
                       className="rounded bg-amber-400 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-amber-500"
                       data-testid={`vblink-edit-${a.game_username}`}
                     >
-                      Edit
+                      {t("Edit")}
                     </button>
                   </div>
                 </td>
@@ -955,14 +965,15 @@ function ModalShell({ title, children, onClose }) {
 }
 
 function AddPlayerModal({ form, updateForm, submit, close, error, maximum }) {
+  const { t } = useHubLocale();
   return (
-    <ModalShell title="Add Player" onClose={close}>
+    <ModalShell title={t("Add Player")} onClose={close}>
       <div className="space-y-5">
-        <Field label="Upline">
+        <Field label={t("Upline")}>
           <span className="rounded bg-slate-100 px-4 py-2 text-sm text-slate-700">{HARDCODED.operatorName}</span>
         </Field>
 
-        <Field label="* User Name" highlight>
+        <Field label={t("* User Name")} highlight>
           <input
             value={form.userName || ''}
             onChange={e => updateForm('userName', e.target.value)}
@@ -971,7 +982,7 @@ function AddPlayerModal({ form, updateForm, submit, close, error, maximum }) {
           />
         </Field>
 
-        <Field label="* Password" highlight>
+        <Field label={t("* Password")} highlight>
           <input
             value={form.password || ''}
             onChange={e => updateForm('password', e.target.value)}
@@ -981,7 +992,7 @@ function AddPlayerModal({ form, updateForm, submit, close, error, maximum }) {
           />
         </Field>
 
-        <Field label={`Set Score (Maximum ${maximum})`}>
+        <Field label={t("Set Score (Maximum {0})", [maximum])}>
           <input
             type="number"
             value={form.setScore || ''}
@@ -992,7 +1003,7 @@ function AddPlayerModal({ form, updateForm, submit, close, error, maximum }) {
           />
         </Field>
 
-        <Field label="Name">
+        <Field label={t("Name")}>
           <input
             value={form.name || ''}
             onChange={e => updateForm('name', e.target.value)}
@@ -1000,7 +1011,7 @@ function AddPlayerModal({ form, updateForm, submit, close, error, maximum }) {
           />
         </Field>
 
-        <Field label="Tel">
+        <Field label={t("Tel")}>
           <input
             value={form.tel || ''}
             onChange={e => updateForm('tel', e.target.value)}
@@ -1008,7 +1019,7 @@ function AddPlayerModal({ form, updateForm, submit, close, error, maximum }) {
           />
         </Field>
 
-        <Field label="Remarks">
+        <Field label={t("Remarks")}>
           <textarea
             value={form.remarks || ''}
             onChange={e => updateForm('remarks', e.target.value)}
@@ -1025,13 +1036,13 @@ function AddPlayerModal({ form, updateForm, submit, close, error, maximum }) {
             className="rounded-md bg-cyan-500 px-8 py-2.5 font-semibold text-white shadow-sm hover:bg-cyan-600"
             data-testid="vblink-add-player-ok"
           >
-            OK
+            {t("OK")}
           </button>
           <button
             onClick={close}
             className="rounded-md border border-slate-300 bg-white px-8 py-2.5 font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       </div>
@@ -1049,25 +1060,26 @@ function SetScoreModal({
   gameWalletBalance,
   playerScore
 }) {
+  const { t } = useHubLocale();
   return (
-    <ModalShell title={`Set Score — ${selected?.game_username}`} onClose={close}>
+    <ModalShell title={t("Set Score — {0}", [selected?.game_username])} onClose={close}>
       <div className="space-y-5">
         <div className="grid grid-cols-2 gap-4 rounded-md border border-slate-200 bg-slate-50 p-4 text-sm">
           <div>
-            <span className="font-semibold text-slate-700">Player Score: </span>
+            <span className="font-semibold text-slate-700">{t("Player Score:")} </span>
             <span className="font-mono font-medium" data-testid="vblink-set-score-current">
               {playerScore.toFixed(2)}
             </span>
           </div>
           <div>
-            <span className="font-semibold text-slate-700">Game Loading Balance (Max load): </span>
+            <span className="font-semibold text-slate-700">{t("Game Loading Balance (Max load):")} </span>
             <span className="font-mono font-medium" data-testid="vblink-set-score-max">
               {gameWalletBalance.toFixed(2)}
             </span>
           </div>
         </div>
 
-        <Field label="Amount (positive = add, negative = redeem)">
+        <Field label={t("Amount (positive = add, negative = redeem)")}>
           <input
             type="number"
             value={form.amount ?? ''}
@@ -1085,13 +1097,13 @@ function SetScoreModal({
             className="rounded-md bg-cyan-500 px-8 py-2.5 font-semibold text-white shadow-sm hover:bg-cyan-600"
             data-testid="vblink-set-score-ok"
           >
-            OK
+            {t("OK")}
           </button>
           <button
             onClick={close}
             className="rounded-md border border-slate-300 bg-white px-8 py-2.5 font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       </div>
@@ -1100,10 +1112,11 @@ function SetScoreModal({
 }
 
 function EditPasswordModal({ selected, form, updateForm, submit, close, error }) {
+  const { t } = useHubLocale();
   return (
-    <ModalShell title={`Edit — ${selected?.game_username}`} onClose={close}>
+    <ModalShell title={t("Edit — {0}", [selected?.game_username])} onClose={close}>
       <div className="space-y-5">
-        <Field label="* New Password" highlight>
+        <Field label={t("* New Password")} highlight>
           <input
             value={form.password || ''}
             onChange={e => updateForm('password', e.target.value)}
@@ -1121,13 +1134,13 @@ function EditPasswordModal({ selected, form, updateForm, submit, close, error })
             className="rounded-md bg-cyan-500 px-8 py-2.5 font-semibold text-white shadow-sm hover:bg-cyan-600"
             data-testid="vblink-edit-password-ok"
           >
-            OK
+            {t("OK")}
           </button>
           <button
             onClick={close}
             className="rounded-md border border-slate-300 bg-white px-8 py-2.5 font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       </div>
@@ -1136,29 +1149,30 @@ function EditPasswordModal({ selected, form, updateForm, submit, close, error })
 }
 
 function ScoreLogModal({ selected, log, close }) {
+  const { t } = useHubLocale();
   return (
-    <ModalShell title={`Score Log — ${selected?.game_username}`} onClose={close}>
+    <ModalShell title={t("Score Log — {0}", [selected?.game_username])} onClose={close}>
       <div className="max-h-[480px] overflow-auto">
         <table className="w-full text-left text-sm">
           <thead className="sticky top-0 bg-[#6c63ff] text-white">
             <tr>
-              <th className="px-4 py-3 font-medium">Type</th>
-              <th className="px-4 py-3 font-medium">Amount</th>
-              <th className="px-4 py-3 font-medium">Date</th>
-              <th className="px-4 py-3 font-medium">Manager</th>
+              <th className="px-4 py-3 font-medium">{t("Type")}</th>
+              <th className="px-4 py-3 font-medium">{t("Amount")}</th>
+              <th className="px-4 py-3 font-medium">{t("Date")}</th>
+              <th className="px-4 py-3 font-medium">{t("Manager")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {log.length === 0 && (
               <tr>
                 <td colSpan="4" className="px-4 py-8 text-center text-slate-500">
-                  No transaction records
+                  {t("No transaction records")}
                 </td>
               </tr>
             )}
             {log.map(item => (
               <tr key={item.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3">{item.type}</td>
+                <td className="px-4 py-3">{t(item.type)}</td>
                 <td className="px-4 py-3 font-semibold text-slate-800">{item.amount ?? '-'}</td>
                 <td className="px-4 py-3">{formatDateTime(item.acceptedAt || item.created_at)}</td>
                 <td className="px-4 py-3">{item.manager}</td>
@@ -1172,6 +1186,7 @@ function ScoreLogModal({ selected, log, close }) {
 }
 
 function MessageDialog({ title, message, onClose }) {
+  const { t } = useHubLocale();
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 pt-24">
       <div className="w-full max-w-md rounded-lg bg-white shadow-xl">
@@ -1186,7 +1201,7 @@ function MessageDialog({ title, message, onClose }) {
             className="rounded-md bg-cyan-500 px-8 py-2.5 font-semibold text-white shadow-sm hover:bg-cyan-600"
             data-testid="vblink-notice-ok"
           >
-            OK
+            {t("OK")}
           </button>
         </div>
       </div>

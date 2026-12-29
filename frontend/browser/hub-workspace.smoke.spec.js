@@ -165,7 +165,10 @@ test('mobile trainer assigns a course and retries an inline name edit without lo
   let account={id:learnerId,username:'Flearner',firstName:'Fixture',surname:'Learner',displayName:'Fixture Learner',status:'active'};
   await page.route('**/api/hub/staff/postulantes*',route=>json(route,{postulantes:[account]}));
   await page.route('**/api/hub/staff/courses',route=>json(route,{courses:[{id:activityId,title:'Operator foundations'}]}));
-  await page.route(`**/api/hub/trainer/postulantes/${learnerId}/enrolments`,route=>{assignment=route.request().postDataJSON();return json(route,{enrolment:{}});});
+  await page.route(`**/api/hub/trainer/postulantes/${learnerId}/enrolments`,route=>{
+    assignment=route.request().postDataJSON();
+    return json(route,{enrolment:{id:'fixture-enrolment'}},201);
+  });
   await page.route(`**/api/hub/staff/postulantes/${learnerId}`,route=>{
     patched=route.request().postDataJSON();if(fail){fail=false;return json(route,{error:{message:'Try saving again.'}},503);}
     account={...account,...patched,displayName:`${patched.firstName} ${patched.surname}`};return json(route,{identity:account});
@@ -175,8 +178,14 @@ test('mobile trainer assigns a course and retries an inline name edit without lo
   await expect(directory.getByText('Fixture Learner',{exact:true})).toBeVisible();
   expect(await directory.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
   await directory.getByText('Manage learner',{exact:true}).click();
-  await directory.getByRole('button',{name:'Assign',exact:true}).click();
-  await expect(page.getByText('Course assigned to Fixture Learner.')).toBeVisible();expect(assignment.courseId).toBe(activityId);
+  const trigger = directory.getByRole('button',{name:'Assign course',exact:true});
+  await trigger.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button',{name:'Assign course',exact:true}).click();
+  await expect(dialog.getByRole('status')).toHaveText('Operator foundations was assigned to Fixture Learner.');
+  expect(assignment.courseId).toBe(activityId);
+  await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(trigger).toBeFocused();
   await directory.getByRole('button',{name:'Edit',exact:true}).click();
   await expect(page.getByLabel('Edit first name',{exact:true})).toBeFocused();
   await page.getByLabel('Edit first name',{exact:true}).fill('Revised');
@@ -188,6 +197,52 @@ test('mobile trainer assigns a course and retries an inline name edit without lo
   await expect(directory.getByText('Revised Learner',{exact:true})).toBeVisible();
   expect(patched).toEqual({firstName:'Revised',surname:'Learner'});
   await page.screenshot({path:test.info().outputPath('hub-mobile-learner-account-cards.png'),fullPage:true});
+});
+
+test('new learner can receive a course from the account handoff outside the current directory page', async ({page}) => {
+  await staff(page,'TRAINER');
+  const account = {id:learnerId, username:'Flearner', displayName:'Fixture Learner', status:'active'};
+  const course = {id:activityId, title:'Orientation'};
+  let enrolment;
+  let submissions = 0;
+  await page.route('**/api/hub/staff/postulantes*', route => route.request().method() === 'POST'
+    ? json(route,{identity:account, initialPassword:'fixture-password'},201)
+    : json(route,{postulantes:[]}));
+  await page.route('**/api/hub/staff/courses', route => json(route,{courses:[course]}));
+  await page.route(`**/api/hub/trainer/postulantes/${learnerId}/enrolments`, route => {
+    expect(route.request().postDataJSON()).toEqual({courseId:course.id});
+    submissions++;
+    if (submissions === 1) return json(route,{error:{message:'The course could not be assigned. Try again.'}},503);
+    if (enrolment) return json(route,{enrolment:{existing:true}},201);
+    enrolment = {id:'new-enrolment', status:'assigned', course};
+    return json(route,{enrolment},201);
+  });
+  await page.route(`**/api/hub/trainer/postulantes/${learnerId}`, route => json(route,{postulante:{...account,enrolments:enrolment ? [enrolment] : []}}));
+
+  await page.goto('/hub#hub-management');
+  await page.getByRole('button',{name:'Create learner',exact:true}).click();
+  await page.getByLabel('First name',{exact:true}).fill('Fixture');
+  await page.getByLabel('First surname',{exact:true}).fill('Learner');
+  await page.getByRole('button',{name:'Create Participant',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'fixture-password'})).toBeVisible();
+  await selectHubLanguage(page, 'Español');
+  const open = page.getByRole('button',{name:'Asignar curso',exact:true});
+  await open.click();
+  const dialog = page.getByRole('dialog');
+  const assign = dialog.getByRole('button',{name:'Asignar curso',exact:true});
+  await assign.click();
+  await expect(dialog.getByRole('alert')).toHaveText('No se pudo asignar el curso. Inténtalo de nuevo.');
+  await expect(dialog.getByRole('alert')).toBeFocused();
+  await expect(dialog.getByRole('combobox')).toHaveValue(course.id);
+  await assign.click();
+  await expect(dialog.getByRole('heading',{name:'Curso asignado',exact:true})).toBeFocused();
+  await expect(dialog.getByRole('status')).toHaveText('Se asignó Orientation a Fixture Learner.');
+  await dialog.getByRole('button',{name:'Cerrar',exact:true}).click();
+  await open.click();
+  await assign.click();
+  await expect(dialog.getByRole('heading',{name:'El curso ya está asignado'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Ver progreso de aprendizaje'}).click();
+  await expect(page.getByRole('heading',{name:'Orientation',exact:true})).toBeVisible();
 });
 
 test('TRAINER creates a cohort and safely revises its date after reload',async({page})=>{

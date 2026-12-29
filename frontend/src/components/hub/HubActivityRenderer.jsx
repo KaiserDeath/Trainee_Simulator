@@ -185,7 +185,7 @@ function HubActivityBody({ activity, busy, percentage, onProgress, saveFailed, s
           {t(status)}
         </span>
       </header>
-      <HubProgressBar label="Activity progress" percentage={percentage} />
+      <HubProgressBar label={t("Activity progress")} percentage={percentage} />
       {saveFailed && <div className="hub-inline-notice">
         <p role="alert">{t('Progress could not be confirmed. Refresh to check what was saved.')}</p>
         <button type="button" className="hub-secondary-button" disabled={syncing} onClick={onReloadProgress}>{t('Refresh progress')}</button>

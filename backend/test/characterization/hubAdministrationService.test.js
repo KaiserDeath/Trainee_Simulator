@@ -214,6 +214,34 @@ test('course assignment requires an active postulante and an existing course', a
   );
 });
 
+test('scoped assignment distinguishes an existing course from a withdrawn enrolment', async () => {
+  const trainer = { subjectId: 'trainer-subject', roles: ['TRAINER'] };
+  let status = 'completed';
+  const client = {
+    async rpc(name, args) {
+      assert.equal(name, 'hub_assign_supported_course');
+      assert.deepEqual(args, { p_subject: trainer.subjectId, p_target: ids.learner, p_course: ids.course });
+      return { data: { existing: true } };
+    },
+    from(table) {
+      assert.equal(table, 'hub_enrolments');
+      const query = {
+        select: () => query,
+        eq: () => query,
+        maybeSingle: async () => ({ data: { status } }),
+      };
+      return query;
+    },
+  };
+  const service = createHubAdministrationService({ client, isScopedAssignmentAvailable: async () => true });
+  assert.equal((await service.assignCourse(trainer, ids.learner, ids.course)).existing, true);
+  status = 'withdrawn';
+  await assert.rejects(service.assignCourse(trainer, ids.learner, ids.course), {
+    statusCode: 409,
+    code: 'HUB_COURSE_ENROLMENT_WITHDRAWN',
+  });
+});
+
 for (const invalid of [
   { name: 'deactivated target', options: { learnerStatus: 'deactivated' } },
   { name: 'target without trainee role', options: { learnerRoles: ['trainer'] } },

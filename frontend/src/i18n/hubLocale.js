@@ -10,7 +10,8 @@ export function translateHub(locale,message,args=[],content={}){
   if(message&&typeof message==='object'){fallback=message.fallback;args=message.args||[];message=message.key||'';}
   if(typeof message!=='string')return message??'';
   const original=message.trim();
-  const core=own(labels,original)||own(labels,original.replaceAll(' ','_').toUpperCase())||own(labels,original.replaceAll(' ','_').toLowerCase())||original;
+  const core=Object.hasOwn(spanish,original)?original:
+    own(labels,original)||own(labels,original.replaceAll(' ','_').toUpperCase())||own(labels,original.replaceAll(' ','_').toLowerCase())||original;
   const translated=locale==='es'?(own(spanish,core)??own(content,core)??(fallback?own(spanish,fallback):null)??core):core.replaceAll('Postulantes','Participants').replaceAll('Postulante','Participant');
   const result=translated.replace(/\{(\d+)\}/g,(_,index)=>{const value=args[Number(index)];if(value?.localize){if(locale==='es'&&value.translations&&Object.hasOwn(value.translations,value.value)&&typeof value.translations[value.value]==='string')return value.translations[value.value];return translateHub(locale,value.value,[],content);}return String(value??'');});
   return message.slice(0,message.indexOf(original))+result+message.slice(message.indexOf(original)+original.length);

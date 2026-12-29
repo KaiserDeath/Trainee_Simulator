@@ -1220,9 +1220,12 @@ test('TRAINER manages all Participants, assigns a course, and saves advanced ass
   await expect(page.getByRole('heading', { name: 'Participant management' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Jperez', exact: true })).toBeVisible();
   await page.getByText('Manage learner', {exact:true}).click();
-  await page.getByRole('button', { name: 'Assign', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Course assigned to Juan Pérez.');
+  await page.getByRole('button', { name: 'Assign course', exact: true }).click();
+  const assignment = page.getByRole('dialog');
+  await assignment.getByRole('button', { name: 'Assign course', exact: true }).click();
+  await expect(assignment.getByRole('status')).toHaveText('Operator Foundations was assigned to Juan Pérez.');
   expect(assignedCourse).toEqual({ courseId: 'course-1' });
+  await assignment.getByRole('button', { name: 'Close', exact: true }).click();
 
   await page.getByLabel('Search Participants', { exact: true }).fill('nobody');
   await expect(page.getByText('Search changes are not applied yet.')).toBeVisible();

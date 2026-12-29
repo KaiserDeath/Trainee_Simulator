@@ -1,3 +1,4 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import client, { logTraineeAction } from "../../api/client";
 
 export default function OperationCard({
@@ -5,6 +6,7 @@ export default function OperationCard({
   session,
   refreshOperations,
 }) {
+  const { t } = useHubLocale();
 
   const handleAction = async action => {
     try {
@@ -20,7 +22,7 @@ export default function OperationCard({
 
     } catch (err) {
       console.error(err);
-      alert("Failed operation");
+      alert(t("Failed operation"));
     }
   };
 
@@ -59,23 +61,23 @@ export default function OperationCard({
       <div className="flex justify-between items-start">
         <div>
           <h3 className="text-xl font-bold">
-            {operation.type}
+            {t(operation.type)}
           </h3>
 
           {/* ── UPDATED AREA: REPLACED BUTTON WITH MOUSE-UP TRACKING AND SELECT-ALL ── */}
           <div className="text-slate-400 mt-1">
-            <span>Customer: </span>
+            <span>{t("Customer:")} </span>
             <span 
               onMouseUp={handleTextSelection}
               className="bg-slate-800 text-slate-200 px-2 py-0.5 rounded font-mono select-all tracking-wide cursor-text text-sm border border-slate-700/50 inline-block"
-              title="Double-click to select"
+              title={t("Double-click to select")}
             >
-              {operation.customer?.username || 'N/A'}
+              {operation.customer?.username || t("N/A")}
             </span>
           </div>
 
           <p className="text-slate-400 mt-1">
-            Platform:
+            {t("Platform:")}
             {" "}
             <span className="font-medium text-slate-300">
               {operation.game_account?.game}
@@ -97,7 +99,7 @@ export default function OperationCard({
                 : "bg-green-600/30 text-green-400 border border-green-600/50"
             }`}
           >
-            {operation.status}
+            {t(operation.status)}
           </span>
         </div>
       </div>
@@ -108,14 +110,14 @@ export default function OperationCard({
             onClick={() => handleAction("APPROVED")}
             className="bg-green-600 hover:bg-green-500 px-4 py-2 rounded font-medium text-white transition-colors"
           >
-            Approve
+            {t("Approve")}
           </button>
 
           <button
             onClick={() => handleAction("CANCELLED")}
             className="bg-red-600 hover:bg-red-500 px-4 py-2 rounded font-medium text-white transition-colors"
           >
-            Cancel
+            {t("Cancel")}
           </button>
         </div>
       )}

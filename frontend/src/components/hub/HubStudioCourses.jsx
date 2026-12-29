@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, CircleCheck } from 'lucide-react';
 import { getHubStudioCourse, getHubStudioCourses, runHubStudioCommand } from '../../api/client';
 import { useHubLocale } from '../../i18n/HubLocaleContext';
 import HubContentStudio from './HubContentStudio';
@@ -17,6 +17,7 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
   const [course, setCourse] = useState(null);
   const flush = useRef(null);
   const [editorKey, setEditorKey] = useState(0);
+  const [contentLanguage, setContentLanguage] = useState(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [busy, setBusy] = useState(false);
@@ -24,10 +25,18 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
   const [assigning, setAssigning] = useState(null);
   const [audience, setAudience] = useState(emptyStudioAudience);
   const [assignError, setAssignError] = useState('');
+  const [assignResult, setAssignResult] = useState(null);
+  const assignmentPending = useRef(false);
+  const assignmentTitle = useRef(null);
+  const assignmentError = useRef(null);
   const loadRoute = useCallback(()=>getHubStudioCourse(routeCourseId),[routeCourseId]);
   const directCourse = useHubResource(routeCourseId,loadRoute,Boolean(routeCourseId&&course?.id!==routeCourseId));
   const editorVisible=Boolean(routeCourseId&&course?.id===routeCourseId);
   const directData=directCourse.data?.courses?.[0];
+  useEffect(() => {
+    if (assignResult !== null) assignmentTitle.current?.focus();
+    if (assignError) assignmentError.current?.focus();
+  }, [assignResult, assignError]);
   useEffect(()=>{
     if(!active)return;
     const refresh=()=>{if(document.visibilityState==='visible')void refreshCatalog();};
@@ -94,16 +103,22 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
 
   async function assign(event) {
     event.preventDefault();
+    if (assignmentPending.current || assignResult !== null || (!audience.learnerIds.length && !audience.cohortIds.length)) return;
+    assignmentPending.current = true;
     setBusy(true);
     setAssignError('');
     try {
       const { data } = await runHubStudioCommand(assigning.id, { command: 'assign', audience });
-      setAssigning(null);
-      await catalog.refresh();
-      setNotice(t('{0} new assignments', [data.assigned]));
+      if (!Number.isInteger(data?.assigned) || data.assigned < 0) {
+        setAssignError('The course assignment could not be confirmed. Try again.');
+        return;
+      }
+      setAssignResult(data.assigned);
+      void catalog.refresh();
     } catch (error) {
       setAssignError(studioError(error,t));
     } finally {
+      assignmentPending.current = false;
       setBusy(false);
     }
   }
@@ -115,7 +130,9 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
   return <>
     {course&&<div className="hub-studio" hidden={!editorVisible}>
       {editorVisible&&notice&&<p role="status">{notice}</p>}
-      <HubStudioEditor key={editorKey} course={course} flushRef={flush} onExit={async()=>{await onNavigateCourse();await catalog.refresh();}} onReload={()=>request(()=>open(course.id))} onUpdate={async data=>{
+      <HubStudioEditor key={editorKey} course={course}
+        language={contentLanguage?.courseId===course.id ? contentLanguage.language : 'en'}
+        setLanguage={language=>setContentLanguage({courseId:course.id,language})} flushRef={flush} onExit={async()=>{await onNavigateCourse();await catalog.refresh();}} onReload={()=>request(()=>open(course.id))} onUpdate={async data=>{
         await request(async()=>{await catalog.refresh();await open(course.id);});
         if(data.state==='published')setNotice(t('Published. {0} new assignments.',[data.assigned||0]));
         else if(data.state==='pending_review')setNotice(t('Sent for approval.'));
@@ -142,7 +159,12 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
         <p>{t('{0} modules',[entry.moduleCount])}{entry.minutes?` · ${t('{0} min',[entry.minutes])}`:''} · {t('{0} enrolled',[entry.enrolled])}</p>
         <div className="hub-home-actions">
           <button type="button" className="hub-secondary-button" disabled={busy} onClick={()=>request(()=>edit(entry))}>{t(entry.draftStatus==='pending_review'?'Open review':'Edit')}</button>
-          {entry.liveNumber&&<button type="button" className="hub-secondary-button" onClick={()=>{setAudience(emptyStudioAudience);setAssignError('');setAssigning(entry);}}>{t('Assign')}</button>}
+          {entry.liveNumber&&<button type="button" className="hub-secondary-button" disabled={busy} onClick={()=>{
+            setAudience(emptyStudioAudience);
+            setAssignError('');
+            setAssignResult(null);
+            setAssigning(entry);
+          }}>{t('Assign')}</button>}
           <button type="button" className="hub-secondary-button" disabled={busy} onClick={()=>request(()=>duplicate(entry))}>{t('Duplicate')}</button>
         </div>
       </article>)}</div>
@@ -150,12 +172,30 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
       <h2>{t('Existing simulator courses')}</h2>
     </>}
     <HubContentStudio canEdit={canEditLegacy}/>
-    {assigning&&<WorkspaceDialog title={t('Assign course')} description={assigning.title} onDismiss={()=>setAssigning(null)} busy={busy}>
-      <form onSubmit={assign}>
-        <HubStudioAudience value={audience} onChange={setAudience} assignOnly disabled={busy}/>
-        {assignError&&<p role="alert">{assignError}</p>}
-        <footer className="work-dialog-actions"><button type="button" className="work-button" disabled={busy} onClick={()=>setAssigning(null)}>{t('Cancel')}</button><button className="work-button work-button-primary" disabled={busy||(!audience.learnerIds.length&&!audience.cohortIds.length)}>{t('Assign course')}</button></footer>
-      </form>
+    {assigning&&<WorkspaceDialog
+      title={t(assignResult === null ? 'Assign course' : assignResult > 0 ? 'Course assigned' : 'No new assignments')}
+      description={assigning.title}
+      titleRef={assignmentTitle}
+      icon={assignResult > 0 ? <CircleCheck size={22} /> : <BookOpen size={22} />}
+      tone={assignResult > 0 ? 'success' : 'neutral'}
+      onDismiss={()=>setAssigning(null)}
+      busy={busy}
+    >
+      {assignResult === null ? <form onSubmit={assign}>
+        <HubStudioAudience value={audience} onChange={value => { setAudience(value); setAssignError(''); }} assignOnly disabled={busy}/>
+        {assignError&&<p className="work-dialog-error" role="alert" tabIndex={-1} ref={assignmentError}>{t(assignError)}</p>}
+        <footer className="work-dialog-actions">
+          <button type="button" className="work-button" disabled={busy} onClick={()=>setAssigning(null)}>{t('Cancel')}</button>
+          <button type="submit" className="work-button work-button-primary" disabled={busy||(!audience.learnerIds.length&&!audience.cohortIds.length)}>{t(busy ? 'Assigning…' : 'Assign course')}</button>
+        </footer>
+      </form> : <>
+        <p className="work-dialog-feedback" role="status">{assignResult > 0
+          ? t(assignResult === 1 ? '1 new assignment' : '{0} new assignments', [assignResult])
+          : t('The selected learners may already have this course or may be outside your support access.')}</p>
+        <footer className="work-dialog-actions">
+          <button type="button" className="work-button work-button-primary" onClick={()=>setAssigning(null)}>{t('Close')}</button>
+        </footer>
+      </>}
     </WorkspaceDialog>}
   </div></>;
 }

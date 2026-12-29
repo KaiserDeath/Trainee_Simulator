@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {HubLocaleContext,useHubLocale} from './HubLocaleContext';
 import {storedHubLocale,saveHubLocale,clearHubLocale,translateHub} from './hubLocale';
+import '../styles/language-switch.css';
 
 export function HubLocaleProvider({children}){
   const [locale,setLocaleState]=useState(()=>storedHubLocale('guest')||'en');
@@ -17,6 +18,7 @@ export function HubLocaleProvider({children}){
     const pending=storedHubLocale('pending');
     const selected=pending||storedHubLocale(key)||(person?.preferredLocale==='es'?'es':'en');
     if(pending){saveHubLocale(key,pending);clearHubLocale('pending');}
+    saveHubLocale('guest',selected);
     identity.current=key;setTranslations({});setTranslationIssues({});setLocaleState(selected);
   },[]);
   useEffect(()=>{
@@ -28,7 +30,7 @@ export function HubLocaleProvider({children}){
     return()=>{window.removeEventListener('trez-hub-translations',receive);window.removeEventListener('storage',sync);window.removeEventListener('trez-hub-translation-status',status);};
   },[]);
   useEffect(()=>{const previous=document.documentElement.lang;document.documentElement.lang=locale;return()=>{document.documentElement.lang=previous;};},[locale]);
-  const value=useMemo(()=>({locale,setLocale,setIdentity,contentTranslationIssues:translationIssues,contentTranslationUnavailable:Object.values(translationIssues).some(Boolean),t:(message,args)=>translateHub(locale,message,args,translations),formatDate:(value,options={dateStyle:'medium',timeStyle:'short'})=>value?new Intl.DateTimeFormat(locale==='es'?'es-PE':'en-US',options).format(new Date(value)):'—'}),[locale,setLocale,setIdentity,translations,translationIssues]);
+  const value=useMemo(()=>({locale,intlLocale:locale==='es'?'es-PE':'en-US',setLocale,setIdentity,contentTranslationIssues:translationIssues,contentTranslationUnavailable:Object.values(translationIssues).some(Boolean),t:(message,args)=>translateHub(locale,message,args,translations),formatDate:(value,options={dateStyle:'medium',timeStyle:'short'})=>value?new Intl.DateTimeFormat(locale==='es'?'es-PE':'en-US',options).format(new Date(value)):'—'}),[locale,setLocale,setIdentity,translations,translationIssues]);
   return <HubLocaleContext.Provider value={value}>{children}</HubLocaleContext.Provider>;
 }
 export function HubLanguageSwitch({onChange}={}){

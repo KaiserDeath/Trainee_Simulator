@@ -1,4 +1,5 @@
-﻿const MINI_STAT_TONES = {
+import { useHubLocale } from "../../i18n/HubLocaleContext";
+const MINI_STAT_TONES = {
   cyan: 'border-cyan-500/20 bg-cyan-500/10 text-cyan-300',
   emerald: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300',
   slate: 'border-slate-700 bg-slate-800 text-slate-200',
@@ -109,12 +110,13 @@ function CompactOperationBars({
   rows,
   maxAverage
 }) {
+  const { t } = useHubLocale();
   const visibleRows = rows.slice(0, 4);
 
   if (visibleRows.length === 0) {
     return (
       <div className="mt-3 rounded-md border border-dashed border-slate-800 py-4 text-center text-xs text-slate-500">
-        No timed operations yet
+        {t("No timed operations yet")}
       </div>
     );
   }
@@ -135,7 +137,7 @@ function CompactOperationBars({
           <div key={row.type}>
             <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
               <span className="truncate text-slate-400">
-                {row.type}
+                {t(row.type)}
               </span>
               <span className="font-mono text-slate-500">
                 {formatDurationValue(row.averageSeconds)}
@@ -158,10 +160,11 @@ function OperationStatsTable({
   rows,
   showTrainee = false
 }) {
+  const { t } = useHubLocale();
   if (!rows?.length) {
     return (
       <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6 text-sm text-slate-500">
-        No handling-time data recorded yet.
+        {t("No handling-time data recorded yet.")}
       </div>
     );
   }
@@ -172,13 +175,13 @@ function OperationStatsTable({
         <thead>
           <tr className="border-b border-slate-800 bg-slate-900 text-xs uppercase tracking-wider text-slate-400">
             {showTrainee && (
-              <th className="px-4 py-3 font-medium">Trainee</th>
+              <th className="px-4 py-3 font-medium">{t("Trainee")}</th>
             )}
-            <th className="px-4 py-3 font-medium">Operation</th>
-            <th className="px-4 py-3 text-right font-medium">Count</th>
-            <th className="px-4 py-3 text-right font-medium">Average</th>
-            <th className="px-4 py-3 text-right font-medium">Fastest</th>
-            <th className="px-4 py-3 text-right font-medium">Slowest</th>
+            <th className="px-4 py-3 font-medium">{t("Operation")}</th>
+            <th className="px-4 py-3 text-right font-medium">{t("Count")}</th>
+            <th className="px-4 py-3 text-right font-medium">{t("Average")}</th>
+            <th className="px-4 py-3 text-right font-medium">{t("Fastest")}</th>
+            <th className="px-4 py-3 text-right font-medium">{t("Slowest")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800/60 bg-slate-900/20">
@@ -196,7 +199,7 @@ function OperationStatsTable({
                 {row.child ? (
                   <span className="inline-flex items-center gap-2 text-slate-400">
                     <span className="text-slate-500">↳</span>
-                    {row.type}
+                    {t(row.type)}
                   </span>
                 ) : (
                   row.type
@@ -226,10 +229,11 @@ function OperationVisualGrid({
   rows,
   maxAverageSeconds
 }) {
+  const { t } = useHubLocale();
   if (!rows.length) {
     return (
       <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 p-8 text-center text-sm text-slate-500">
-        No operation visuals available yet.
+        {t("No operation visuals available yet.")}
       </div>
     );
   }
@@ -258,10 +262,10 @@ function OperationVisualGrid({
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold text-white">
-                  {row.type}
+                  {t(row.type)}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {row.count} timed records
+                  {row.count} {t("timed records")}
                 </p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-cyan-500/20 bg-cyan-500/10 text-cyan-300">
@@ -271,19 +275,19 @@ function OperationVisualGrid({
 
             <div className="mt-5 space-y-4">
               <VisualMetricBar
-                label="Average"
+                label={t("Average")}
                 value={formatDurationValue(row.averageSeconds)}
                 width={width}
                 barClass="bg-linear-to-r from-cyan-400 to-blue-400"
               />
               <VisualMetricBar
-                label="Fastest"
+                label={t("Fastest")}
                 value={formatDurationValue(row.minSeconds)}
                 width={Math.max(6, width * 0.55)}
                 barClass="bg-linear-to-r from-emerald-400 to-cyan-300"
               />
               <VisualMetricBar
-                label="Volume"
+                label={t("Volume")}
                 value={row.count}
                 width={countWidth}
                 barClass="bg-linear-to-r from-violet-400 to-fuchsia-400"

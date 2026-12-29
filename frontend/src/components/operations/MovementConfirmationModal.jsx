@@ -1,3 +1,4 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import {
   useEffect,
   useRef,
@@ -14,6 +15,7 @@ export default function MovementConfirmationModal({
   onClose,
   onConfirm
 }) {
+  const { t } = useHubLocale();
   const dialogRef = useRef(null);
   const reasonRef = useRef(null);
   const cancelButtonRef = useRef(null);
@@ -96,7 +98,7 @@ export default function MovementConfirmationModal({
         <div className="flex h-[52px] items-center justify-end border-b border-[#E5E5E5] px-[25px]">
           <button
             type="button"
-            aria-label="Close transaction dialog"
+            aria-label={t("Close transaction dialog")}
             className="rounded p-1 text-black transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={isSubmitting}
             onClick={onClose}
@@ -111,14 +113,14 @@ export default function MovementConfirmationModal({
               id="movement-confirmation-title"
               className="text-center text-[23px] font-bold leading-7 text-black"
             >
-              Cancel Transaction
+              {t("Cancel Transaction")}
             </h2>
             <label
               id="movement-cancel-instructions"
               htmlFor="movement-cancellation-reason"
               className="mt-[11px] block text-[17px] leading-6 text-black"
             >
-              Enter the reason it was canceled
+              {t("Enter the reason it was canceled")}
             </label>
             <textarea
               ref={reasonRef}
@@ -127,7 +129,7 @@ export default function MovementConfirmationModal({
               required
               maxLength={MAX_REASON_LENGTH}
               rows={5}
-              placeholder="Enter the reason"
+              placeholder={t("Enter the reason")}
               disabled={isSubmitting}
               className="mt-[11px] h-[132px] w-full resize-none rounded-[7px] border-2 border-[#D8D8D8] px-[17px] py-[12px] text-[14px] outline-none transition placeholder:text-[#8C8C8C] focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100"
               onChange={event => setReason(event.target.value)}
@@ -139,13 +141,13 @@ export default function MovementConfirmationModal({
               id="movement-confirmation-title"
               className="text-[23px] font-bold leading-7 text-[#2F8738]"
             >
-              Accept Transaction
+              {t("Accept Transaction")}
             </h2>
             <p
               id="movement-accept-instructions"
               className="mt-[14px] text-[17px] leading-6 text-black"
             >
-              Are you sure about carrying out this transaction?
+              {t("Are you sure about carrying out this transaction?")}
             </p>
           </div>
         )}
@@ -155,7 +157,7 @@ export default function MovementConfirmationModal({
             role="alert"
             className="border-t border-red-100 bg-red-50 px-6 py-3 text-center text-sm text-red-700"
           >
-            {error}
+            {t(error)}
           </p>
         )}
 
@@ -167,7 +169,7 @@ export default function MovementConfirmationModal({
             className="text-[18px] font-semibold text-[#FF3838] transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={onClose}
           >
-            Cancel
+            {t("Cancel")}
           </button>
           <button
             type="submit"
@@ -177,13 +179,13 @@ export default function MovementConfirmationModal({
             {isSubmitting
               ? (
                   isCancellation
-                    ? 'Notifying...'
-                    : 'Accepting...'
+                    ? t("Notifying...")
+                    : t("Accepting...")
                 )
               : (
                   isCancellation
-                    ? 'Notify'
-                    : 'Accept'
+                    ? t("Notify")
+                    : t("Accept")
                 )}
           </button>
         </div>

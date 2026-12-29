@@ -22,18 +22,26 @@ export function reviewResult(op) {
   if (!checks.length || checks.some((check) => typeof check.ok !== 'boolean' || check.sent == null || check.sent === '' || check.expected == null || check.expected === '' || /missing|unknown|no match|not updated/i.test(String(check.sent)))) return 'Unverified';
   return checks.every((check) => check.ok) ? 'Correct' : 'Incorrect';
 }
-export function requirementValue(value, label) {
-  if (value == null || value === '') return 'Not recorded';
-  if (/password/i.test(label) && !['Match', 'No match', 'Updated', 'Not updated', 'Matches submitted value', 'Matches', 'Provided', 'Missing'].includes(String(value))) return 'Redacted';
-  return typeof value === 'number' && /amount|balance/i.test(label) ? `${value} credits` : String(value);
+const passwordOutcomes = ['Match', 'No match', 'Updated', 'Not updated', 'Matches submitted value', 'Matches', 'Provided', 'Missing'];
+const sourceText = (key, args = []) => key.replace(/\{(\d+)\}/g, (_, index) => args[Number(index)] ?? '');
+
+export function requirementValue(value, label, t = sourceText) {
+  if (value == null || value === '') return t('Not recorded');
+  if (/password/i.test(label)) return passwordOutcomes.includes(String(value)) ? t(value) : t('Redacted');
+  if (typeof value === 'number' && /amount|balance/i.test(label)) return t('{0} credits', [value]);
+  if (['Operation', 'Game action', 'Recorded scorer verdict'].includes(label)) return t(String(value));
+  return String(value);
 }
-export function explain(check) {
+export function explain(check, t = sourceText) {
   const entry = catalog[check.label];
   return {
     code: entry?.[0] || 'unsupported-check', version: EXPLANATION_VERSION,
-    title: check.ok === true ? `${check.label}: check passed` : entry?.[1] || `${check.label}: inspect evidence`,
-    instruction: entry?.[2] || 'Inspect the structured evidence; no supported corrective procedure is available.',
-    explanation: `Report check: expected ${requirementValue(check.expected, check.label)}; recorded ${requirementValue(check.sent, check.label)}.`,
+    title: check.ok === true ? t('{0}: check passed', [t(check.label)]) : entry ? t(entry[1]) : t('{0}: inspect evidence', [t(check.label)]),
+    instruction: t(entry?.[2] || 'Inspect the structured evidence; no supported corrective procedure is available.'),
+    explanation: t('Report check: expected {0}; recorded {1}.', [
+      requirementValue(check.expected, check.label, t),
+      requirementValue(check.sent, check.label, t),
+    ]),
   };
 }
 export function duration(seconds) {

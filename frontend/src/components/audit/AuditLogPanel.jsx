@@ -1,7 +1,9 @@
+import { useHubLocale } from "../../i18n/HubLocaleContext";
 import { useState, useEffect } from 'react';
 import { getSessionAuditLog } from '../../api/client';
 
 export default function AuditLogPanel({ sessionId, operationId }) {
+  const { t, intlLocale } = useHubLocale();
   const [auditLog, setAuditLog] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -48,7 +50,7 @@ export default function AuditLogPanel({ sessionId, operationId }) {
       REJECT: 'Operation Rejected',
       CANCEL: 'Operation Cancelled'
     };
-    return map[actionType] || actionType;
+    return t(map[actionType] || actionType);
   };
 
   const parseDetails = (details) => {
@@ -68,8 +70,8 @@ export default function AuditLogPanel({ sessionId, operationId }) {
   };
 
   const formatTimestamp = (timestamp) => {
-    if (!timestamp || !Number.isFinite(new Date(timestamp).getTime())) return 'Not recorded';
-    return new Date(timestamp).toLocaleString('en-US', {
+    if (!timestamp || !Number.isFinite(new Date(timestamp).getTime())) return t('Not recorded');
+    return new Date(timestamp).toLocaleString(intlLocale, {
       year: 'numeric', month: '2-digit', day: '2-digit', timeZoneName: 'short',
       hour: '2-digit',
       minute: '2-digit',
@@ -100,35 +102,35 @@ export default function AuditLogPanel({ sessionId, operationId }) {
     : auditLog;
 
   if (loading && auditLog.length === 0) {
-    return <div className="text-slate-400">Loading audit log...</div>;
+    return <div className="text-slate-400">{t("Loading audit log...")}</div>;
   }
 
   if (error && auditLog.length === 0) {
     return (
       <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-300">
-        {error}
+        {t(error)}
       </div>
     );
   }
 
   if (visibleLog.length === 0) {
-    return <div className="text-slate-400">{error && <p role="status">{error} The last loaded entries may be stale.</p>}No explicitly linked trainee actions recorded</div>;
+    return <div className="text-slate-400">{error && <p role="status">{t(error)} {t("The last loaded entries may be stale.")}</p>}{t("No explicitly linked trainee actions recorded")}</div>;
   }
 
   return (
     <div className="overflow-x-auto">
       {error && (
         <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
-          {error} Showing the last successfully loaded entries.
+          {t(error)} {t("Showing the last successfully loaded entries.")}
         </div>
       )}
       <table className="w-full text-sm text-slate-300">
         <thead>
           <tr className="border-b border-slate-700">
-            <th className="text-left py-2 px-3">Trainee</th>
-            <th className="text-left py-2 px-3">Action</th>
-            <th className="text-left py-2 px-3">Time</th>
-            <th className="text-left py-2 px-3">Details</th>
+            <th className="text-left py-2 px-3">{t("Trainee")}</th>
+            <th className="text-left py-2 px-3">{t("Action")}</th>
+            <th className="text-left py-2 px-3">{t("Time")}</th>
+            <th className="text-left py-2 px-3">{t("Details")}</th>
           </tr>
         </thead>
         <tbody>
@@ -155,11 +157,11 @@ export default function AuditLogPanel({ sessionId, operationId }) {
                 <td className="py-2 px-3 text-slate-400 text-xs">
                   {log.details ? (
                     <span>
-                      {details.username && `Username: ${details.username}`}
-                      {details.gameId && `Game ID: ${details.gameId}`}
-                      {details.operationType && ` | Op: ${details.operationType}`}
-                      {handlingDuration && ` | Handling: ${handlingDuration}`}
-                      {details.handlingStartedAt && ` | Started: ${formatTimestamp(details.handlingStartedAt)}`}
+                      {details.username && t("Username: {0}", [details.username])}
+                      {details.gameId && t("Game ID: {0}", [details.gameId])}
+                      {details.operationType && t(" | Op: {0}", [details.operationType])}
+                      {handlingDuration && t(" | Handling: {0}", [handlingDuration])}
+                      {details.handlingStartedAt && t(" | Started: {0}", [formatTimestamp(details.handlingStartedAt)])}
                     </span>
                   ) : '-'}
                 </td>

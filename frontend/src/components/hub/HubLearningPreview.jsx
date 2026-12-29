@@ -19,7 +19,7 @@ export default function HubLearningPreview({ next, modules, firstVisit, hasStudi
           {firstVisit && <p>{t('Start with the syllabus to review the objectives and prerequisites, then open your first activity. Your progress is saved as you go.')}</p>}
           {next.module.summary && <p>{t(next.module.summary)}</p>}
           {activity && <p><strong>{t('Next activity')}</strong> · {t(activity.title)}</p>}
-          <ProgressBar progress={next.module.progress} label="Module progress" />
+          <ProgressBar progress={next.module.progress} label={t("Module progress")} />
           <div className="hub-home-actions">
             <a className="hub-primary-button" href={moduleHref(next.path, next.module, activity?.id)}>
               {t(started ? 'Resume learning' : 'Start learning')}
