@@ -1,4 +1,7 @@
 import { useMemo } from 'react';
+import { useHubLocale } from '../../i18n/HubLocaleContext';
+import { sessionGroupKey, sessionPersonName } from '../../domain/trainerSessions';
+import { learnerHref } from '../hub/simulatorRoute';
 import {
   CheckCircle2,
   ChevronDown,
@@ -43,8 +46,10 @@ export default function TraineesDirectory({
   sortOrder,
   setSortOrder,
   expandedNames,
-  setExpandedNames
+  setExpandedNames,
+  linkLearners = false
 }) {
+  const { t } = useHubLocale();
   const traineeGroups =
     useMemo(
       () => groupSessionsByTrainee(filteredSessions).sort((a, b) => sortOrder === 'name'
@@ -53,13 +58,13 @@ export default function TraineesDirectory({
       [filteredSessions, sortOrder]
     );
 
-  const toggleExpanded = (traineeName) => {
+  const toggleExpanded = (key) => {
     setExpandedNames((current) => {
       const next = new Set(current);
-      if (next.has(traineeName)) {
-        next.delete(traineeName);
+      if (next.has(key)) {
+        next.delete(key);
       } else {
-        next.add(traineeName);
+        next.add(key);
       }
       return next;
     });
@@ -76,7 +81,7 @@ export default function TraineesDirectory({
             Training Sessions
           </h2>
           <p className="mt-2 max-w-3xl text-sm text-slate-400">
-            Find a trainee, expand their history, and open a session to review activity or reports. Legacy histories share an entered name, not a verified account identity.
+            {t("Find a trainee, expand their history, and open a session to review activity or reports. Older sessions without a linked account are grouped by the name entered at the start.")}
           </p>
         </div>
 
@@ -147,12 +152,13 @@ export default function TraineesDirectory({
         <div className="space-y-4">
           {traineeGroups.map((group) => {
             const isExpanded =
-              expandedNames.has(group.traineeName);
+              expandedNames.has(group.key);
 
             return (
               <TraineeGroup
-                key={group.traineeName}
+                key={group.key}
                 group={group}
+                linkLearners={linkLearners}
                 isExpanded={isExpanded}
                 selectedSessionIds={selectedSessionIds}
                 setSelectedSession={setSelectedSession}
@@ -171,11 +177,12 @@ function groupSessionsByTrainee(sessions) {
   const groups = new Map();
 
   sessions.forEach((session) => {
-    const traineeName =
-      session.trainee_name || 'Unknown Trainee';
+    const key = sessionGroupKey(session);
     const group =
-      groups.get(traineeName) || {
-        traineeName,
+      groups.get(key) || {
+        key,
+        learner: session.learner || null,
+        traineeName: sessionPersonName(session),
         sessions: [],
         active: 0,
         completed: 0,
@@ -193,7 +200,7 @@ function groupSessionsByTrainee(sessions) {
       group.unknown += 1;
     }
 
-    groups.set(traineeName, group);
+    groups.set(key, group);
   });
 
   return Array.from(groups.values())
@@ -228,12 +235,14 @@ function DirectoryStat({
 
 function TraineeGroup({
   group,
+  linkLearners,
   isExpanded,
   selectedSessionIds,
   setSelectedSession,
   toggleExpanded,
   toggleSessionSelection
 }) {
+  const { t } = useHubLocale();
   const latestSession = group.sessions[0];
 
   return (
@@ -241,7 +250,7 @@ function TraineeGroup({
       <button
         type="button"
         aria-expanded={isExpanded}
-        onClick={() => toggleExpanded(group.traineeName)}
+        onClick={() => toggleExpanded(group.key)}
         className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left transition hover:bg-slate-800/35"
       >
         <div className="flex min-w-0 items-center gap-4">
@@ -257,6 +266,7 @@ function TraineeGroup({
               {latestSession?.started_at
                 ? ` · latest ${formatDateTime(latestSession.started_at)}`
                 : ''}
+              {linkLearners && ` · ${group.learner ? t("Hub account") : t("No linked account")}`}
             </p>
           </div>
         </div>
@@ -289,6 +299,7 @@ function TraineeGroup({
 
       {isExpanded && (
         <div className="border-t border-slate-800 bg-slate-950/25 p-4">
+          {linkLearners && group.learner && <p className="trainer-learner-link"><a href={learnerHref(group.learner.id, 'overview')}>{t("Open learner record")}</a></p>}
           <div className="trainer-session-list">
             {group.sessions.map((session) => (
               <SessionTile

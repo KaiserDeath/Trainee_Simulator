@@ -146,3 +146,65 @@
 .trainer-review-operation[aria-pressed="true"] { border-color:#70cee3; background:#20394b; }
 .trainer-review-operation:focus-visible { outline:2px solid #70cee3; outline-offset:3px; }
 @media(max-width:720px) { .trainer-review-grid { grid-template-columns:minmax(0,1fr); } }
+
+/* Simulator settings form */
+.trainer-settings-form fieldset { display:grid; gap:14px; min-width:0; margin:0; padding:0; border:0; }
+.trainer-settings-form legend { padding:0; margin-bottom:6px; font-size:17px; font-weight:600; }
+.trainer-number-field { display:grid; gap:6px; align-content:start; max-width:320px; font-size:13px; font-weight:600; }
+.trainer-number-input { display:flex; align-items:center; border:1px solid var(--tc-control,#5b6a86); border-radius:8px; background:var(--tc-field,#0e1c2d); font-weight:400; }
+.trainer-number-input input { flex:1; min-width:0; min-height:44px; padding:8px 12px; border:0; border-radius:8px; background:transparent; color:inherit; font-size:16px; }
+.trainer-number-input:has([aria-invalid="true"]) { border-color:var(--tc-danger,#ff9aa8); }
+.trainer-number-input > span { padding-inline-end:12px; color:var(--tc-muted); }
+.trainer-field-error { color:var(--tc-danger,#ff9aa8); font-weight:500; }
+.trainer-settings-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding-top:20px; border-top:1px solid var(--tc-line); }
+.trainer-console .trainer-primary-action { min-height:44px; padding:9px 18px; border:1px solid var(--tc-accent); border-radius:8px; background:var(--tc-accent); color:var(--tc-on-accent,#1b1d34); font-weight:650; }
+.trainer-settings-actions .trainer-secondary-action { min-height:44px; }
+.trainer-settings-form .trainer-settings-actions [data-tone="error"] { color:var(--tc-danger,#ff9aa8); }
+.trainer-learner-link { margin:0 0 12px; }
+.trainer-learner-link a { color:var(--tc-accent); font-weight:600; text-decoration:underline; }
+a.trainer-secondary-action { text-decoration:none; }
+
+/* Inside the Training Hub the console joins the Hub's light workspace. The dark
+   prototype uses Tailwind's slate and status scales as roles (950-700 surfaces
+   and borders, 600-50 text), so the scales are re-pointed at Hub tokens here
+   instead of forking every report component into a second theme. */
+.trainer-console[data-embedded] {
+  --tc-bg:var(--hub-page); --tc-panel:var(--hub-surface); --tc-line:var(--hub-border); --tc-muted:var(--hub-muted); --tc-accent:var(--hub-action);
+  --tc-on-accent:#fff; --tc-control:var(--work-control); --tc-field:var(--hub-surface); --tc-danger:var(--work-red);
+  --color-white:var(--work-ink);
+  --color-slate-50:var(--work-ink); --color-slate-100:var(--work-ink); --color-slate-200:var(--work-ink); --color-slate-300:var(--work-muted); --color-slate-400:var(--work-muted); --color-slate-500:var(--work-muted);
+  --color-slate-600:var(--work-line); --color-slate-700:var(--work-line); --color-slate-800:var(--work-line); --color-slate-900:var(--work-surface); --color-slate-950:var(--work-subtle);
+  --color-cyan-200:var(--work-accent); --color-cyan-300:var(--work-accent); --color-cyan-400:var(--work-accent); --color-cyan-500:var(--work-accent); --color-blue-400:var(--work-accent);
+  --color-violet-200:var(--work-accent); --color-violet-300:var(--work-accent); --color-violet-400:var(--work-accent); --color-violet-500:var(--work-accent);
+  --color-emerald-200:var(--work-green); --color-emerald-300:var(--work-green); --color-emerald-400:var(--work-green); --color-emerald-500:var(--work-green); --color-green-400:var(--work-green); --color-green-500:var(--work-green); --color-green-600:var(--work-green);
+  --color-amber-200:var(--work-amber); --color-amber-300:var(--work-amber); --color-amber-400:var(--work-amber); --color-amber-500:var(--work-amber); --color-yellow-400:var(--work-amber); --color-yellow-600:var(--work-amber); --color-orange-400:var(--work-amber);
+  --color-red-200:var(--work-red); --color-red-300:var(--work-red); --color-red-400:var(--work-red); --color-red-500:var(--work-red); --color-red-600:var(--work-red);
+  display:block; height:auto; overflow:visible; background:transparent; color:var(--work-ink); color-scheme:light;
+}
+.trainer-console[data-embedded] :is(.text-cyan-200,.text-cyan-300,.text-cyan-400) { color:var(--hub-action); }
+.trainer-console[data-embedded] .trainer-console-main { overflow:visible; background:transparent; }
+.trainer-console[data-embedded] .trainer-console-main > div { max-width:none; padding:0; overflow:visible; }
+.trainer-console[data-embedded] .trainer-console-main > .trainer-snapshot-toolbar { padding:0 0 16px; margin-bottom:20px; background:transparent; }
+.trainer-console[data-embedded] :is(.trainer-surface,.trainer-kpi-strip > div,.trainer-session-row,.trainer-review-operation) { background:var(--hub-surface); border-color:var(--hub-border); }
+.trainer-console[data-embedded] :is(.trainer-secondary-action,.trainer-data-state button,.trainer-data-table button,.trainer-open-session) { border-color:var(--work-control); background:var(--hub-surface); color:var(--hub-action); }
+.trainer-console[data-embedded] :is(.trainer-secondary-action,.trainer-data-state button,.trainer-data-table button,.trainer-open-session,.trainer-view-switch button,.trainer-directory > div > section > button):hover { background:var(--hub-selection); }
+.trainer-console[data-embedded] .trainer-primary-action:hover { background:var(--hub-action-hover); }
+.trainer-console[data-embedded] :is(.trainer-kpi-icon,.trainer-directory > div > section > button > div:first-child > div:first-child) { background:var(--hub-selection); border-color:transparent; color:var(--hub-action); }
+.trainer-console[data-embedded] :is(.trainer-view-switch button,.trainer-session-tabs button,.trainer-review-operation)[aria-pressed="true"] { background:var(--hub-selection); border-color:var(--hub-action); color:var(--hub-action-hover); }
+.trainer-console[data-embedded] .trainer-session-tabs button[aria-pressed="false"] { background:var(--hub-surface); border:1px solid var(--hub-border); }
+.trainer-console[data-embedded] :is(.trainer-comparison-tools select,.trainer-field input,.trainer-directory-filters input,.trainer-directory-filters select) { min-height:44px; border-color:var(--work-control); background:var(--hub-surface); color:var(--work-ink); }
+.trainer-console[data-embedded] .trainer-comparison-track { background:repeating-linear-gradient(to right,transparent,transparent calc(20% - 1px),var(--hub-border) 20%); }
+.trainer-console[data-embedded] .trainer-comparison-track > span { background:var(--hub-action); }
+.trainer-console[data-embedded] :is(.trainer-timing-details summary,.trainer-text-action) { color:var(--hub-action); }
+.trainer-console[data-embedded] .trainer-data-table thead th { background:var(--hub-soft); }
+.trainer-console[data-embedded] :is(.trainer-state-tag,.trainer-queue-note) { background:var(--hub-soft); border-color:var(--hub-border); color:var(--work-ink); }
+.trainer-console[data-embedded] .trainer-state-completed { background:var(--work-green-soft); border-color:transparent; color:var(--work-green); }
+.trainer-console[data-embedded] .trainer-state-active { background:var(--hub-selection); border-color:transparent; color:var(--hub-action); }
+.trainer-console[data-embedded] .trainer-inline-error { background:var(--work-amber-soft); border-color:transparent; color:var(--work-amber); }
+/* These two scales are borders everywhere else; as fills they are cards, fields and buttons. */
+.trainer-console[data-embedded] :is([class*="bg-slate-700"],[class*="bg-slate-800"]) { background-color:var(--hub-surface); box-shadow:none; }
+.trainer-console[data-embedded] button:is([class*="bg-slate-700"],[class*="bg-slate-800"]) { border:1px solid var(--work-control); color:var(--hub-action); }
+.trainer-console[data-embedded] button:is([class*="bg-slate-700"],[class*="bg-slate-800"]):hover { background-color:var(--hub-selection); }
+.trainer-console[data-embedded] .trainer-console-main :is(select,input:not([type="checkbox"],[type="number"])) { min-height:44px; border:1px solid var(--work-control); border-radius:8px; background-color:var(--hub-surface); color:var(--work-ink); }
+.trainer-console[data-embedded] .blur-2xl,.trainer-console[data-embedded] .blur-xl { display:none; }
+.trainer-console[data-embedded] .trainer-review-operation span { color:var(--hub-muted); }

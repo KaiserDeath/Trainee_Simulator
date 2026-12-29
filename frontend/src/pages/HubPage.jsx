@@ -11,8 +11,8 @@ import {hubMessage} from '../i18n/hubLocale';
 import {useHubLocale} from '../i18n/HubLocaleContext';
 import {HubLocaleProvider,HubLanguageSwitch} from '../i18n/HubLanguageProvider';
 import {hubValidationMessage} from '../i18n/hubLocale';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Activity, BookOpen, ChartNoAxesColumn, ChevronDown, ClipboardCheck, GraduationCap, Images, LayoutGrid, Menu, MessagesSquare, Settings2, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Activity, BookOpen, ChartNoAxesColumn, Gauge, MonitorPlay, SlidersHorizontal, ChevronDown, ClipboardCheck, GraduationCap, Images, LayoutGrid, Menu, MessagesSquare, Settings2, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
 import {
   completeHubActivity,
   approveHubAddCreditsPractice,
@@ -47,8 +47,12 @@ import HubCoachingWorkspace from '../components/hub/HubCoachingWorkspace';
 import HubPolicyStudio from '../components/hub/HubPolicyStudio';
 import HubMediaLibrary from '../components/hub/HubMediaLibrary';
 import HubCohorts from '../components/hub/HubCohorts';
+import {simulatorHref, simulatorRoute} from '../components/hub/simulatorRoute';
 import '../styles/hub.css';
 import '../styles/hub-theme.css';
+
+// Trainer-only tools; learners never download them.
+const SimulatorConsole = lazy(() => import('./DashboardPage'));
 
 const TRAINER_ROLE = 'TRAINER';
 const POSTULANTE_ROLE = 'POSTULANTE';
@@ -121,6 +125,7 @@ const workspaceIcons = {
   profile: Settings2, home: LayoutGrid, management: UsersRound, coaching: MessagesSquare,
   evaluations: ClipboardCheck, reports: ChartNoAxesColumn, progress: GraduationCap,
   'auditor-title': ShieldCheck, groups: UsersRound, assignments: ClipboardCheck,
+  simulator: MonitorPlay, 'simulator-statistics': Gauge, 'simulator-settings': SlidersHorizontal,
 };
 
 export default function HubPage(){return <HubLocaleProvider><HubScreen/></HubLocaleProvider>;}
@@ -137,6 +142,12 @@ function HubScreen() {
   const [coachingSession] = useState(createCoachingSession);
   const coachingDraft = useSyncExternalStore(coachingSession.subscribe,coachingSession.getSnapshot);
   const navigation = useRef(null);
+  const openSimulator = useCallback((section,sessionId)=>{
+    void navigation.current?.request(simulatorHref(section,sessionId)).then(moved=>{
+      if(!moved)return;window.scrollTo(0,0);
+      requestAnimationFrame(()=>{const heading=document.querySelector('.trainer-console h2');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}});
+    });
+  },[]);
   const openStudioCourse = useCallback(id=>navigation.current?.request(id?`#hub-curriculum/${id}`:'#hub-curriculum'),[]);
   const [navigationSupported] = useState(()=>Boolean(window.navigation?.currentEntry?.key && window.navigation?.traverseTo));
   const [leaveDecision,setLeaveDecision] = useState(false);
@@ -158,7 +169,7 @@ function HubScreen() {
         if(!coachingSession.dirty())return false;
         const id=encodeURIComponent(coachingSession.getSnapshot().learnerId);
         const sameDocument=target.origin===window.location.origin&&target.pathname===window.location.pathname&&target.search===window.location.search;
-        const detail=/^#hub-detail\/([^/]+)(?:\/(overview|learning|evaluations|evidence|coaching))?(?:\?([^#]*))?$/.exec(target.hash);
+        const detail=/^#hub-detail\/([^/]+)(?:\/(overview|learning|evaluations|evidence|simulator|coaching))?(?:\?([^#]*))?$/.exec(target.hash);
         return !(sameDocument&&(target.hash==='#hub-main-content'||detail?.[1]===id||(window.location.hash==='#hub-coaching'&&target.hash==='#hub-coaching')));
       },
       confirmLeave,
@@ -277,7 +288,10 @@ function HubScreen() {
         setContext(nextContext);
         const roles = identityRoles(nextContext.identity);
         setIdentity(nextContext.identity);
-        if (roles.includes(POSTULANTE_ROLE)) {
+        // A simulator link opens the trainer workspace even when it is not the account's default.
+        const opensSimulator = roles.includes(TRAINER_ROLE) && simulatorRoute(window.location.hash.replace('#hub-', ''));
+        if (opensSimulator) setWorkspaceRole(TRAINER_ROLE);
+        if (roles.includes(POSTULANTE_ROLE) && !opensSimulator) {
           await loadPath();
         } else if (roles.includes(TRAINER_ROLE) || roles.includes(RRHH_ROLE)) {
           // Directory diagnostics can load while an author starts using Courses.
@@ -630,7 +644,7 @@ function HubScreen() {
             </form>
           )}
           {error.canSignIn && <HubSignInRecovery username={username} />}
-          {!error.canSignIn && <a className="hub-secondary-link" href="/">{t("Return to Operator Simulator")}</a>}
+          {!error.canSignIn && <a className="hub-secondary-link" href="/simulator">{t("Return to Operator Simulator")}</a>}
         </div>
       </main>
     );
@@ -647,10 +661,11 @@ function HubScreen() {
   const staffCopy = STAFF_VIEW_COPY.en;
   const activeWorkspaceRole = roles[0];
   const hasLearnerMode = roleOptions.includes(POSTULANTE_ROLE);
-  const availableSections=isAdministrator?['people','policies','curriculum','assignments','media','system','profile']:isTrainer?['home','curriculum','assignments','media','coaching','groups','progress','management','evaluations','reports','profile']:['home','progress','reports','evaluations','coaching','groups','management','auditor-title','profile'];
-  const detailMatch=/^detail\/([^/]+)(?:\/(overview|learning|evaluations|evidence|coaching))?(?:\?([^#]*))?$/.exec(staffSection);
+  const availableSections=isAdministrator?['people','policies','curriculum','assignments','media','system','profile']:isTrainer?['home','curriculum','assignments','media','coaching','groups','progress','management','evaluations','reports','simulator','simulator-statistics','simulator-settings','profile']:['home','progress','reports','evaluations','coaching','groups','management','auditor-title','profile'];
+  const detailMatch=/^detail\/([^/]+)(?:\/(overview|learning|evaluations|evidence|simulator|coaching))?(?:\?([^#]*))?$/.exec(staffSection);
   const studioCourseMatch=/^curriculum\/([0-9a-f-]{36})$/i.exec(staffSection);
-  const activeSection=studioCourseMatch&&(isAdministrator||isTrainer)?'curriculum':detailMatch&&canManagePostulantes?'detail':availableSections.includes(staffSection)?staffSection:(isAdministrator || isTrainer ? 'curriculum' : 'management');
+  const simulatorView=isTrainer?simulatorRoute(staffSection):null;
+  const activeSection=simulatorView?staffSection.split('/')[0]:studioCourseMatch&&(isAdministrator||isTrainer)?'curriculum':detailMatch&&canManagePostulantes?'detail':availableSections.includes(staffSection)?staffSection:(isAdministrator || isTrainer ? 'curriculum' : 'management');
   async function refreshSnapshot(){
     setSnapshotBusy(true);setTrainerUnavailable('');
     try{const response=await getHubTrainerLearners({search:directorySearch});setTrainerLearners(response.data.postulantes||response.data||[]);setDirectoryPage(response.data.page);setSnapshotUpdatedAt(new Date().toISOString());}
@@ -707,6 +722,7 @@ function HubScreen() {
         <nav id="hub-tools" aria-label={t("Hub tools")}>
           {[
             ...((isAdministrator||isTrainer)?[['Build & Deploy',[['curriculum','Courses'],['assignments','Assignments'],['media','Assets']]]]:[]),
+            ...(isTrainer?[['Simulator',[['simulator','Sessions'],['simulator-statistics','Statistics'],['simulator-settings','Simulator settings']]]]:[]),
             ['Organization',isAdministrator?[['people','Team & Roles']]:[['management','Team & Roles'],['groups','Cohorts & dates']]],
             ...(!isAdministrator?[['Training operations',[['home','Workspace overview'],['coaching','Coaching'],['evaluations','Evaluations'],['reports','Reports'],...(isTrainer?[['progress','Learner progress']]:[['auditor-title','RRHH audit']])]]]:[]),
           ].map(([group,links])=><div className="hub-nav-group" key={group}><p>{t(group)}</p>{links.map(([section,label])=>{
@@ -726,8 +742,8 @@ function HubScreen() {
         {notice && <p className="hub-page-notice" role="status">{t(notice)}</p>}
         {locale==='es'&&contentTranslationUnavailable&&<p className="hub-inline-notice" role="status">{t('Some content may appear in its source language because translations could not be loaded. Your saved actions are unaffected. Refresh the affected view to retry.')}</p>}
         {locale==='es'&&roles.includes(POSTULANTE_ROLE)&&contentTranslationIssues?.learning&&!assessmentOpen&&<button type="button" className="hub-secondary-button" disabled={translationReloading} onClick={refreshContentTranslations}>{t('Refresh content translations')}</button>}
-        {canManagePostulantes&&<HubWorkspacePanel id="hub-home" active={activeSection==='home'} className="hub-section-anchor"><HubStaffHome onOpenLearner={openLearner} learners={trainerLearners} updatedAt={snapshotUpdatedAt} busy={snapshotBusy} unavailable={Boolean(trainerUnavailable)} onRefresh={refreshSnapshot}/></HubWorkspacePanel>}
-        {isTrainer && activeSection==='reports' && <p><a className="hub-secondary-link" href="/trainer">{t("Open simulator session reports")}</a></p>}
+        {canManagePostulantes&&<HubWorkspacePanel id="hub-home" active={activeSection==='home'} className="hub-section-anchor"><HubStaffHome canUseSimulator={isTrainer} onOpenLearner={openLearner} learners={trainerLearners} updatedAt={snapshotUpdatedAt} busy={snapshotBusy} unavailable={Boolean(trainerUnavailable)} onRefresh={refreshSnapshot}/></HubWorkspacePanel>}
+        {isTrainer && activeSection==='reports' && <p><a className="hub-secondary-link" href="#hub-simulator">{t("Open simulator session reports")}</a></p>}
 
         {isAdministrator && <HubWorkspacePanel id="hub-people" active={activeSection==='people'} className="hub-section-anchor">{activeSection==='people' && <><HubAdminAccounts currentUsername={identity.username} recoveryAvailable={context.recoveryAvailable} />{context.recoveryAvailable&&<HubTrainerSupport/>}</>}</HubWorkspacePanel>}
         {isAdministrator && <HubWorkspacePanel id="hub-policies" active={activeSection==='policies'} className="hub-section-anchor"><HubPolicyStudio locale={staffLanguage} /></HubWorkspacePanel>}
@@ -752,6 +768,11 @@ function HubScreen() {
         )}
 
         {canManagePostulantes && <HubWorkspacePanel id="hub-management" active={['management','evaluations','reports'].includes(activeSection)} className="hub-section-anchor"><HubAssessmentManagement section={activeSection==='evaluations'?'evaluations':activeSection==='reports'?'reports':'people'} onOpenLearner={openLearner} canEditEvaluations={isTrainer} canResetPasswords={canManagePostulantes&&context.recoveryAvailable} allowNewHire={context.studioAvailable} /></HubWorkspacePanel>}
+
+        {isTrainer&&<HubWorkspacePanel id={simulatorView?`hub-${activeSection}`:undefined} active={Boolean(simulatorView)} className="hub-section-anchor">
+          <h1 className="hub-simulator-title">{t('Simulator')}</h1>
+          <Suspense fallback={<p role="status">{t('Loading…')}</p>}><SimulatorConsole route={simulatorView||{section:'trainees',sessionId:null}} onNavigate={openSimulator}/></Suspense>
+        </HubWorkspacePanel>}
 
         {canManagePostulantes&&activeSection==='detail'&&<HubLearnerDetail key={detailMatch[1]} learnerId={detailMatch[1]} tab={detailMatch[2]||'overview'} query={detailMatch[3]||''} canEdit={isTrainer} canResetPassword={canManagePostulantes&&context.recoveryAvailable} onBack={returnToDirectory}/>}
         {isAdministrator&&<HubWorkspacePanel active={activeSection==='system'}><HubSystemStatus/></HubWorkspacePanel>}
@@ -800,7 +821,7 @@ function HubScreen() {
       </div>
       <footer className="hub-footer">
         <span>{t(staffCopy.footerStatus)}</span>
-        <a href="/">{t(staffCopy.simulatorLink)}</a>
+        {(isTrainer||hasLearnerMode)&&<a href={isTrainer?'#hub-simulator':'/simulator'}>{t(staffCopy.simulatorLink)}</a>}
       </footer>
     </div>
     </CoachingSessionContext.Provider>

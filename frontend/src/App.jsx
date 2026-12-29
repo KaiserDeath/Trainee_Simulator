@@ -1,4 +1,5 @@
 import { useState, useEffect, lazy, Suspense, Component } from "react";
+import { ArrowLeft } from 'lucide-react';
 
 const SessionStartPage = lazy(() => import('./pages/SessionStartPage'));
 const TraineeDashboard = lazy(() => import('./pages/TraineeDashboard'));
@@ -9,9 +10,18 @@ const VblinkPanel = lazy(() => import('./components/games/VblinkPanel'));
 const HubPage = lazy(() => import('./pages/HubPage'));
 import SimulatorIdentityBoundary from './components/hub/SimulatorIdentityBoundary';
 
-const SESSION_KEY = "casino_trainer_session";
+import { useHubLocale } from './i18n/HubLocaleContext';
+import { SESSION_KEY } from './domain/simulatorSession';
+import './styles/simulator-shell.css';
 
 const AUTH_REQUIRED = import.meta.env.PROD || import.meta.env.VITE_TREZ_AUTH_REQUIRED === 'true';
+const HUB_AVAILABLE = AUTH_REQUIRED || import.meta.env.VITE_TREZ_HUB_ENABLED === 'true';
+
+// The trainer console now lives in the Hub. Keep old bookmarks working; the
+// standalone page remains only for the local prototype without identities.
+if (AUTH_REQUIRED && window.location.pathname === '/trainer') {
+  window.history.replaceState(null, '', '/hub#hub-simulator');
+}
 
 function getDocumentTitle(path) {
   if (/^\/games\/orion-stars\/[^/]+$/.test(path)) {
@@ -37,7 +47,7 @@ function getDocumentTitle(path) {
   return 'Trez Operator Simulator';
 }
 
-function SimulatorApp() {
+function SimulatorApp({ identity }) {
   // ⚡ Keep track of the path in a state variable so React re-renders when it shifts
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
   const hubEnabled = import.meta.env.VITE_TREZ_HUB_ENABLED === 'true';
@@ -87,11 +97,14 @@ function SimulatorApp() {
     );
   }, [session]);
 
+  const [submitted, setSubmitted] = useState(false);
   const handleSessionCreated = (newSession) => {
+    setSubmitted(false);
     setSession(newSession);
   };
 
-  const handleSessionEnded = () => {
+  const handleSessionEnded = (outcome) => {
+    setSubmitted(outcome === 'submitted');
     setSession(null);
   };
 
@@ -113,17 +126,29 @@ function SimulatorApp() {
   }
 
   if (!session) {
-    return <SessionStartPage onSessionCreated={handleSessionCreated} />;
+    return <SimulatorWorkspace hubHref="/hub#/practice"><SessionStartPage identity={identity} submitted={submitted} onSessionCreated={handleSessionCreated} /></SimulatorWorkspace>;
   }
 
-  return <TraineeDashboard session={session} onSessionEnded={handleSessionEnded} />;
+  return <SimulatorWorkspace hubHref="/hub#/practice" sessionActive><TraineeDashboard session={session} hubHref={HUB_AVAILABLE ? '/hub#/practice' : undefined} onSessionEnded={handleSessionEnded} /></SimulatorWorkspace>;
+}
+
+// Links the simulator back to the Hub. Game windows open in their own tab without it.
+function SimulatorWorkspace({children,hubHref,sessionActive=false}){
+  const {t}=useHubLocale();
+  if(!HUB_AVAILABLE)return children;
+  return <div className="simulator-workspace">
+    <div className="simulator-toolbar">
+      <nav aria-label={t('Trez Training Hub')}><a href={hubHref}><ArrowLeft size={16} aria-hidden="true"/>{t('Back to Training Hub')}</a>{sessionActive&&<span>{t('Your session timer keeps running if you leave.')}</span>}</nav>
+    </div>
+    <div className="simulator-workspace-body">{children}</div>
+  </div>;
 }
 
 function AppContent(){
   const path=window.location.pathname;
   if(AUTH_REQUIRED){
     if(path==='/'||path==='/hub'||path.startsWith('/hub/'))return <HubPage/>;
-    return <SimulatorIdentityBoundary trainer={path==='/trainer'}><SimulatorApp/></SimulatorIdentityBoundary>;
+    return <SimulatorIdentityBoundary>{identity=><SimulatorApp identity={identity}/>}</SimulatorIdentityBoundary>;
   }
   return <SimulatorApp/>;
 }

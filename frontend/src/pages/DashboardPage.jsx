@@ -7,21 +7,34 @@ import api, {
 } from '../api/client';
 import AuditLogPanel from '../components/audit/AuditLogPanel';
 import CompletedSessionReport from '../components/dashboard/CompletedSessionReport';
-import DashboardSidebar, { TrainerSettings } from '../components/dashboard/DashboardSidebar';
+import DashboardSidebar from '../components/dashboard/DashboardSidebar';
+import TrainerSettings from '../components/dashboard/TrainerSettings';
 import GlobalOperationStatistics from '../components/dashboard/GlobalOperationStatistics';
 import LiveSessionView from '../components/dashboard/LiveSessionView';
 import SessionStatisticsView from '../components/dashboard/SessionStatisticsView';
 import TraineesDirectory from '../components/dashboard/TraineesDirectory';
+import { settingsDraft } from '../domain/simulatorSettings';
+import { sessionGroupKey, sessionPersonName } from '../domain/trainerSessions';
+import { learnerHref } from '../components/hub/simulatorRoute';
+import { useHubLocale } from '../i18n/HubLocaleContext';
 import '../styles/trainer-console.css';
 
-export default function DashboardPage() {
+// Standalone at /trainer for the local prototype. Inside the Training Hub the
+// Hub owns navigation: `route` selects the view and `onNavigate` requests one.
+export default function DashboardPage({ route = null, onNavigate }) {
+  const embedded = Boolean(route);
+  const { t } = useHubLocale();
   const [sessions, setSessions] = useState([]);
-  const [selectedSessionId, setSelectedSessionId] = useState(null);
+  const [localRoute, setLocalRoute] = useState({ section: 'trainees', sessionId: null });
+  const { section: dashboardSection, sessionId: selectedSessionId } = route || localRoute;
   const selectedSession = sessions.find((session) => session.id === selectedSessionId) || null;
-  const setSelectedSession = (session) => setSelectedSessionId(session?.id || null);
+  const openView = (section, sessionId = null) => {
+    if (embedded) onNavigate(section, sessionId);
+    else setLocalRoute({ section, sessionId });
+  };
+  const setSelectedSession = (session) => openView('trainees', session?.id || null);
   const [selectedSessionIds, setSelectedSessionIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
-  const [dashboardSection, setDashboardSection] = useState('trainees');
   const [viewMode, setViewMode] = useState('live'); // 'live', 'report', 'audit'
   const [traineeSearch, setTraineeSearch] = useState('');
   const [operationTimeStats, setOperationTimeStats] = useState(null);
@@ -31,109 +44,42 @@ export default function DashboardPage() {
   const [viewRefreshKey, setViewRefreshKey] = useState(0);
   const [sessionsRefreshing, setSessionsRefreshing] = useState(false);
   const [sessionsError, setSessionsError] = useState('');
-  const [sessionTimeoutMinutes, setSessionTimeoutMinutes] = useState(30);
-  const [minOpm, setMinOpm] = useState(2);
-  const [maxOpm, setMaxOpm] = useState(4);
+  const [savedSettings, setSavedSettings] = useState(null);
+  const [draftSettings, setDraftSettings] = useState(null);
+  const [settingsError, setSettingsError] = useState(false);
   const [saveStatus, setSaveStatus] = useState('idle'); // 'idle', 'saving', 'saved', 'error'
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sessionStatus, setSessionStatus] = useState('');
   const [sortOrder, setSortOrder] = useState('recent');
   const [expandedNames, setExpandedNames] = useState(() => new Set());
 
-  // Load settings from backend on mount
-  useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const response = await getSimulatorSettings();
-        if (response.data) {
-          if (response.data.sessionTimeoutMinutes !== undefined) {
-            setSessionTimeoutMinutes(response.data.sessionTimeoutMinutes);
-          }
-          if (response.data.minOpm !== undefined) {
-            setMinOpm(response.data.minOpm);
-          }
-          if (response.data.maxOpm !== undefined) {
-            setMaxOpm(response.data.maxOpm);
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load simulator settings from backend', err);
-      }
-    };
-    loadSettings();
+  const loadSettings = useCallback(async () => {
+    setSettingsError(false);
+    try {
+      const { data } = await getSimulatorSettings();
+      const loaded = { sessionTimeoutMinutes: 30, minOpm: 2, maxOpm: 4, ...data };
+      setSavedSettings(loaded);
+      setDraftSettings(settingsDraft(loaded));
+    } catch (err) {
+      setSettingsError(true);
+      console.error('Failed to load simulator settings from backend', err);
+    }
   }, []);
 
-  const handleTimeoutChange = async (minutes) => {
-    const val = Number(minutes);
-    setSessionTimeoutMinutes(val);
-    
-    if (!val || val <= 0) return;
+  useEffect(() => {
+    void Promise.resolve().then(loadSettings);
+  }, [loadSettings]);
 
+  const saveSettings = async (values) => {
     setSaveStatus('saving');
     try {
-      await updateSimulatorSettings({ sessionTimeoutMinutes: val });
+      await updateSimulatorSettings(values);
+      setSavedSettings(values);
+      setDraftSettings(settingsDraft(values));
       setSaveStatus('saved');
-      setTimeout(() => setSaveStatus('idle'), 2500);
     } catch (err) {
       console.error('Failed to save settings to backend', err);
       setSaveStatus('error');
-      setTimeout(() => setSaveStatus('idle'), 4000);
-    }
-  };
-
-  const handleMinOpmChange = async (val) => {
-    const minVal = Number(val);
-    setMinOpm(minVal);
-    if (minVal < 0) return;
-
-    // Validate minOpm <= maxOpm, adjust max if needed
-    const newMax = Math.max(maxOpm, minVal);
-    if (newMax !== maxOpm) {
-      setMaxOpm(newMax);
-    }
-
-    setSaveStatus('saving');
-    try {
-      // FIX: Include sessionTimeoutMinutes in the request body
-      await updateSimulatorSettings({ 
-        sessionTimeoutMinutes, 
-        minOpm: minVal, 
-        maxOpm: newMax 
-      });
-      setSaveStatus('saved');
-      setTimeout(() => setSaveStatus('idle'), 2500);
-    } catch (err) {
-      console.error('Failed to save settings to backend', err);
-      setSaveStatus('error');
-      setTimeout(() => setSaveStatus('idle'), 4000);
-    }
-  };
-
-  const handleMaxOpmChange = async (val) => {
-    const maxVal = Number(val);
-    setMaxOpm(maxVal);
-    if (maxVal < 0) return;
-
-    // Validate maxOpm >= minOpm, adjust min if needed
-    const newMin = Math.min(minOpm, maxVal);
-    if (newMin !== minOpm) {
-      setMinOpm(newMin);
-    }
-
-    setSaveStatus('saving');
-    try {
-      // FIX: Include sessionTimeoutMinutes in the request body
-      await updateSimulatorSettings({ 
-        sessionTimeoutMinutes, 
-        minOpm: newMin, 
-        maxOpm: maxVal 
-      });
-      setSaveStatus('saved');
-      setTimeout(() => setSaveStatus('idle'), 2500);
-    } catch (err) {
-      console.error('Failed to save settings to backend', err);
-      setSaveStatus('error');
-      setTimeout(() => setSaveStatus('idle'), 4000);
     }
   };
 
@@ -150,8 +96,6 @@ export default function DashboardPage() {
           .map((session) => session.id);
         return new Set(validIds);
       });
-
-      setSelectedSessionId((id) => sessionList.some((session) => session.id === id) ? id : null);
     } catch (err) {
       setSessionsError('Sessions could not be updated. Previously loaded data may be stale.');
       console.error('Failed to fetch sessions', err);
@@ -167,6 +111,7 @@ export default function DashboardPage() {
       const traineeName = (session.trainee_name || '').toLowerCase();
       return (!sessionStatus || session.status === sessionStatus) && (
         traineeName.includes(search) ||
+        sessionPersonName(session).toLowerCase().includes(search) ||
         session.id.toLowerCase().includes(search)
       );
     });
@@ -184,7 +129,7 @@ export default function DashboardPage() {
       : viewMode;
 
   const relatedSessions = selectedSession
-    ? sessions.filter((session) => session.trainee_name === selectedSession.trainee_name)
+    ? sessions.filter((session) => sessionGroupKey(session) === sessionGroupKey(selectedSession))
       .sort((a, b) => new Date(b.started_at || 0) - new Date(a.started_at || 0))
     : [];
 
@@ -276,18 +221,21 @@ export default function DashboardPage() {
     };
   }, [statsRefreshKey, dashboardSection]);
 
+  // The Hub already provides the page's main landmark.
+  const Main = embedded ? 'div' : 'main';
+
   return (
-    <div className="trainer-console" data-sidebar-open={sidebarOpen}>
-      <header className="trainer-console-topbar">
+    <div className="trainer-console" data-embedded={embedded || undefined} data-sidebar-open={sidebarOpen}>
+      {!embedded && <><header className="trainer-console-topbar">
         <div><strong>Trainer workspace</strong><span>Simulator controls · Sessions · Reports</span></div>
         <button type="button" className="trainer-menu-toggle" aria-expanded={sidebarOpen} aria-controls="trainer-sidebar" onClick={() => setSidebarOpen((open) => !open)}>{sidebarOpen ? 'Close controls' : 'Menu & controls'}</button>
         <span className="trainer-console-context">{dashboardSection === 'statistics' ? 'Statistics / All recorded sessions' : dashboardSection === 'settings' ? 'Settings / Simulator' : selectedSession ? 'Sessions / Report' : 'Sessions / Directory'}</span>
       </header>
-      <DashboardSidebar dashboardSection={dashboardSection} onNavigate={(section) => { setDashboardSection(section); setSidebarOpen(false); }} />
+      <DashboardSidebar dashboardSection={dashboardSection} onNavigate={(section) => { openView(section); setSidebarOpen(false); }} /></>}
 
       {/* MAIN CONTENT */}
-      <main className="trainer-console-main">
-        <div className="flex flex-wrap items-center gap-3 p-4">
+      <Main className="trainer-console-main">
+        {!(embedded && dashboardSection === 'settings') && <div className="trainer-snapshot-toolbar flex flex-wrap items-center gap-3 p-4">
           <button type="button" disabled={sessionsRefreshing || statsRefreshing} onClick={() => {
             void fetchSessions();
             setStatsRefreshKey((key) => key + 1);
@@ -295,18 +243,24 @@ export default function DashboardPage() {
           }} className="rounded border border-slate-600 px-4 py-2 text-slate-100 disabled:opacity-50">{sessionsRefreshing || statsRefreshing ? 'Updating…' : 'Update'}</button>
           <span className="text-sm text-slate-400">Snapshot view. Use Update to load current data.</span>
           {sessionsError && <p role="alert">{sessionsError}</p>}
-        </div>
+          {selectedSessionId && !selectedSession && !loading && !sessionsError && <p role="alert">{t("That session is no longer available. Showing all sessions.")}</p>}
+        </div>}
         
         {dashboardSection === 'statistics' ? (
           <div className="flex-1 overflow-y-auto p-8 relative z-10">
-            <GlobalOperationStatistics stats={operationTimeStats} error={statsError} refreshing={statsRefreshing} onRefresh={() => setStatsRefreshKey((key) => key + 1)} sessions={sessions} activeSessionCount={activeSessionCount} onSelectSession={(session) => { setSelectedSession(session); setViewMode('report'); setDashboardSection('trainees'); }} onShowSessions={() => { setSelectedSession(null); setDashboardSection('trainees'); }} />
+            <GlobalOperationStatistics stats={operationTimeStats} error={statsError} refreshing={statsRefreshing} onRefresh={() => setStatsRefreshKey((key) => key + 1)} sessions={sessions} activeSessionCount={activeSessionCount} onSelectSession={(session) => { setViewMode('report'); setSelectedSession(session); }} onShowSessions={() => setSelectedSession(null)} />
           </div>
         ) : dashboardSection === 'settings' ? (
-          <div className="flex-1 overflow-y-auto"><TrainerSettings handleMaxOpmChange={handleMaxOpmChange} handleMinOpmChange={handleMinOpmChange} handleTimeoutChange={handleTimeoutChange} maxOpm={maxOpm} minOpm={minOpm} saveStatus={saveStatus} sessionTimeoutMinutes={sessionTimeoutMinutes} /></div>
+          <div className="flex-1 overflow-y-auto"><TrainerSettings
+            draft={draftSettings} saved={savedSettings} loadError={settingsError} status={saveStatus}
+            onChange={(field, value) => { setSaveStatus('idle'); setDraftSettings(current => ({ ...current, [field]: value })); }}
+            onDiscard={() => { setSaveStatus('idle'); setDraftSettings(settingsDraft(savedSettings)); }}
+            onReload={loadSettings} onSave={saveSettings}
+          /></div>
         ) : selectedSession ? (
           <div className="flex-1 overflow-y-auto p-8 relative z-10">
             <div className="mb-5 rounded border border-slate-700 bg-slate-900 p-4">
-              <label className="grid gap-2 text-sm text-slate-200">Session history for this entered name
+              <label className="grid gap-2 text-sm text-slate-200">{selectedSession.learner ? t("Session history for this learner") : t("Session history for this entered name")}
                 <select className="min-h-11 w-full rounded border border-slate-600 bg-slate-950 p-2 text-slate-100" value={selectedSession.id} onChange={(event) => {
                   const next = relatedSessions.find((session) => session.id === event.target.value);
                   if (next) setSelectedSession(next);
@@ -314,7 +268,7 @@ export default function DashboardPage() {
                   {relatedSessions.map((session) => <option key={session.id} value={session.id}>{session.started_at ? new Date(session.started_at).toLocaleString() : 'Date not recorded'} · {session.status} · {session.id.slice(0, 8)}</option>)}
                 </select>
               </label>
-              <p className="mt-2 text-xs text-slate-400">{relatedSessions.length} sessions, newest first. Legacy sessions are grouped by entered name, which is not a verified account identity.</p>
+              <p className="mt-2 text-xs text-slate-400">{relatedSessions.length} {selectedSession.learner ? t("sessions, newest first. Linked to a verified Training Hub account.") : t("sessions, newest first. Legacy sessions are grouped by entered name, which is not a verified account identity.")}</p>
             </div>
             <header className="mb-8 flex flex-wrap gap-4 justify-between items-end border-b border-slate-800/50 pb-6">
               <div>
@@ -326,7 +280,7 @@ export default function DashboardPage() {
                   All Trainees
                 </button>
                 <h2 className="text-3xl font-bold text-white tracking-tight mb-2">
-                  {selectedSession.trainee_name}'s Session
+                  {t("{0}'s Session", [sessionPersonName(selectedSession)])}
                 </h2>
                 <p className="text-slate-400 font-mono text-sm">
                   ID: {selectedSession.id}
@@ -344,7 +298,8 @@ export default function DashboardPage() {
                 )}
               </div>
               
-              <div className="flex gap-3">
+              <div className="flex flex-wrap gap-3">
+                {embedded && selectedSession.learner && <a className="trainer-secondary-action" href={learnerHref(selectedSession.learner.id, 'overview')}>{t("Open learner record")}</a>}
                 {selectedSession.status === 'active' && (
                   <button
                     onClick={async () => {
@@ -436,12 +391,13 @@ export default function DashboardPage() {
             ) : effectiveViewMode === 'session-statistics' ? (
               <SessionStatisticsView key={`${selectedSession.id}:${viewRefreshKey}`} refreshKey={viewRefreshKey} sessionId={selectedSession.id} />
             ) : (
-              <CompletedSessionReport key={`${selectedSession.id}:${viewRefreshKey}`} refreshKey={viewRefreshKey} sessionId={selectedSession.id} />
+              <CompletedSessionReport coachingHref={!embedded ? '/hub' : selectedSession.learner ? learnerHref(selectedSession.learner.id, 'coaching') : '#hub-coaching'} key={`${selectedSession.id}:${viewRefreshKey}`} refreshKey={viewRefreshKey} sessionId={selectedSession.id} />
             )}
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-8 relative z-10">
             <TraineesDirectory
+              linkLearners={embedded}
               allSelected={allSelected}
               deleteSelectedSessions={deleteSelectedSessions}
               filteredSessions={filteredSessions}
@@ -461,7 +417,7 @@ export default function DashboardPage() {
             />
           </div>
         )}
-      </main>
+      </Main>
     </div>
   );
 }

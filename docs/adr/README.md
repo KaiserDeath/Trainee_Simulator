@@ -22,6 +22,7 @@ Architecture decision records (ADRs) capture the durable engineering choices for
 | [0008](0008-hub-navigation-and-module-contract.md) | Accepted | Approved learner views, stable module links and explicit built-in activity handlers |
 | [0009](0009-targeted-training-and-configurable-responsibilities.md) | Accepted | Targeted assignments preserve original results; position labels do not grant permissions |
 | [0010](0010-governed-bilingual-authoring.md) | Accepted | Exact-source bilingual lesson approval and private question versions preserve historical snapshots |
+| [0014](0014-simulator-inside-the-training-hub.md) | Implemented locally | Trainer simulator tools live in the Hub; sessions show only explicit account links |
 
 ## Guardrail
 

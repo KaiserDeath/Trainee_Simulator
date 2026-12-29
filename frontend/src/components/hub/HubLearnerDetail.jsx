@@ -5,6 +5,7 @@ import HubPasswordResetDialog from './HubPasswordResetDialog';
 import HubCoachingWorkspace from './HubCoachingWorkspace';
 import HubWorkspacePanel from './HubWorkspacePanel';
 import HubLearnerTimeline from './HubLearnerTimeline';
+import HubLearnerSimulator from './HubLearnerSimulator';
 import {useHubResource} from './useHubResource';
 import {HubPageHeader,HubButton,HubSnapshot,HubEmptyState} from './HubUi';
 
@@ -34,8 +35,8 @@ export default function HubLearnerDetail({learnerId,tab,query,canEdit,canResetPa
   const report=reportResource.data;
   const enrolments=learner?.enrolments||[];
   const target=(name,dates=appliedDates)=>{const search=new URLSearchParams(Object.fromEntries(Object.entries(dates).filter(([,value])=>value))).toString();return `#hub-detail/${encodeURIComponent(learnerId)}/${name}${search?'?'+search:''}`;};
-  const refresh=()=>{if(reportVisible){if(learnerResource.error)void learnerResource.refresh();void reportResource.refresh();}else if(tab==='coaching'){if(learnerResource.error)void learnerResource.refresh();setRevision(value=>value+1);}else void learnerResource.refresh();};
-  const tabs=[['overview','Overview'],['learning','Learning progress'],['evaluations','Evaluations'],['evidence','Evidence'],['coaching','Coaching']];
+  const refresh=()=>{if(reportVisible){if(learnerResource.error)void learnerResource.refresh();void reportResource.refresh();}else if(['coaching','simulator'].includes(tab)){if(learnerResource.error)void learnerResource.refresh();setRevision(value=>value+1);}else void learnerResource.refresh();};
+  const tabs=[['overview','Overview'],['learning','Learning progress'],['evaluations','Evaluations'],['evidence','Evidence'],...(canEdit?[['simulator','Simulator']]:[]),['coaching','Coaching']];
   return <section className="hub-learner-detail">
     <HubButton onClick={onBack}>{t('Back to learners')}</HubButton>
     <HubPageHeader title={learner?.displayName||learner?.display_name||t('Learner record')} actions={<>{canResetPassword&&learner?.username&&learner.status==='active'&&learner.canResetPassword!==false&&<HubButton onClick={()=>setResetOpen(true)}>{t('Reset password')}</HubButton>}<HubButton disabled={reportVisible?reportResource.busy:learnerResource.busy} onClick={refresh}>{t('Update snapshot')}</HubButton></>}>
@@ -55,6 +56,7 @@ export default function HubLearnerDetail({learnerId,tab,query,canEdit,canResetPa
       {report?.truncated&&<p className="hub-warning-notice" role="status">{t('Showing the 500 most recent attempts in this learner/date window. Narrow the date range to review older results.')}</p>}
       {report&&<><p className="hub-meta-label">{t('History is limited to this learner and the applied date window.')}</p><HubLearnerTimeline dates={appliedDates} learnerId={learnerId} attempts={report.attempts||[]} evidence={tab==='evidence'} selectedAttempt={selectedAttempt}/></>}
     </section>}
+    {tab==='simulator'&&canEdit&&<HubLearnerSimulator learnerId={learnerId} refreshToken={revision}/>}
     {resetOpen&&learner&&<HubPasswordResetDialog account={{id:learnerId,username:learner.username,displayName:learner.displayName||learner.display_name}} onClose={()=>setResetOpen(false)} resetPasswordForAccount={resetHubPostulantePassword}/>}
     <HubWorkspacePanel active={tab==='coaching'}><HubCoachingWorkspace initialLearnerId={learnerId} refreshToken={revision} canEdit={canEdit}/></HubWorkspacePanel>
   </section>;

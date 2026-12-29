@@ -262,7 +262,7 @@ function LegacyReport({ report }) {
   );
 }
 
-export default function CompletedSessionReport({ sessionId, refreshKey = 0 }) {
+export default function CompletedSessionReport({ sessionId, refreshKey = 0, coachingHref = '/hub' }) {
   const [filter, setFilter] = useState('Attention');
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
@@ -307,7 +307,7 @@ export default function CompletedSessionReport({ sessionId, refreshKey = 0 }) {
             <h5 className="font-semibold">{issue.title}</h5><p>{issue.explanation}</p><p className="text-sm text-slate-400">Expected procedure: {issue.instruction}</p><small>Source: report validation check “{check.label}” · {issue.code} v{issue.version}</small>
           </section>; })}
           <details><summary className="cursor-pointer">Linked trainee evidence timeline</summary><p className="text-sm text-slate-400 my-3">Only events explicitly linked by operation ID are included. Times use your browser time zone.</p>{selected.id ? <AuditLogPanel key={selected.id} sessionId={sessionId} operationId={selected.id} /> : <p>Operation ID not recorded; events cannot be linked.</p>}</details>
-          <p className="text-sm text-slate-500"><a className="underline" href="/hub">Open private coaching in Training Hub</a>. Notes keep their own revision history and do not change the recorded score.</p>
+          <p className="text-sm text-slate-500"><a className="underline" href={coachingHref}>Open private coaching in Training Hub</a>. Notes keep their own revision history and do not change the recorded score.</p>
         </article>}
       </div>
     </section>

@@ -14,8 +14,10 @@ import {
   logActionEvent
 } from '../engine/AuditLogger.js';
 import GameMaster from '../engine/GameMaster.js';
+import { listTrainerSessions } from '../services/trainerSessionDirectory.js';
 
 const router = Router();
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 //
 // LOG TRAINEE ACTION
@@ -72,21 +74,17 @@ router.get('/sessions', async (
   res
 ) => {
 
-  const { data, error } =
-    await supabase
-      .from('trainee_sessions')
-      .select('*')
-      .order('started_at', {
-        ascending: false
-      });
-
-  if (error) {
-    return res.status(500).json({
-      error: error.message
-    });
+  const { learnerId } = req.query;
+  if (learnerId !== undefined && !UUID.test(learnerId)) {
+    return res.status(400).json({ error: 'learnerId must be a valid identifier' });
   }
 
-  res.json(data);
+  try {
+    res.json(await listTrainerSessions(supabase, { learnerId }));
+  } catch (error) {
+    console.error('Failed to list trainer sessions', error);
+    res.status(500).json({ error: error.message });
+  }
 });
 
 router.get('/operation-time-stats', async (

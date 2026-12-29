@@ -10,7 +10,7 @@ import CustomerPanel from '../components/customers/CustomerPanel';
 import GamesLauncher from '../components/games/GamesLauncher';
 
 
-export default function TraineeDashboard({ session, onSessionEnded }) {
+export default function TraineeDashboard({ session, hubHref, onSessionEnded }) {
   const [activeView, setActiveView] = useState('movements');
   const [sessionState, setSessionState] = useState(session);
   const [performance, setPerformance] = useState(null);
@@ -92,7 +92,7 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
       return;
     }
 
-    onSessionEnded();
+    onSessionEnded('submitted');
   };
 
   return (
@@ -165,6 +165,7 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
           performanceUnavailable={performanceUnavailable}
           onSubmit={handleSubmitSession}
           onRetry={onSessionEnded}
+          hubHref={hubHref}
         />
       )}
     </>
@@ -176,7 +177,8 @@ function SessionCompleteOverlay({
   performance,
   performanceUnavailable,
   onSubmit,
-  onRetry
+  onRetry,
+  hubHref
 }) {
   const minutes =
     session?.started_at && session?.ended_at
@@ -264,8 +266,9 @@ function SessionCompleteOverlay({
               Retry Session
             </button>
           </div>
-          <div className="text-sm text-slate-300">
-            Review detailed metrics in the reports tab anytime.
+          <div className="space-y-2 text-sm text-slate-300">
+            <p>Review detailed metrics in the reports tab anytime.</p>
+            {hubHref && <p><a className="font-semibold text-cyan-200 underline" href={hubHref}>Back to Training Hub</a></p>}
           </div>
         </div>
       </div>

@@ -12,6 +12,7 @@ import HubLearningPreview from './HubLearningPreview';
 import HubScoredEvaluationOverview from './HubScoredEvaluationOverview';
 import HubCohorts from './HubCohorts';
 import HubTrainingAssignments from './HubTrainingAssignments';
+import HubSimulatorPractice from './HubSimulatorPractice';
 
 const stateText = {available: 'Available', completed: 'Completed', locked: 'Prerequisite required'};
 const selectionFor = (paths, route) => {
@@ -151,7 +152,7 @@ export default function HubLearnerWorkspace({paths, busyActivityId, onCompleteAc
     {!assessmentOpen && route.kind === 'studio' && <div data-learner-view><HubStudioStudy key={route.release} release={route.release} lessonId={route.lesson} onStudyItem={rememberStudyItem}/></div>}
     {!assessmentOpen&&route.kind==='account'&&<div data-learner-view><h1>{t('My account')}</h1><HubPasswordPanel/></div>}
     {!assessmentOpen&&route.kind==='results'&&<div data-learner-view><HubLearnerResults paths={paths}/></div>}
-    {!assessmentOpen&&route.kind==='practice'&&<div data-learner-view><h1>{t('Practice')}</h1><p>{t('Practice does not change an official evaluation result.')}</p><a className="hub-primary-button" href="/simulator">{t('Open free operator simulator')}</a><h2>{t('Assigned training')}</h2><a href="#/catalog">{t('Browse modules')}</a><HubTrainingAssignments mine paths={paths}/></div>}
+    {!assessmentOpen&&route.kind==='practice'&&<div data-learner-view><h1>{t('Practice')}</h1><HubSimulatorPractice/><h2>{t('Assigned training')}</h2><a href="#/catalog">{t('Browse modules')}</a><HubTrainingAssignments mine paths={paths}/></div>}
     {!assessmentOpen && route.kind === 'catalog' && <div data-learner-view>
       <div className="hub-workspace-intro"><h1>{t('Module catalog')}</h1><p>{t('Explore assigned modules. Prerequisites explain what you can open next.')}</p></div>
       {catalogPath && <section className="hub-home-card" aria-labelledby="hub-course-preview-title"><h2 id="hub-course-preview-title">{t(catalogPath.course.title || 'Assigned course')}</h2>{catalogPath.course.description && <p>{t(catalogPath.course.description)}</p>}<ProgressBar progress={catalogPath.progress} label="Course progress"/></section>}
