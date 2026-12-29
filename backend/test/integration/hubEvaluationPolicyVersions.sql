@@ -2,7 +2,7 @@ BEGIN;
 DO $$
 DECLARE trainer UUID:=gen_random_uuid();learner UUID:=gen_random_uuid();second_learner UUID:=gen_random_uuid();course UUID:=gen_random_uuid();module UUID:=gen_random_uuid();enrolment UUID;
   evaluation UUID:='10000000-0000-4000-8000-000000000401';old_policy public.hub_scored_evaluations%ROWTYPE;new_policy public.hub_scored_evaluations%ROWTYPE;
-  result JSONB;first_attempt UUID;second_attempt UUID;invalid JSONB;current_revision INTEGER;
+  result JSONB;first_attempt UUID;second_attempt UUID;invalid JSONB;current_revision INTEGER;initial_spanish JSONB;
 BEGIN
   INSERT INTO public.hub_identities(id,external_subject_reference) VALUES(trainer,'policy-trainer'),(learner,'policy-learner'),(second_learner,'policy-second');
   INSERT INTO public.hub_role_assignments(identity_id,role_id) SELECT trainer,id FROM public.hub_roles WHERE code='trainer';
@@ -14,6 +14,8 @@ BEGIN
     SELECT id,course,module,'completed',now(),now() FROM public.hub_enrolments WHERE course_id=course;
   UPDATE public.hub_scored_evaluations SET publication_status='published',is_provisional=FALSE,prerequisite_module_ids=ARRAY[module],theory_item_codes=ARRAY['verification-first'] WHERE id=evaluation;
   old_policy:=public.hub_effective_evaluation(evaluation);current_revision:=old_policy.revision;
+  SELECT display_es INTO STRICT initial_spanish FROM public.hub_theory_question_versions WHERE stable_code='verification-first' AND version=1;
+  IF NOT initial_spanish?'question' THEN RAISE EXCEPTION 'built-in question lacks its Spanish companion';END IF;
   result:=public.hub_start_scored_evaluation_attempt('policy-learner',evaluation,'policy-before');first_attempt:=(result->>'attemptId')::uuid;
   result:=public.hub_publish_bilingual_theory_question('policy-trainer','verification-first',1,'Which exact evidence must be checked before changing credit?',
     '[{"id":"verify","label":"The verified customer, licensed access, amount and histories"},{"id":"name","label":"Only the display name"}]','verify','Existing verification-first operator requirements','Clarify the exact evidence required',
@@ -38,7 +40,7 @@ BEGIN
   result:=public.hub_evaluation_runtime_command('policy-second',second_attempt,'start','{}','question-pin-after');
   IF NOT EXISTS(SELECT 1 FROM public.hub_evaluation_runtime r CROSS JOIN LATERAL jsonb_array_elements(r.theory_snapshot) q WHERE r.attempt_id=second_attempt AND (q->>'version')::integer=2) THEN RAISE EXCEPTION 'future attempt missed the new question version';END IF;
   IF hub_runtime_question_translations('policy-second',second_attempt)->0->'displayEs'->'choices'->>'verify'<>'El cliente verificado, el acceso autorizado, el importe y los historiales' THEN RAISE EXCEPTION 'assigned question Spanish counterpart was not pinned';END IF;
-  IF hub_runtime_question_translations('policy-learner',first_attempt)->0->'displayEs'->>'question' IS NOT NULL THEN RAISE EXCEPTION 'old question acquired the new Spanish version';END IF;
+  IF hub_runtime_question_translations('policy-learner',first_attempt)->0->'displayEs' IS DISTINCT FROM initial_spanish THEN RAISE EXCEPTION 'old question acquired the new Spanish version';END IF;
   BEGIN
     PERFORM hub_runtime_question_translations('policy-learner',second_attempt);RAISE EXCEPTION 'foreign question translation read accepted';
   EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'HUB_ACCESS_DENIED' THEN RAISE;END IF;END;

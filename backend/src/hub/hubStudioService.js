@@ -111,8 +111,9 @@ function learnerCourse(entry, locale) {
   };
 }
 
-export function createHubStudioService({ client, enabled }) {
+export function createHubStudioService({ client, enabled, pilotEnabled = false }) {
   const isAvailable = hubMigrationCapability(client, 'studio_new_hire');
+  const pilotSchemaAvailable = hubMigrationCapability(client, 'studio_pilot');
   async function rpc(name, params) {
     const { data, error } = await client.rpc(name, params);
     if (!error) return data;
@@ -132,38 +133,68 @@ export function createHubStudioService({ client, enabled }) {
   }
 
   const featureOff = () => new HubError(503, 'HUB_STUDIO_PAUSED', 'Course authoring is paused.');
+  const emptyStaff = { enabled: false, courses: [], notifications: [] };
+  async function pilotScope(identity, course = null) {
+    if (!pilotEnabled || !await pilotSchemaAvailable()) return null;
+    return rpc('hub_studio_pilot_scope', { p_subject: identity.subjectId, p_course: course });
+  }
+
   return Object.freeze({
     isAvailable,
     async staff(identity, course) {
-      if ((!enabled && !course) || !await isAvailable()) return { enabled: false, courses: [], notifications: [] };
-      const result = await rpc('hub_studio_staff', { p_subject: identity.subjectId, p_course: workspaceUuid(course, true) });
-      return { enabled, ...result };
+      const courseId = workspaceUuid(course, true);
+      const pilot = !enabled ? await pilotScope(identity, courseId) : null;
+      if (pilotEnabled && !enabled && (!pilot || (courseId && !pilot.courses.includes(courseId)))) return emptyStaff;
+      if ((!enabled && !pilot && !courseId) || !await isAvailable()) return emptyStaff;
+      const result = await rpc('hub_studio_staff', { p_subject: identity.subjectId, p_course: courseId });
+      if (!pilot) return { enabled, ...result };
+      return {
+        ...result, enabled: true,
+        courses: result.courses.filter(row => pilot.courses.includes(row.id)).map(row => ({
+          ...row, reviewers: row.reviewers?.filter(reviewer => pilot.reviewers.includes(reviewer.id)),
+        })),
+        notifications: result.notifications.filter(notice => pilot.courses.includes(notice.courseId)),
+      };
     },
     async audience(identity, search = '', selected = '') {
-      if (!await isAvailable()) return { people: [], cohorts: [], reviewers: [] };
+      const pilot = !enabled ? await pilotScope(identity) : null;
+      if ((pilotEnabled && !enabled && !pilot) || !await isAvailable()) return { people: [], cohorts: [], reviewers: [] };
       const ids = text(selected, 4100).split(',').filter(Boolean).map(id => workspaceUuid(id));
-      return rpc('hub_studio_audience_options', { p_subject: identity.subjectId, p_search: text(search, 120), p_selected: ids });
+      const result = await rpc('hub_studio_audience_options', { p_subject: identity.subjectId, p_search: text(search, 120), p_selected: ids });
+      return pilot ? { ...result, reviewers: result.reviewers.filter(reviewer => pilot.reviewers.includes(reviewer.id)) } : result;
     },
-    audiencePreview(identity, audience) {
+    async audiencePreview(identity, audience) {
+      if (pilotEnabled && !enabled && !await pilotScope(identity)) throw featureOff();
       return rpc('hub_studio_audience_preview', { p_subject: identity.subjectId, p_configuration: normalizeAudience(audience) });
     },
     async report(identity, cursor) {
-      if (!await isAvailable()) return { assignments: [], excluded: [] };
-      return rpc('hub_studio_assignment_report', { p_subject: identity.subjectId, p_after: workspaceUuid(cursor, true) });
+      const pilot = !enabled ? await pilotScope(identity) : null;
+      if ((pilotEnabled && !enabled && !pilot) || !await isAvailable()) return { assignments: [], excluded: [] };
+      const result = await rpc('hub_studio_assignment_report', { p_subject: identity.subjectId, p_after: workspaceUuid(cursor, true) });
+      return pilot ? {
+        ...result,
+        assignments: result.assignments.filter(row => pilot.courses.includes(row.courseId)),
+        excluded: result.excluded.filter(row => pilot.courses.includes(row.courseId)),
+      } : result;
     },
     async command(identity, course, body) {
-      if (!enabled || !await isAvailable()) throw featureOff();
+      const courseId = workspaceUuid(course);
+      const pilot = !enabled ? await pilotScope(identity, courseId) : null;
+      if ((!enabled && !pilot) || !await isAvailable()) throw featureOff();
       const { command } = body;
       if (!['create', 'edit', 'save', 'submit', 'approve', 'changes', 'assign'].includes(command)) throw invalid();
+      if (pilot && command !== 'create' && !pilot.courses.includes(courseId)) throw new HubError(404, 'HUB_ACCESS_DENIED', 'This item is outside your workspace.');
+      const reviewer = workspaceUuid(body.reviewerId, true);
+      if (pilot && reviewer && !pilot.reviewers.includes(reviewer)) throw invalid();
       const hasDocument = ['create', 'save', 'submit'].includes(command);
       const document = hasDocument ? normalizeStudioDocument(body.document, { publish: command === 'submit' }) : null;
       if (command === 'create' && !document.title) throw invalid('Enter a course title.');
       const audience = ['assign', 'save'].includes(command) ? normalizeAudience(body.audience) : null;
       return rpc('hub_studio_command', {
-        p_subject: identity.subjectId, p_command: command, p_course: workspaceUuid(course),
+        p_subject: identity.subjectId, p_command: command, p_course: courseId,
         p_release: workspaceUuid(body.releaseId, true), p_revision: Number.isInteger(body.revision) ? body.revision : null,
         p_document: document, p_audience: audience, p_note: text(body.note || '', 2000),
-        p_reviewer: workspaceUuid(body.reviewerId, true),
+        p_reviewer: reviewer,
       });
     },
     async learner(identity, locale, release) {

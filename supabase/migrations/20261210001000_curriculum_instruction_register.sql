@@ -155,4 +155,3 @@ UPDATE public.hub_builtin_curriculum_locales AS locale
 SET translations = locale.translations || updates.translations
 FROM updates
 WHERE locale.course_id = updates.course_id AND locale.locale = 'es';
-

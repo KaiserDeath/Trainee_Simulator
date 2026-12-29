@@ -333,4 +333,3 @@ $questions$::jsonb) AS companion(code TEXT, version INTEGER, question TEXT, choi
   ALTER TABLE public.hub_theory_question_versions ENABLE TRIGGER hub_theory_versions_immutable;
 END;
 $migration$;
-

@@ -159,11 +159,45 @@ test('assigning to several people reports exactly who still needs it', async ({p
   state.fail.add('/postulantes/msoto/enrolments');
   await page.getByRole('button', {name: 'Assign to 2 selected'}).click();
   await expect(page.getByRole('heading', {name: 'Trez Operator Foundation was assigned to Leo Cruz.'})).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveText('Not assigned: Mia Soto.');
+  await expect(page.getByRole('alert')).toHaveText('Not assigned: Mia Soto. The course could not be assigned. Try again.');
   state.fail.clear();
   await page.getByRole('button', {name: 'Try those again'}).click();
   await page.getByRole('button', {name: 'Assign to Mia Soto'}).click();
   await expect(page.getByRole('heading', {name: 'Trez Operator Foundation was assigned to Mia Soto.'})).toBeVisible();
+});
+
+test('a refused assignment explains why and offers a retry only when it can help', async ({page}) => {
+  await trainerHub(page);
+  const refuse = (id, status, code, message) => page.route(`**/api/hub/trainer/postulantes/${id}/enrolments`, route => route.fulfill({status, json: {error: {code, message}}}));
+  await refuse('msoto', 409, 'HUB_COURSE_ENROLMENT_WITHDRAWN', 'This enrolment was withdrawn. Contact your training administrator.');
+  await refuse('atorres', 404, 'HUB_OBJECT_NOT_FOUND', 'The requested Hub object was not found.');
+  await page.goto('/hub#hub-assign?learner=msoto&course=operator');
+  await page.getByRole('button', {name: 'Assign to Mia Soto'}).click();
+  await expect(page.getByRole('alert')).toHaveText('This enrolment was withdrawn. Contact your training administrator.');
+  await expect(page.getByRole('alert')).toBeFocused();
+  await page.getByRole('checkbox', {name: /Ana Torres/}).check();
+  await page.getByRole('checkbox', {name: /Leo Cruz/}).check();
+  await page.getByRole('button', {name: 'Assign to 3 selected'}).click();
+  await expect(page.getByRole('heading', {name: 'Trez Operator Foundation was assigned to Leo Cruz.'})).toBeVisible();
+  await expect(page.getByText('Not assigned: Mia Soto. This enrolment was withdrawn. Contact your training administrator.')).toBeVisible();
+  await expect(page.getByText('Not assigned: Ana Torres. The learner or course is unavailable for this assignment. Ask a training administrator to check your access.')).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Try those again'})).toHaveCount(0);
+  await selectHubLanguage(page, 'Español');
+  await expect(page.getByText('Se retiró esta inscripción. Comunícate con tu administrador de capacitación.')).toBeVisible();
+  await check(page);
+});
+
+test('a trainer outside the Course Studio pilot still assigns operator courses', async ({page}) => {
+  await trainerHub(page);
+  await page.route('**/api/hub/studio/courses', route => route.fulfill({json: {enabled: false, courses: [], notifications: []}}));
+  await page.route('**/api/hub/studio/assignments*', route => route.fulfill({json: {assignments: [], excluded: []}}));
+  await page.goto('/hub#hub-curriculum');
+  await expect(page.getByRole('rowheader', {name: 'Trez Operator Foundation'})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'New course'})).toHaveCount(0);
+  await page.goto('/hub#hub-assign?learner=lcruz&course=operator');
+  await expect(page.getByRole('radio')).toHaveCount(1);
+  await page.getByRole('button', {name: 'Assign to Leo Cruz'}).click();
+  await expect(page.getByRole('heading', {name: 'Trez Operator Foundation was assigned to Leo Cruz.'})).toBeVisible();
 });
 
 test('a course made in the Hub goes to people and groups with a due date', async ({page}) => {

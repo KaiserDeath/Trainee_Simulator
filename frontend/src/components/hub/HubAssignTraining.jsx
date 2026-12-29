@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {CircleCheck} from 'lucide-react';
 import {assignHubCourse, getHubAssignableCourses, getHubStudioAudience, getHubStudioCourses, previewHubStudioAudience, runHubStudioCommand} from '../../api/client';
-import {hubMessage} from '../../i18n/hubLocale';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
+import {assignmentFailure, unconfirmedAssignment} from './assignmentFailure';
 import HubMoreLearners from './HubMoreLearners';
 import {HubLoadProblem, HubTrainerHeader} from './HubTrainerPage';
 import {emptyStudioAudience, studioError} from './studioDraftUi';
@@ -23,11 +23,22 @@ async function assignOperatorCourse(courseId, people) {
   for (const person of people) {
     try {
       const {data} = await assignHubCourse(person.id, courseId);
-      if (!data?.enrolment?.id && data?.enrolment?.existing !== true) throw new Error('Missing assignment');
-      results.push({person, state: data.enrolment.existing ? 'existing' : 'assigned'});
-    } catch {results.push({person, state: 'failed'});}
+      if (data?.enrolment?.id || data?.enrolment?.existing === true) results.push({person, state: data.enrolment.existing ? 'existing' : 'assigned'});
+      else results.push({person, state: 'failed', reason: unconfirmedAssignment, retry: true});
+    } catch (error) {results.push({person, state: 'failed', ...assignmentFailure(error)});}
   }
   return results;
+}
+
+/** Names who was left out, grouped by the reason the server gave. */
+function NotAssigned({failed, everyone}) {
+  const {t} = useHubLocale();
+  const groups = new Map();
+  for (const row of failed) {
+    const reason = t(row.reason);
+    groups.set(reason, [...(groups.get(reason) || []), row.person.name || t('Learner')]);
+  }
+  return [...groups].map(([reason, names]) => <p key={reason}>{!(everyone && groups.size === 1) && <>{t('Not assigned: {0}.', [names.join(', ')])} </>}{reason}</p>);
 }
 
 export default function HubAssignTraining({query}) {
@@ -43,6 +54,7 @@ export default function HubAssignTraining({query}) {
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
   const heading = useRef(null);
+  const errorNotice = useRef(null);
   const operatorCourses = useHubResource('assignable-courses', getHubAssignableCourses);
   const studioCourses = useHubResource('assignable-studio-courses', getHubStudioCourses);
   const courses = [
@@ -71,6 +83,7 @@ export default function HubAssignTraining({query}) {
   const total = people.length + groups.length;
   const tooMany = people.length > LEARNER_LIMIT || groups.length > GROUP_LIMIT;
   useEffect(() => {if (result) heading.current?.focus();}, [result]);
+  useEffect(() => {if (error) errorNotice.current?.focus();}, [error]);
 
   const flip = (list, setList, row) => {setError(null); setList(list.some(item => item.id === row.id) ? list.filter(item => item.id !== row.id) : [...list, {id: row.id, name: row.name}]);};
   function chooseCourse(next) {
@@ -86,13 +99,13 @@ export default function HubAssignTraining({query}) {
     try {
       if (course.studio) {
         const {data} = await runHubStudioCommand(course.id, {command: 'assign', audience: studioAudience(people.map(row => row.id), groups.map(row => row.id), dueOn)});
-        if (!Number.isInteger(data?.assigned) || data.assigned < 0) setError('The course assignment could not be confirmed. Try again.');
+        if (!Number.isInteger(data?.assigned) || data.assigned < 0) setError({text: t(unconfirmedAssignment)});
         else setResult({title: course.title, assigned: data.assigned});
       } else {
         const results = await assignOperatorCourse(course.id, chosen);
-        const failed = results.filter(row => row.state === 'failed').map(row => row.person);
+        const failed = results.filter(row => row.state === 'failed');
         const count = state => results.filter(row => row.state === state).length;
-        if (failed.length === results.length) setError('The course could not be assigned. Try again.');
+        if (failed.length === results.length) setError({failed});
         else setResult({title: course.title, assigned: count('assigned'), existing: count('existing'), failed, names: results.filter(row => row.state === 'assigned').map(row => row.person.name).filter(Boolean)});
       }
     } catch (requestError) {setError({text: studioError(requestError, t)});}
@@ -114,9 +127,9 @@ export default function HubAssignTraining({query}) {
       <h2 ref={heading} tabIndex={-1}>{result.assigned === 0 ? t('No new assignments') : result.names?.length === 1 ? t('{0} was assigned to {1}.', [result.title, result.names[0]]) : t(result.assigned === 1 ? '{0} was assigned to 1 learner.' : '{0} was assigned to {1} learners.', [result.title, result.assigned])}</h2>
       {result.existing > 0 && <p>{t(result.existing === 1 ? '1 learner already had it and keeps their progress.' : '{0} learners already had it and keep their progress.', [result.existing])}</p>}
       {result.assigned === 0 && !result.existing && <p>{t('The selected learners may already have this course or may be outside your support access.')}</p>}
-      {result.failed?.length > 0 && <p role="alert">{t('Not assigned: {0}.', [result.failed.map(row => row.name || t('Learner')).join(', ')])}</p>}
+      {result.failed?.length > 0 && <div role="alert"><NotAssigned failed={result.failed}/></div>}
       <div className="hub-form-actions">
-        {result.failed?.length > 0 ? <button type="button" className="hub-primary-button" onClick={() => again(result.failed)}>{t('Try those again')}</button> : <a className="hub-primary-button" href="#hub-management">{t('Go to learners')}</a>}
+        {result.failed?.some(row => row.retry) ? <button type="button" className="hub-primary-button" onClick={() => again(result.failed.filter(row => row.retry).map(row => row.person))}>{t('Try those again')}</button> : <a className="hub-primary-button" href="#hub-management">{t('Go to learners')}</a>}
         <button type="button" className="hub-secondary-button" onClick={() => again()}>{t('Assign more')}</button>
       </div>
     </section> : <form onSubmit={submit}>
@@ -142,7 +155,7 @@ export default function HubAssignTraining({query}) {
       {course?.studio && <label className="hub-due-date">{t('Due date (optional)')}<input type="date" value={dueOn} disabled={busy} onChange={event => setDueOn(event.target.value)}/></label>}
       {unknown.length > 0 && <p role="alert">{t('The learner in this link is not available.')} <button type="button" onClick={() => setPeople(people.filter(row => !unknown.some(item => item.id === row.id)))}>{t('Remove')}</button></p>}
       {tooMany && <p role="alert">{t('Choose at most {0} learners and {1} groups at a time.', [LEARNER_LIMIT, GROUP_LIMIT])}</p>}
-      {error && <p role="alert">{error.text || t(hubMessage(error))}</p>}
+      {error && <div role="alert" ref={errorNotice} tabIndex={-1}>{error.failed ? <NotAssigned failed={error.failed} everyone/> : <p>{error.text}</p>}</div>}
       <div className="hub-form-actions"><button type="submit" className="hub-primary-button" disabled={busy || !course || !total || tooMany || unknown.length > 0}>{busy ? t('Assigning…') : target ? t('Assign to {0}', [target]) : total ? t('Assign to {0} selected', [total]) : t('Assign')}</button>
         <span role="status">{!course ? t('Choose a course.') : !total ? t('Choose at least one person or group.') : course.studio && eligible.data && !eligible.busy ? t(eligible.data.count === 1 ? '1 learner can receive it.' : '{0} learners can receive it.', [eligible.data.count ?? 0]) : t('Anyone who already has it keeps their progress.')}</span></div>
     </form>}
