@@ -122,6 +122,8 @@
   .hub-light-theme .hub-learner-nav-slot {order:3;flex-basis:100%;margin-inline:0}
   .hub-light-theme .hub-learner-nav a {padding-inline:10px}
   .hub-light-theme .hub-topbar:has(.hub-learner-nav-slot) .hub-header-actions {width:auto}
+  /* The open menu moves the navigation down; floating, it left slivers of the links showing. */
+  .hub-light-theme .hub-topbar:has(.hub-learner-nav-slot) .hub-profile-options {position:static;margin-top:8px}
   .hub-light-theme :is(.hub-step,.hub-path-section > summary,.hub-course-list > li) {padding-inline:14px}
   .hub-light-theme .hub-results-table :is(th,td) {padding-inline:10px;font-size:.92rem}
   .hub-light-theme .hub-continue {padding:18px}
