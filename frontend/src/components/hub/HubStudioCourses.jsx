@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, CircleCheck } from 'lucide-react';
-import { getHubStudioCourse, getHubStudioCourses, runHubStudioCommand } from '../../api/client';
+import { ArrowLeft, BookOpen, CircleCheck } from 'lucide-react';
+import { getHubStudioCourse, getHubStudioCourses, getHubWorkspaceCatalog, runHubStudioCommand } from '../../api/client';
 import { useHubLocale } from '../../i18n/HubLocaleContext';
 import HubContentStudio from './HubContentStudio';
+import HubTrainerCourseTable from './HubTrainerCourseTable';
 import { HubMediaThumbnail } from './HubMediaItem';
 import HubStudioEditor from './HubStudioEditor';
 import HubStudioAudience from './HubStudioAudience';
@@ -10,10 +11,13 @@ import { emptyStudioAudience, starterDocument, studioError } from './studioDraft
 import { useHubResource } from './useHubResource';
 import { WorkspaceDialog } from '../layout/WorkspaceDialog';
 
-export default function HubStudioCourses({ active, canEditLegacy, routeCourseId, onNavigateCourse }) {
+/** `header` turns on the trainer page: one table of every course, with assignment on its own page. */
+export default function HubStudioCourses({ active, canEditLegacy, routeCourseId, onNavigateCourse, header }) {
   const { t } = useHubLocale();
   const catalog = useHubResource('hub-studio-catalog', getHubStudioCourses, active);
   const { refresh: refreshCatalog } = catalog;
+  const operatorCatalog = useHubResource('hub-course-catalog', getHubWorkspaceCatalog, Boolean(header && active));
+  const [viewing, setViewing] = useState(null);
   const [course, setCourse] = useState(null);
   const flush = useRef(null);
   const [editorKey, setEditorKey] = useState(0);
@@ -127,6 +131,14 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
   const cards = catalog.data?.courses?.filter(row =>
     row.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()) &&
     (filter==='all'||(filter==='live'&&row.liveNumber)||(filter==='drafts'&&row.draftStatus==='draft')||(filter==='review'&&row.draftStatus==='pending_review'))) || [];
+  const operatorCourses = (operatorCatalog.data?.courses || []).filter(row => ['all','live'].includes(filter) && t(row.title).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+    .map(row => ({ ...row, moduleCount: (operatorCatalog.data.modules || []).filter(module => module.course_id === row.id).length }));
+  const newCourse = <button type="button" className="hub-primary-button" onClick={()=>request(()=>create())} disabled={busy}>{t(header ? 'New course' : '+ New Course')}</button>;
+  if (header && viewing && !routeCourseId) return <section className="hub-trainer-page">
+    <button type="button" className="hub-back-link hub-back-button" onClick={()=>setViewing(null)}><ArrowLeft size={18} aria-hidden="true"/>{t('Courses')}</button>
+    <h1>{t(viewing.title)}</h1>
+    <HubContentStudio canEdit={false} catalogResource={operatorCatalog} onlyCourseId={viewing.id}/>
+  </section>;
   return <>
     {course&&<div className="hub-studio" hidden={!editorVisible}>
       {editorVisible&&notice&&<p role="status">{notice}</p>}
@@ -138,21 +150,23 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
         else if(data.state==='pending_review')setNotice(t('Sent for approval.'));
       }}/>
     </div>}
-    <div className="hub-studio" hidden={editorVisible}>
+    <div className={header ? 'hub-studio hub-trainer-page' : 'hub-studio'} hidden={editorVisible}>
+    {header?.(catalog.data?.enabled ? newCourse : null)}
     {routeCourseId&&directCourse.busy&&<p role="status">{t('Loading course…')}</p>}
     {routeCourseId&&directCourse.error&&<p role="alert">{t('This course could not be opened.')} <button type="button" onClick={directCourse.refresh}>{t('Retry')}</button></p>}
     {catalog.busy&&!catalog.data&&<p role="status">{t('Loading courses…')}</p>}
     {catalog.error&&<p role="alert">{t('Courses could not be loaded.')} <button type="button" onClick={catalog.refresh}>{t('Retry')}</button></p>}
     {notice&&<p className="hub-page-notice" role="status">{notice}</p>}
-    {catalog.data?.enabled && <>
+    {header && operatorCatalog.error && <p role="alert">{t('Operator courses could not be loaded.')} <button type="button" onClick={operatorCatalog.refresh}>{t('Retry')}</button></p>}
+    {(catalog.data?.enabled || header) && <>
       <div className="hub-studio-toolbar">
         <label>{t('Search courses')}<input type="search" value={query} onChange={event=>setQuery(event.target.value)}/></label>
         <label>{t('Status')}<select value={filter} onChange={event=>setFilter(event.target.value)}><option value="all">{t('All')}</option><option value="live">{t('Live')}</option><option value="drafts">{t('Drafts')}</option><option value="review">{t('Needs review')}</option></select></label>
-        <button type="button" className="hub-primary-button" onClick={()=>request(()=>create())} disabled={busy}>{t('+ New Course')}</button>
+        {!header && newCourse}
       </div>
-      {catalog.data.canReview&&catalog.data.courses.some(entry=>entry.draftStatus==='pending_review')&&<button type="button" className="hub-secondary-button" onClick={()=>setFilter(filter==='review'?'all':'review')}>{t('Needs review')}</button>}
-      {catalog.data.notifications?.length>0&&<details className="hub-studio-notices"><summary>{t('Course notifications')}</summary><ul>{catalog.data.notifications.map(item=><li key={item.id}><button type="button" onClick={()=>request(()=>open(item.courseId))}>{t(item.event==='review'?'Course ready for review':item.event==='published'?'Course published':'Changes requested')}</button></li>)}</ul></details>}
-      <div className="hub-course-grid">{cards.map(entry=><article className="hub-home-card hub-studio-card" key={entry.id}>
+      {catalog.data?.canReview&&catalog.data.courses.some(entry=>entry.draftStatus==='pending_review')&&<button type="button" className="hub-secondary-button" onClick={()=>setFilter(filter==='review'?'all':'review')}>{t('Needs review')}</button>}
+      {catalog.data?.notifications?.length>0&&<details className="hub-studio-notices"><summary>{t('Course notifications')}</summary><ul>{catalog.data.notifications.map(item=><li key={item.id}><button type="button" onClick={()=>request(()=>open(item.courseId))}>{t(item.event==='review'?'Course ready for review':item.event==='published'?'Course published':'Changes requested')}</button></li>)}</ul></details>}
+      {header ? cards.length + operatorCourses.length > 0 && <HubTrainerCourseTable operatorCourses={operatorCourses} studioCourses={cards} busy={busy} onView={setViewing} onEdit={entry=>request(()=>edit(entry))} onDuplicate={entry=>request(()=>duplicate(entry))}/> : <div className="hub-course-grid">{cards.map(entry=><article className="hub-home-card hub-studio-card" key={entry.id}>
         {entry.coverAssetId?<HubMediaThumbnail assetId={entry.coverAssetId} fallback={<BookOpen size={26} aria-hidden="true"/>}/>:<div className="hub-studio-cover"><BookOpen size={26} aria-hidden="true"/></div>}
         <h2>{entry.title}</h2>
         <p className="hub-studio-status" data-state={entry.draftStatus||'live'}>{entry.liveNumber?t('Live v{0}',[entry.liveNumber]):t(entry.draftStatus==='pending_review'?'In review':'Draft')}{entry.liveNumber&&entry.draftStatus&&' · '}{entry.liveNumber&&entry.draftStatus&&t(entry.draftStatus==='pending_review'?'In review':'Draft changes')}</p>
@@ -167,11 +181,11 @@ export default function HubStudioCourses({ active, canEditLegacy, routeCourseId,
           }}>{t('Assign')}</button>}
           <button type="button" className="hub-secondary-button" disabled={busy} onClick={()=>request(()=>duplicate(entry))}>{t('Duplicate')}</button>
         </div>
-      </article>)}</div>
-      {!cards.length&&<p>{t('No courses match your search.')}</p>}
-      <h2>{t('Existing simulator courses')}</h2>
+      </article>)}</div>}
+      {!cards.length&&!(header&&operatorCourses.length)&&!(header&&(catalog.busy||operatorCatalog.busy))&&<p>{t('No courses match your search.')}</p>}
+      {!header&&<h2>{t('Existing simulator courses')}</h2>}
     </>}
-    <HubContentStudio canEdit={canEditLegacy}/>
+    {!header&&<HubContentStudio canEdit={canEditLegacy}/>}
     {assigning&&<WorkspaceDialog
       title={t(assignResult === null ? 'Assign course' : assignResult > 0 ? 'Course assigned' : 'No new assignments')}
       description={assigning.title}

@@ -1,79 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {useHubLocale} from '../../i18n/HubLocaleContext';
+import { useHubLocale } from '../../i18n/HubLocaleContext';
+import { scopedContentText } from '../../i18n/hubContent';
 import HubActivityRenderer from './HubActivityRenderer';
-import HubLearningReceipt from './HubLearningReceipt';
 import HubLearningReference from './HubLearningReference';
-import HubProgressBar from './HubProgressBar';
-import HubContentScope from '../../i18n/HubContentScope';
-import { useHubContentText } from '../../i18n/HubContentContext';
-import { activityComplete, activityProgressPercentage, courseKey, formatProgressPercentage, moduleHref, moduleReadingMinutes, nextModuleActivity } from './hubLearningModel';
+import HubLessonLayout, { HubBackLink, HubNextLink, HubStepDone } from './HubLessonLayout';
+import { useRequirement } from './useRequirement';
+import { activityComplete, activityProgressPercentage, courseKey, moduleHref, nextModuleActivity, stepHref, stepNumber } from './hubLearningModel';
+import { hubActivityHandler, isHubPracticeHandler } from './hubModuleContract';
 import { assignedReferenceEntries } from './learningReferenceEntries';
 
-const progressValues = (progress = {}) => ({
-  completed: progress.completedActivities ?? progress.completed ?? 0,
-  total: progress.totalActivities ?? progress.total ?? 0,
-  percentage: Math.max(0, Math.min(100, progress.percentage ?? 0)),
-});
+const kindLabels = { article: 'Read', checklist: 'Check', acknowledgement: 'Confirm', official: 'Checkpoint' };
+// These finish with the "Complete and continue" button, so the lesson can move on by itself.
+const continuesAfterSaving = new Set(['article', 'checklist', 'acknowledgement']);
 
-
-const moduleProgress = (module) => {
-  const activities = module.activities || [];
-  const completed = activities.filter(activityComplete).length;
-  return {
-    completedActivities: completed,
-    totalActivities: activities.length,
-    percentage: activities.length ? Math.round((completed / activities.length) * 100) : 0,
-  };
-};
-
-function ProgressBar({ progress, label }) {
-  const {t}=useHubLocale();
-  const values = progressValues(progress);
-  const text = values.total > 0
-    ? t(values.total===1?'{0} of {1} activity complete':'{0} of {1} activities complete',[values.completed,values.total])
-    : t('No activities assigned');
-
-  return <HubProgressBar label={label} percentage={values.percentage} text={text} />;
-}
-
-function Prerequisites({ prerequisites = [] }) {
-  const {t} = useHubLocale();
-  if (!prerequisites.length) return <p className="hub-prerequisite-empty">{t("No prerequisites")}</p>;
-
-  return (
-    <ul className="hub-prerequisites" aria-label={t("Module prerequisites")}>
-      {prerequisites.map((prerequisite) => (
-        <li key={prerequisite.id || prerequisite.title}>
-          <span aria-hidden="true">{prerequisite.completed ? '✓' : '○'}</span>
-          <span>{t(prerequisite.title)}</span>
-          <span>{prerequisite.completed ? t("Complete") : t("Required")}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ActivityObjectives({ activity }) {
-  const ct = useHubContentText();
-  return <li><strong>{ct(activity.title)}</strong><ul>
-    {activity.content.learningObjectives.map((objective, index) => <li key={index}>{ct(objective)}</li>)}
-  </ul></li>;
-}
-
-export function ModuleObjectives({ module }) {
-  const { t } = useHubLocale();
-  if (module.locked) return null;
-  const activities = (module.activities || []).filter(activity => activity.content?.learningObjectives?.length);
-  if (!activities.length) return null;
-  return <details className="hub-player-outline hub-module-objectives">
-    <summary>{t('Learning objectives')}</summary>
-    <ul>{activities.map(activity => <HubContentScope key={activity.id} translation={activity.displayTranslation}>
-      <ActivityObjectives activity={activity}/>
-    </HubContentScope>)}</ul>
-  </details>;
-}
-
-function ActivitySlot({ activity, active, busy, percentage, onActivityProgress, onCompleteActivity, onReloadProgress, reference }) {
+function ActivitySlot({ activity, active, busy, onActivityProgress, onCompleteActivity, onReloadProgress, reference }) {
   const [visited, setVisited] = useState(active);
   const [saveFailed, setSaveFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -97,16 +37,29 @@ function ActivitySlot({ activity, active, busy, percentage, onActivityProgress, 
     }
   }
   return <div hidden={!active} data-active-activity={active ? '' : undefined}>
-    <HubActivityRenderer activity={activity} busy={busy} percentage={percentage} onProgress={reportProgress}
+    <HubActivityRenderer activity={activity} busy={busy} onProgress={reportProgress}
       saveFailed={saveFailed && !activityComplete(activity)} syncing={refreshing} onReloadProgress={reload} onComplete={complete} reference={reference}/>
   </div>;
 }
 
-function ModuleActivities({ path, module, requestedActivityId, busyActivityId, onCompleteActivity, onReloadProgress, onStudyItem, showReference }) {
+function ModuleDone({ path, module, focus }) {
+  const { t } = useHubLocale();
+  const index = path.modules.indexOf(module);
+  const nextModule = [...path.modules.slice(index + 1), ...path.modules.slice(0, index)].find(item => !item.locked && !item.completed);
+  const completed = path.modules.filter(item => item.completed).length;
+  return <HubStepDone title={t('{0} is done', [t(module.title)])} focus={focus}
+    action={nextModule ? <HubNextLink href={stepHref(path, nextModule)}>{t('Next: {0}', [t(nextModule.title)])}</HubNextLink>
+      : <a className="hub-primary-button" href="#/home">{t('Back to my course')}</a>}>
+    {t('{0} of {1} steps done. Your progress is saved.', [completed, path.modules.length])}
+  </HubStepDone>;
+}
+
+function ModuleLesson({ path, module, step, requestedActivityId, busyActivityId, onCompleteActivity, onReloadProgress, onStudyItem, showReference }) {
   const { t, locale } = useHubLocale();
   const activities = module.activities || [];
   const references = useMemo(() => assignedReferenceEntries(path, locale, t), [path, locale, t]);
   const [initialActivityId] = useState(() => (nextModuleActivity(module) || activities[0])?.id);
+  const [finishedId, setFinishedId] = useState(null);
   const [activitySteps, setActivitySteps] = useState({});
   const recordActivityProgress = useCallback((activityId, completed, total) => {
     setActivitySteps(current => {
@@ -123,123 +76,66 @@ function ModuleActivities({ path, module, requestedActivityId, busyActivityId, o
   useEffect(() => {
     if (canResume) onStudyItem?.({kind: 'module', courseId, moduleId: module.id, activityId: activeId});
   }, [activeId, canResume, courseId, module.id, onStudyItem]);
-  if (!active) return <p className="hub-empty-state">{t('No activities assigned')}</p>;
+  if (!active) return <HubLessonLayout title={t(module.title)} step={step} items={[]}><p className="hub-empty-state">{t('No activities assigned')}</p></HubLessonLayout>;
 
-  const activeIndex = activities.indexOf(active);
-  const following = activities[activeIndex + 1];
-  const activeComplete = activityComplete(active);
-  const nextActivity = activeComplete ? nextModuleActivity(module) : following;
-  const moduleIndex = path.modules.indexOf(module);
-  const nextModule = [...path.modules.slice(moduleIndex + 1), ...path.modules.slice(0, moduleIndex)]
-    .find(item => !item.locked && !item.completed);
-  return (
-    <>
-      <details className="hub-player-outline">
-        <summary>{t('Module activities')} <span>{t('{0} of {1}', [activeIndex + 1, activities.length])}</span></summary>
-        <nav aria-label={t('Module activities')}>
-          <ol>
-            {activities.map(activity => {
-              const percentage = activityProgressPercentage(activity, activitySteps[activity.id]);
-              const status = activityComplete(activity) ? 'Completed' : active === activity ? 'Current activity'
-                : percentage > 0 || activity.status === 'in_progress' ? 'In progress' : 'Assigned';
-              return <li key={activity.id}>
-                <a href={moduleHref(path, module, activity.id)} aria-current={active === activity ? 'step' : undefined}>
-                  <span>{t(activity.title)}</span>
-                  <small>{t(status)} · {formatProgressPercentage(percentage, locale)}</small>
-                </a>
-              </li>;
-            })}
-          </ol>
-        </nav>
-      </details>
-      {requestedActivityId && !requested && <p className="hub-inline-notice" role="status">{t('That activity is unavailable. An assigned activity is shown below.')}</p>}
-      <div className="hub-activity-list">
-        {activities.map(activity => <ActivitySlot key={activity.id} activity={activity} active={active === activity} busy={busyActivityId === activity.id}
-          percentage={activityProgressPercentage(activity, activitySteps[activity.id])} onActivityProgress={recordActivityProgress}
-          onCompleteActivity={onCompleteActivity} onReloadProgress={onReloadProgress}
-          reference={showReference && active === activity ? <HubLearningReference entries={references} moduleId={module.id} activeId={activeId}/> : null}/>)}
-      </div>
-      {module.completed && <HubLearningReceipt message={t("Module completed")}/>}
-      <nav className="hub-player-actions" aria-label={t('Activity navigation')}>
-        {activeIndex > 0 && <a className="hub-secondary-button" href={moduleHref(path, module, activities[activeIndex - 1].id)}>{t('Previous activity')}</a>}
-        {nextActivity && <a className={activeComplete ? 'hub-primary-button' : 'hub-secondary-button'} href={moduleHref(path, module, nextActivity.id)}>{t('Continue to {0}', [t(nextActivity.title)])}</a>}
-        {!nextActivity && module.completed && (nextModule
-          ? <a className="hub-primary-button" href={moduleHref(path, nextModule, nextModuleActivity(nextModule)?.id)}>{t('Next module')}</a>
-          : <a className="hub-primary-button" href="#/home">{t('Back to training')}</a>)}
-      </nav>
-    </>
-  );
-}
-
-export default function HubLearningPath({ path, selectedModuleId, requestedActivityId, onSelectModule, busyActivityId, onCompleteActivity, onReloadProgress, onStudyItem, showReference }) {
-  const {t} = useHubLocale();
-  const modules = path.modules || [];
-  const selectedModule = modules.find((module) => module.id === selectedModuleId) || modules[0];
-
-  if (!selectedModule) {
-    return <><h1>{t('Learning workspace')}</h1><p className="hub-empty-state">{t('No learning modules are currently assigned.')}</p><a href="#/catalog">{t('Back to catalog')}</a></>;
+  async function complete(activity, state) {
+    const from = window.location.hash;
+    const saved = await onCompleteActivity(activity, state);
+    if (!saved || !continuesAfterSaving.has(hubActivityHandler(activity))) return saved;
+    const index = activities.indexOf(activity);
+    const following = [...activities.slice(index + 1), ...activities.slice(0, index)].find(item => !activityComplete(item));
+    if (!following) setFinishedId(activity.id);
+    else if (window.location.hash === from) window.location.hash = moduleHref(path, module, following.id);
+    return saved;
   }
 
-  const metadata = <div className="hub-module-metadata">
-    {selectedModule.locked && <div><h2>{t('Prerequisites')}</h2><Prerequisites prerequisites={selectedModule.prerequisites}/></div>}
-    {!selectedModule.locked && selectedModule.prerequisites?.length > 0 && <details>
-      <summary>{t('Prerequisites satisfied')}</summary><Prerequisites prerequisites={selectedModule.prerequisites}/>
-    </details>}
-    <ProgressBar progress={selectedModule.progress || moduleProgress(selectedModule)} label={t("Module progress")}/>
-  </div>;
-  const readingTime = moduleReadingMinutes(selectedModule);
-  return (
-    <div className="hub-learning-player">
-      <nav className="hub-player-crumbs" aria-label={t('Learning location')}>
-        <a href="#/catalog">{t('Back to catalog')}</a><span aria-hidden="true">/</span>
-        <a href={`#/catalog?course=${encodeURIComponent(courseKey(path))}`}>{t(path.course.title || 'Assigned course')}</a>
-        <span aria-hidden="true">/</span><span aria-current="page">{t(selectedModule.title)}</span>
-      </nav>
-      <details className="hub-player-outline hub-module-nav">
-        <summary>{t('Course syllabus')}</summary>
-        <nav aria-label={t('Assigned learning path')}>
-        <ol>
-          {modules.map((module, index) => {
-            const active = module.id === selectedModule.id;
-            return (
-              <li key={module.id}>
-                <button
-                  type="button"
-                  className={active ? 'is-active' : ''}
-                  aria-current={active ? 'step' : undefined}
-                  onClick={() => onSelectModule(module.id)}
-                >
-                  <span className="hub-module-number">{module.order ?? index + 1}</span>
-                  <span>
-                    <strong>{t(module.title)}</strong>
-                    <small>{module.locked ? t("Prerequisite required") : module.completed ? t("Completed") : t("Available")}</small>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        </nav>
-      </details>
-      <section className="hub-module-detail" aria-labelledby="hub-module-title">
-        {selectedModule.order && <span className="hub-eyebrow">{t('Module ')}{selectedModule.order}</span>}
-        <h1 id="hub-module-title">{t(selectedModule.title)}</h1>
-        {selectedModule.summary && <p className="hub-module-summary">{t(selectedModule.summary)}</p>}
-        {readingTime && <p className="hub-meta-label">{t('About {0} min of reading', [readingTime])}</p>}
-        <ModuleObjectives module={selectedModule}/>
-        {metadata}
-        {(selectedModule.provisional || selectedModule.scored === false) && (
-          <p className="hub-provisional" role="note">
-            {selectedModule.provisional ? t("Provisional learning content") : t("Validated learning content")} · {selectedModule.scored === false ? t("Non-scored") : t("Scoring status assigned by server")}{t(". Business validation is still required before provisional material can be used for formal assessment.")}</p>
-        )}
-        {selectedModule.locked ? (
-          <p className="hub-inline-notice" role="status">{t("Complete the listed prerequisites to open this module.")}</p>
-        ) : (
-          <ModuleActivities key={moduleHref(path, selectedModule)} path={path} module={selectedModule} requestedActivityId={requestedActivityId} busyActivityId={busyActivityId} onCompleteActivity={onCompleteActivity} onReloadProgress={onReloadProgress} onStudyItem={onStudyItem} showReference={showReference}/>
-        )}
-      </section>
+  const lab = isHubPracticeHandler(hubActivityHandler(active));
+  const activeComplete = activityComplete(active);
+  const pending = activeComplete && nextModuleActivity(module);
+  const justFinished = module.completed && finishedId === activeId;
+  const reference = showReference && <HubLearningReference entries={references} moduleId={module.id} activeId={activeId}/>;
+  const items = activities.map(activity => {
+    const handler = hubActivityHandler(activity);
+    return {
+      id: activity.id, active: activity === active, complete: activityComplete(activity),
+      title: scopedContentText(locale, activity.title, activity.displayTranslation?.es, t),
+      kind: t(kindLabels[handler] || (isHubPracticeHandler(handler) ? 'Practice' : 'Activity')),
+      percentage: activityProgressPercentage(activity, activitySteps[activity.id]),
+      href: moduleHref(path, module, activity.id), onSelect: () => setFinishedId(null),
+    };
+  });
+
+  return <HubLessonLayout title={t(module.title)} step={step} items={items} wide={lab}>
+    {requestedActivityId && !requested && <p className="hub-inline-notice" role="status">{t('That activity is unavailable. An assigned activity is shown below.')}</p>}
+    <div hidden={justFinished}>
+      {activities.map(activity => <ActivitySlot key={activity.id} activity={activity} active={active === activity} busy={busyActivityId === activity.id}
+        onActivityProgress={recordActivityProgress}
+        onCompleteActivity={complete} onReloadProgress={onReloadProgress} reference={lab && active === activity ? reference : null}/>)}
     </div>
-  );
+    {pending && <p className="hub-lesson-next"><HubNextLink href={stepHref(path, module, pending)}>{t('Next: {0}', [scopedContentText(locale, pending.title, pending.displayTranslation?.es, t)])}</HubNextLink></p>}
+    {module.completed && <ModuleDone path={path} module={module} focus={justFinished}/>}
+    {!lab && !justFinished && reference}
+  </HubLessonLayout>;
 }
 
-export { ProgressBar };
+function LockedModule({ path, module, step }) {
+  const { t } = useHubLocale();
+  const requirement = useRequirement();
+  const required = path.modules.find(item => !item.locked && !item.completed);
+  return <HubLessonLayout title={t(module.title)} step={step} items={[]}>
+    <section className="hub-activity-card" role="status">
+      <h2>{t('This step is not open yet')}</h2>
+      <p>{requirement(path, module)}</p>
+      {required && <HubNextLink href={stepHref(path, required)}>{t('Go to {0}', [t(required.title)])}</HubNextLink>}
+    </section>
+  </HubLessonLayout>;
+}
+
+export default function HubLearningPath({ path, selectedModuleId, ...lesson }) {
+  const { t } = useHubLocale();
+  const module = path.modules.find(item => item.id === selectedModuleId) || path.modules[0];
+  if (!module) return <><h1>{t('Learning workspace')}</h1><p className="hub-empty-state">{t('No learning modules are currently assigned.')}</p><HubBackLink href="#/home">{t('My course')}</HubBackLink></>;
+  const step = t('Step {0} of {1}', [stepNumber(path, module), path.modules.length]);
+  if (module.locked) return <LockedModule path={path} module={module} step={step}/>;
+  return <ModuleLesson key={moduleHref(path, module)} path={path} module={module} step={step} {...lesson}/>;
+}

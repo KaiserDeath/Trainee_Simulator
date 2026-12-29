@@ -33,7 +33,7 @@ async function fixture(page,role='TRAINER'){
 }
 
 test('coaching searches one bounded page and opens later learner directly, without directory traversal',async({page})=>{
- const state=await fixture(page);await page.goto('/hub#hub-coaching');await page.getByRole('button',{name:'Open coaching workspace'}).click();
+ const state=await fixture(page,'RRHH');await page.goto('/hub#hub-coaching');await page.getByRole('button',{name:'Open coaching workspace'}).click();
  await expect(page.locator('[data-coaching-learner]')).toHaveCount(1);
  const directory=()=>state.calls.filter(row=>row.path.endsWith('/staff/postulantes'));
  expect(directory()).toHaveLength(1);expect(directory()[0].query).toContain('limit=50');
@@ -41,29 +41,29 @@ test('coaching searches one bounded page and opens later learner directly, witho
  await page.getByRole('button',{name:'Search directory',exact:true}).click();await expect(page.getByText('Later Learner',{exact:true})).toBeVisible();
  expect(directory()).toHaveLength(2);expect(directory().some(row=>row.query.includes('cursor='))).toBe(false);
  await page.locator('[data-coaching-learner="later-person"]').click();await expect(page).toHaveURL(/#hub-detail\/later-person\/coaching$/);
- await expect(page.getByLabel('Coaching note',{exact:true})).toBeVisible();
+ await expect(page.getByText('No saved coaching notes.',{exact:true})).toBeVisible();
  fs.writeFileSync(`${output}/coaching-requests.json`,JSON.stringify({directoryReads:directory().length,limit:50,totalAvailable:1005,automaticPageTraversal:false,detailReads:state.calls.filter(row=>row.path.endsWith('/trainer/postulantes/later-person')).length},null,2));
 });
 
 test('record filters retrieve older attempts, link exact evidence, retain stale snapshots and reject missing selection',async({page})=>{
  const state=await fixture(page);await page.goto('/hub#hub-detail/person-1/evaluations');
- await expect(page.getByText('Aexample · Active',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Results',exact:true})).toHaveAttribute('aria-current','page');
  await expect(page.getByText(/Showing the 500 most recent/)).toBeVisible();
- await page.getByLabel('From',{exact:true}).fill('2024-01-02');await page.getByLabel('To',{exact:true}).fill('2024-01-02');await page.getByRole('button',{name:'Apply filters',exact:true}).click();
- await expect(page.getByRole('heading',{name:'Recorded evaluation · Attempt 1',exact:true})).toBeVisible();
+ await page.goto('/hub#hub-detail/person-1/evaluations?from=2020-01-01&to=2020-01-02');await page.getByLabel('From',{exact:true}).fill('2024-01-02');await page.getByLabel('To',{exact:true}).fill('2024-01-02');await page.getByRole('button',{name:'Apply filters',exact:true}).click();
+ await expect(page.getByRole('row',{name:/Recorded evaluation.*Attempt 1/})).toBeVisible();
  expect(state.calls.some(row=>row.query.includes('from=2024-01-02')&&row.query.includes('postulanteId=person-1'))).toBe(true);
- await page.locator('.hub-learner-timeline').getByRole('link',{name:'Evidence',exact:true}).click();await expect(page).toHaveURL(/evidence\?attempt=old-attempt&from=/);
+ await page.getByRole('link',{name:'See details of Recorded evaluation, attempt 1',exact:true}).click();await expect(page).toHaveURL(/evidence\?from=2024-01-02&to=2024-01-02&attempt=old-attempt$/);
  await page.getByRole('button',{name:'Review recorded evidence'}).click();await expect(page.getByRole('heading',{name:'Theory responses'})).toBeVisible();
  expect(state.calls.filter(row=>row.path.endsWith('/old-attempt/evidence'))).toHaveLength(1);
  await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:`${output}/selected-evidence-en-desktop.png`,fullPage:true});
- state.failReport=true;await page.getByRole('button',{name:'Update snapshot',exact:true}).click();await expect(page.getByText(/Previously loaded records remain visible/)).toBeVisible();await expect(page.getByRole('heading',{name:'Theory responses'})).toBeVisible();
+ state.failReport=true;await page.getByRole('button',{name:'Update',exact:true}).click();await expect(page.getByText(/You are seeing the last loaded information/)).toBeVisible();await expect(page.getByRole('heading',{name:'Theory responses'})).toBeVisible();
  await page.evaluate(()=>{location.hash='#hub-detail/person-1/evidence?attempt=foreign&from=2024-01-02&to=2024-01-02';});await expect(page.getByRole('heading',{name:'Attempt unavailable in this date window'})).toBeVisible();
  expect(state.calls.some(row=>row.path.includes('/foreign/evidence'))).toBe(false);
  state.failReport=false;await page.goto('/hub#hub-detail/person-1/evidence?attempt=old-attempt&from=2024-01-02&to=2024-01-02');await expect(page.getByRole('button',{name:'Review recorded evidence'})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:'Review recorded evidence'})).toBeVisible();
 });
 
 test('creation validation focuses linked summary, preserves values and exposes inline error',async({page})=>{
- await fixture(page);await page.goto('/hub#hub-management');await page.getByRole('button',{name:'Create learner',exact:true}).click();
+ await fixture(page);await page.goto('/hub#hub-management');await page.getByRole('button',{name:'Add learner',exact:true}).click();
  await page.getByLabel('First name',{exact:true}).fill('Ana');await page.getByLabel('First surname',{exact:true}).fill('x'.repeat(65));await page.getByRole('button',{name:'Create Participant',exact:true}).click();
  const summary=page.locator('.hub-error-summary');await expect(summary).toBeFocused();await expect(page.getByLabel('First name',{exact:true})).toHaveValue('Ana');
  await summary.getByRole('link').click();await expect(page.getByLabel('First surname',{exact:true})).toBeFocused();await expect(page.getByLabel('First surname',{exact:true})).toHaveAttribute('aria-invalid','true');
@@ -73,10 +73,10 @@ test('creation validation focuses linked summary, preserves values and exposes i
 });
 
 test('Results distinguishes unavailable, empty, assigned without attempts and stale data with no writes',async({page})=>{
- const state=await fixture(page,'POSTULANTE');state.failResults=true;await page.goto('/hub#/results');await expect(page.getByText('This section is unavailable. Use Update to retry.')).toBeVisible();
- state.failResults=false;state.empty=true;await page.getByRole('button',{name:'Update snapshot'}).click();await expect(page.getByRole('heading',{name:'No evaluations assigned',exact:true})).toBeVisible();
- state.empty=false;await page.getByRole('button',{name:'Update snapshot'}).click();await expect(page.getByText('No recorded attempts',{exact:true})).toBeVisible();
- state.failResults=true;await page.getByRole('button',{name:'Update snapshot'}).click();await expect(page.getByText(/Previously loaded records remain visible/)).toBeVisible();await expect(page.getByRole('heading',{name:'Assigned evaluation'})).toBeVisible();
+ const state=await fixture(page,'POSTULANTE');const unavailable=page.getByRole('alert').filter({hasText:'Your checkpoint results could not be loaded.'});
+ state.failResults=true;await page.goto('/hub#/results');await expect(unavailable).toBeVisible();await expect(page.getByText('No checkpoints assigned yet.',{exact:true})).toHaveCount(0);
+ state.failResults=false;state.empty=true;await page.getByRole('button',{name:'Retry',exact:true}).click();await expect(page.getByText('No checkpoints assigned yet.',{exact:true})).toBeVisible();
+ state.empty=false;await page.reload();const row=page.getByRole('row').filter({hasText:'Assigned evaluation'});await expect(row.getByRole('cell',{name:'Not taken',exact:true})).toBeVisible();await expect(row.getByRole('cell',{name:'Not open yet',exact:true})).toBeVisible();
  expect(state.calls.filter(row=>row.method!=='GET')).toEqual([]);
 });
 
@@ -92,13 +92,13 @@ for(const role of ['TRAINER','POSTULANTE'])test(`${role} refined views fit both 
    await page.screenshot({path:`${output}/${role.toLowerCase()}-${language}-${width}.png`,fullPage:true});
   }
  }
- if(role==='POSTULANTE')await expect(page.getByRole('navigation',{name:'Navegación de formación'}).getByRole('link')).toHaveCount(4);
+ if(role==='POSTULANTE')await expect(page.getByRole('navigation',{name:'Navegación de formación'}).getByRole('link')).toHaveText(['Mi curso','Práctica','Resultados']);
  await page.addStyleTag({content:'html {font-size:200% !important}'});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.activeElement!==document.body)).toBe(true);
 });
 
-test('three learner cards keep identity and primary action compact with long bilingual names',async({page})=>{
- const state=await fixture(page);await page.route('**/api/hub/staff/postulantes*',route=>route.fulfill({json:{postulantes:[person,{...person,id:'person-2',username:'Bexample',displayName:'María Alejandra Fernández del Castillo'},{...person,id:'person-3',username:'Cexample',displayName:'Example Learner'}],page:{total:3,nextCursor:null}}}));
+test('three HR learner cards keep identity and primary action compact with long bilingual names',async({page})=>{
+ const state=await fixture(page,'RRHH');await page.route('**/api/hub/staff/postulantes*',route=>route.fulfill({json:{postulantes:[person,{...person,id:'person-2',username:'Bexample',displayName:'María Alejandra Fernández del Castillo'},{...person,id:'person-3',username:'Cexample',displayName:'Example Learner'}],page:{total:3,nextCursor:null}}}));
  await page.setViewportSize({width:390,height:844});await page.goto('/hub#hub-management');await selectHubLanguage(page, 'Español');
  const rows=page.locator('.hub-mobile-directory tbody tr');await expect(rows).toHaveCount(3);
  expect((await rows.first().locator('.hub-record-link').boundingBox()).y).toBeLessThan(844);

@@ -47,11 +47,12 @@ async function check(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 const tools = page => page.getByRole('navigation', {name: 'Hub tools', exact: true});
+const tabs = page => page.getByRole('navigation', {name: 'Simulator', exact: true});
 
 test('trainer reviews sessions from Hub navigation and moves between session, learner and coaching', async ({page}, info) => {
   await fixture(page);
   await page.goto('/hub');
-  await tools(page).getByRole('link', {name: 'Sessions', exact: true}).click();
+  await tools(page).getByRole('link', {name: 'Simulator', exact: true}).click();
   await expect(page).toHaveURL(/#hub-simulator$/);
   await expect(page.getByRole('heading', {name: 'Training Sessions'})).toBeVisible();
   await expect(page.getByRole('main')).toHaveCount(1);
@@ -70,7 +71,7 @@ test('trainer reviews sessions from Hub navigation and moves between session, le
   await page.reload();
   await expect(page.getByRole('heading', {name: "Ada Learner's Session"})).toBeVisible();
   await page.getByRole('link', {name: 'Open learner record', exact: true}).click();
-  await page.getByRole('navigation', {name: 'Learner record'}).getByRole('link', {name: 'Simulator', exact: true}).click();
+  await page.getByRole('navigation', {name: 'Learner record'}).getByRole('link', {name: 'Practice', exact: true}).click();
   await expect(page.getByRole('link', {name: /Review session from/})).toHaveCount(2);
   await check(page);
   await page.screenshot({path: info.outputPath('learner.png'), fullPage: true});
@@ -91,11 +92,11 @@ test('settings save only a valid, explicit change and keep it after a failure', 
   await expect(save).toBeDisabled(); await check(page);
   await min.fill('3'); await limit.fill('45');
   expect(state.saves).toEqual([]);
-  await tools(page).getByRole('link', {name: 'Statistics', exact: true}).click();
+  await tabs(page).getByRole('link', {name: 'Statistics', exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Operation performance'})).toBeVisible();
   await check(page);
   await page.screenshot({path: info.outputPath('statistics.png'), fullPage: true});
-  await tools(page).getByRole('link', {name: 'Simulator settings', exact: true}).click();
+  await tabs(page).getByRole('link', {name: 'Settings', exact: true}).click();
   await expect(limit).toHaveValue('45');
   state.failSave = true; await save.click();
   await expect(page.getByText('Settings could not be saved. Your changes are still here; try again.')).toBeVisible();
@@ -126,17 +127,17 @@ test('a simulator link opens the trainer workspace for multi-role staff and stay
   await fixture(page, {roles: ['ADMIN']});
   await page.goto('/outside'); await page.goto('/hub#hub-simulator');
   await expect(page.getByRole('heading', {name: 'Courses', exact: true})).toBeVisible();
-  await expect(tools(page).getByRole('link', {name: 'Simulator settings'})).toHaveCount(0);
+  await expect(tools(page).getByRole('link', {name: 'Simulator'})).toHaveCount(0);
 });
 
 test('learner practice explains the simulator, resumes a running session and returns to the Hub', async ({page}, info) => {
   await fixture(page, {roles: ['POSTULANTE']});
   await page.goto('/hub#/practice');
-  await expect(page.getByText('30 minutes per session')).toBeVisible();
-  await expect(page.getByRole('link', {name: 'Open free operator simulator', exact: true})).toBeVisible();
+  await expect(page.getByText('Handle live requests for 30 minutes.')).toBeVisible();
+  await expect(page.getByRole('link', {name: 'Open simulator', exact: true})).toBeVisible();
   await check(page);
   await page.screenshot({path: info.outputPath('practice.png'), fullPage: true});
-  await page.getByRole('link', {name: 'Open free operator simulator', exact: true}).click();
+  await page.getByRole('link', {name: 'Open simulator', exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Simulador DOS'})).toBeVisible();
   await check(page);
   await page.screenshot({path: info.outputPath('start.png'), fullPage: true});

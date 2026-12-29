@@ -4,7 +4,7 @@ import {useHubLocale} from '../../i18n/HubLocaleContext';
 import {useState} from 'react';
 import {publishHubEvaluationPolicy} from '../../api/client';
 
-export default function HubEvaluationPolicyEditor({evaluation,onPublished}){
+export default function HubEvaluationPolicyEditor({evaluation,openLabel='Create policy version',onPublished}){
   const {t} = useHubLocale();
   const [open,setOpen]=useState(false);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');
   const [form,setForm]=useState(null);
@@ -28,7 +28,7 @@ export default function HubEvaluationPolicyEditor({evaluation,onPublished}){
     }catch(error){setNotice(hubServerMessage(error?.response?.data?.error?.message||hubMessage("The new policy could not be published."), hubMessage("The new policy could not be published.")));}finally{setBusy(false);}
   };
   return <div className="hub-workspace-panel">
-    {!open&&<button type="button" disabled={busy} onClick={begin}>{t("Create policy version")}</button>}
+    {!open&&<button type="button" disabled={busy} onClick={begin}>{t(openLabel)}</button>}
     {open&&<form onSubmit={publish}><fieldset disabled={busy}><legend>{t("New policy for ")}{t(evaluation.title)}</legend>
       <p>{t("Publish a complete replacement for future attempts. The required action sequence, three-attempt limit and 100% pass rule remain enforced.")}</p>
       {[['duration_minutes','Duration in minutes'],['theory_weight','Theory weight'],['practical_weight','Practical weight'],['history_review_days','History review days'],['history_record_limit','Recent record limit']].map(([key,label])=><label key={key}>{t(label)}<input type="number" value={form[key]} onChange={change(key)}/></label>)}

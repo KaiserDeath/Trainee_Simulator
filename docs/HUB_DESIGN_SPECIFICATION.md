@@ -97,6 +97,9 @@ staff advice is displayed only when there is actual authorized source data.
 
 ### Module catalog
 
+Replaced for learners by the course path in [ADR 0015](adr/0015-learner-course-path.md).
+The original design is kept below for reference.
+
 Show authorized modules grouped by course, with title, purpose, availability,
 completion and a short summary. Search localized display metadata. Filters use
 stable values; translated labels cannot alter request semantics. Keep search
@@ -130,7 +133,8 @@ No new global learner download or automatic polling is justified by the design.
 
 ## Proposed navigation and compatibility
 
-These are proposed route shapes, to be finalized in an implementation ADR:
+Trainer pages and their addresses are finalized in [ADR 0016](adr/0016-trainer-navigation.md).
+The other rows are proposed route shapes, to be finalized in an implementation ADR:
 
 | Destination | Proposed URL | Compatibility/guard |
 | --- | --- | --- |

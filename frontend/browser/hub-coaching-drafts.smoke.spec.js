@@ -25,19 +25,19 @@ async function fixture(page,role='TRAINER'){
 
 test('draft survives same-learner Back and canceled directory Back; discard preserves history',async({page})=>{
  await fixture(page);await page.goto('/hub#hub-management');
- await page.getByRole('button',{name:'Ada Learner',exact:true}).click();
+ await page.getByRole('link',{name:'Ada Learner',exact:true}).click();
  await page.getByRole('link',{name:'Coaching',exact:true}).last().click();
  await page.getByRole('textbox',{name:'Coaching note',exact:true}).fill('Synthetic private draft');
  const length=await page.evaluate(()=>history.length);
- await page.goBack();await expect(page).toHaveURL(/overview$/);
+ await page.goBack();await expect(page).toHaveURL(/evaluations$/);
  await page.evaluate(()=>history.back());
- await expect(page.getByRole('dialog')).toBeVisible();await expect(page).toHaveURL(/overview$/);
+ await expect(page.getByRole('dialog')).toBeVisible();await expect(page).toHaveURL(/evaluations$/);
  await page.getByRole('button',{name:'Stay',exact:true}).click();
  await page.goForward();await expect(page.getByRole('textbox',{name:'Coaching note',exact:true})).toHaveValue('Synthetic private draft');
- await page.getByRole('button',{name:'Back to learners'}).click();
+ await page.getByRole('button',{name:'Learners',exact:true}).click();
  await page.getByRole('button',{name:'Discard draft'}).click();
  await expect(page).toHaveURL(/hub-management$/);
- await page.getByRole('button',{name:'Ada Learner',exact:true}).click();
+ await page.getByRole('link',{name:'Ada Learner',exact:true}).click();
  await page.getByRole('link',{name:'Coaching',exact:true}).last().click();
  await expect(page.getByRole('textbox',{name:'Coaching note',exact:true})).toHaveValue('');
  expect(await page.evaluate(()=>history.length)).toBe(length+3);
@@ -76,7 +76,7 @@ test('real coaching retry and detail refresh preserve text and never write',asyn
   retryResponseBodyBytes:new TextEncoder().encode(JSON.stringify({notes:[],nextCursor:null})+JSON.stringify({attempts:[]})).length,
   scope:'One deliberate retry; JSON body bytes only, excluding headers and transport. Not provider egress.',
  },null,2)+'\n');
- await page.getByRole('button',{name:'Update snapshot',exact:true}).click();
+ await page.getByRole('button',{name:'Update coaching',exact:true}).click();
  await expect.poll(()=>reads).toBe(before+2);
  await expect(page.getByRole('textbox',{name:'Coaching note',exact:true})).toHaveValue('Keep this through retry');expect(writes).toBe(0);
 });
@@ -89,7 +89,7 @@ test('acknowledged save stays saved when subsequent history read fails',async({p
  await expect(page.getByText('Private note saved.',{exact:true})).toBeVisible();
  await expect(page.getByRole('textbox',{name:'Coaching note',exact:true})).toHaveValue('');
  await page.getByRole('button',{name:'Retry coaching',exact:true}).click();expect(writes).toBe(1);
- await page.getByRole('button',{name:'Back to learners'}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
+ await page.getByRole('button',{name:'Learners',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
 });
 
 test('ambiguous write freezes command and retries the same key and payload',async({page})=>{
@@ -113,7 +113,7 @@ test('revoked access removes private draft UI immediately',async({page})=>{
 
 test('Forward to another workspace is guarded and preserves history on Stay',async({page})=>{
  await fixture(page);await page.goto('/hub#hub-detail/learner-1/coaching');
- await page.getByRole('link',{name:'Team & Roles',exact:true}).click();await page.goBack();
+ await page.getByRole('link',{name:'Learners',exact:true}).click();await page.goBack();
  await page.getByRole('textbox',{name:'Coaching note',exact:true}).fill('Forward draft');
  const length=await page.evaluate(()=>history.length);
  await page.evaluate(()=>history.forward());await expect(page.getByRole('dialog')).toBeVisible();
@@ -132,10 +132,10 @@ test('workspace switch and logout protect text; canceled external exit and reloa
  await page.getByRole('combobox',{name:'Workspace',exact:true}).selectOption('ADMIN');await page.getByRole('button',{name:'Stay',exact:true}).click();
  await expect(page.getByRole('combobox',{name:'Workspace',exact:true})).toHaveValue('TRAINER');
  await openHubProfile(page);await page.getByRole('button',{name:'Sign out',exact:true}).click();await page.getByRole('button',{name:'Stay',exact:true}).click();
- await page.getByRole('link',{name:'Open Operator Simulator'}).click();await page.getByRole('button',{name:'Stay',exact:true}).click();
+ await page.getByRole('link',{name:'Simulator',exact:true}).click();await page.getByRole('button',{name:'Stay',exact:true}).click();
  const reloadDialog=page.waitForEvent('dialog');void page.evaluate(()=>location.reload()).catch(()=>{});await (await reloadDialog).dismiss();
  await expect(input).toHaveValue('Protected exit');
- await input.fill('');await page.getByRole('button',{name:'Back to learners'}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
+ await input.fill('');await page.getByRole('button',{name:'Learners',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('revision conflict retains local text until explicit replacement with latest revision',async({page})=>{
@@ -161,8 +161,8 @@ test('older browser fails closed for editing while keeping coaching reads availa
  await expect(page.getByText('No saved coaching notes.',{exact:true})).toBeVisible();
 });
 
-test('late coaching reads cannot replace the newly selected learner',async({page})=>{
- await fixture(page);
+for(const role of ['TRAINER','RRHH'])test(`${role} late coaching reads cannot replace the newly selected learner`,async({page})=>{
+ await fixture(page,role);
  await page.route('**/api/hub/staff/postulantes*',route=>json(route,{postulantes:[learner,{...learner,id:'learner-2',displayName:'Second learner'}],page:{nextCursor:null}}));
  let release,started=false;
  const delayed=new Promise(resolve=>{release=resolve;});
@@ -170,10 +170,16 @@ test('late coaching reads cannot replace the newly selected learner',async({page
   started=true;await delayed;
   return json(route,{notes:[{id:'old-note',retention_until:'2028-01-01',revisions:[{id:'r',revision:1,body:'First learner private history',status:'open',created_at:'2026-01-01'}]}],nextCursor:null});
  });
- await page.goto('/hub#hub-coaching');await page.getByRole('button',{name:'Open coaching workspace'}).click();
- await page.locator('[data-coaching-learner="learner-1"]').click();await expect.poll(()=>started).toBe(true);
- await page.getByRole('button',{name:'Back to learners'}).click();
- await page.locator('[data-coaching-learner="learner-2"]').click();release();
+ if(role==='RRHH'){
+  await page.goto('/hub#hub-coaching');await page.getByRole('button',{name:'Open coaching workspace'}).click();
+  await page.locator('[data-coaching-learner="learner-1"]').click();await expect.poll(()=>started).toBe(true);
+  await page.getByRole('button',{name:'Back to learners'}).click();
+  await page.locator('[data-coaching-learner="learner-2"]').click();
+ }else{
+  await page.goto('/hub#hub-detail/learner-1/coaching');await expect.poll(()=>started).toBe(true);
+  await page.evaluate(()=>{location.hash='#hub-detail/learner-2/coaching';});
+ }
+ release();
  await expect(page.getByText('No saved coaching notes.',{exact:true})).toBeVisible();
  await expect(page.getByText('First learner private history',{exact:true})).toHaveCount(0);
  await expect(page).toHaveURL(/learner-2\/coaching$/);
@@ -199,7 +205,7 @@ test('a malformed same-learner route cannot bypass draft protection',async({page
 
 test('rapid history jumps, keyboard dialog and bilingual mobile visual checks',async({page})=>{
  await fixture(page);await page.goto('/hub#hub-management');
- await page.getByRole('link',{name:'Workspace overview',exact:true}).click();
+ await page.getByRole('link',{name:'Today',exact:true}).click();
  await page.evaluate(()=>{location.hash='#hub-detail/learner-1/coaching';});
  const input=page.getByRole('textbox',{name:'Coaching note',exact:true});await input.fill('Synthetic review note');
  const length=await page.evaluate(()=>history.length);

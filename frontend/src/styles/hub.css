@@ -127,7 +127,6 @@
 }
 
 .hub-course-hero h1,
-.hub-module-detail > h2,
 .hub-trainer-section h2,
 .hub-state-card h1 {
   margin: 6px 0 10px;
@@ -142,7 +141,6 @@
 }
 
 .hub-course-hero p,
-.hub-module-summary,
 .hub-state-card > p {
   max-width: 68ch;
   margin: 0;
@@ -206,144 +204,21 @@
   margin-top: 28px;
 }
 
-.hub-module-nav,
-.hub-module-detail,
 .hub-trainer-section {
   border: 1px solid rgba(142, 174, 199, 0.16);
   border-radius: 20px;
   background: rgba(11, 29, 42, 0.78);
 }
 
-.hub-module-nav {
-  align-self: start;
-  overflow: hidden;
-}
-
-.hub-module-nav h2 {
-  margin: 0;
-  padding: 22px 20px 14px;
-  color: #f5f9fc;
-  font-size: 0.88rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.hub-module-nav ol {
-  margin: 0;
-  padding: 0 10px 14px;
-  list-style: none;
-}
-
-.hub-module-nav button {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  gap: 10px;
-  width: 100%;
-  padding: 13px 10px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  color: #b5c6d4;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-
-.hub-module-nav button:hover,
-.hub-module-nav button:focus-visible,
-.hub-module-nav button.is-active {
-  border-color: rgba(97, 213, 194, 0.24);
-  color: #f5f9fc;
-  background: rgba(38, 97, 100, 0.25);
-  outline: none;
-}
-
-.hub-module-nav button > span:last-child {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.hub-module-nav strong {
-  overflow: hidden;
-  font-size: 0.9rem;
-  text-overflow: ellipsis;
-}
-
-.hub-module-nav small {
-  color: #869cac;
-  font-size: 0.72rem;
-}
-
-.hub-module-number {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid rgba(97, 213, 194, 0.3);
-  border-radius: 10px;
-  color: #78dfce;
-  font-weight: 800;
-}
-
-.hub-module-detail,
 .hub-trainer-section {
   min-width: 0;
   padding: clamp(24px, 4vw, 40px);
 }
 
-.hub-module-detail > h2,
 .hub-trainer-section h2 {
   font-size: clamp(1.8rem, 4vw, 2.55rem);
 }
 
-.hub-module-metadata {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 28px;
-  align-items: center;
-  margin: 28px 0;
-  padding: 20px;
-  border: 1px solid rgba(142, 174, 199, 0.13);
-  border-radius: 14px;
-  background: rgba(5, 17, 26, 0.4);
-}
-
-.hub-module-metadata h2 {
-  margin: 0 0 8px;
-  color: #f2f7fa;
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.hub-prerequisite-empty {
-  margin: 0;
-  color: #91a5b5;
-  font-size: 0.82rem;
-}
-
-.hub-prerequisites {
-  display: grid;
-  gap: 7px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hub-prerequisites li {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 8px;
-  color: #c8d5df;
-  font-size: 0.8rem;
-}
-
-.hub-prerequisites li span:last-child {
-  color: #8297a7;
-}
-
-.hub-provisional,
 .hub-inline-notice,
 .hub-page-notice {
   padding: 13px 15px;
@@ -360,12 +235,6 @@
   border-color: rgba(97, 213, 194, 0.3);
   color: #c9f4ec;
   background: rgba(29, 110, 99, 0.19);
-}
-
-.hub-activity-list {
-  display: grid;
-  gap: 18px;
-  margin-top: 24px;
 }
 
 .hub-activity-card {
@@ -408,15 +277,6 @@
   color: #b8c9d6;
   font-size: 0.92rem;
   line-height: 1.7;
-}
-
-.hub-content-classification {
-  margin: 10px 0 0;
-  color: #e7c886;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .hub-prose h4 {
@@ -1307,7 +1167,6 @@
 
   .hub-course-hero,
   .hub-learning-layout,
-  .hub-module-metadata,
   .hub-audit-metric-grid,
   .hub-evaluation-policy-grid {
     grid-template-columns: 1fr;
@@ -1315,16 +1174,6 @@
 
   .hub-learning-layout {
     gap: 18px;
-  }
-
-  .hub-module-nav ol {
-    display: flex;
-    overflow-x: auto;
-    gap: 8px;
-  }
-
-  .hub-module-nav li {
-    min-width: 220px;
   }
 }
 
@@ -1352,7 +1201,6 @@
   }
 
   .hub-course-hero,
-  .hub-module-detail,
   .hub-trainer-section,
   .hub-state-card {
     padding: 22px;

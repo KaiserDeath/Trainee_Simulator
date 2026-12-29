@@ -1,5 +1,4 @@
 import {useEffect, useState} from 'react';
-import {MonitorPlay} from 'lucide-react';
 import {useHubLocale} from '../../i18n/HubLocaleContext';
 import {getSessionById, getSimulatorSettings} from '../../api/client';
 import {savedSimulatorSession} from '../../domain/simulatorSession';
@@ -19,19 +18,14 @@ export default function HubSimulatorPractice() {
     if (saved) getSessionById(saved.id).then(({data}) => {if (current) setActive(data?.status === 'active');}, () => {});
     return () => {current = false;};
   }, []);
-  return <section className="hub-home-card hub-simulator-card" aria-labelledby="hub-simulator-practice-title">
-    <span className="hub-simulator-card-icon" aria-hidden="true"><MonitorPlay size={26}/></span>
+  return <section className="hub-continue" aria-labelledby="hub-simulator-practice-title">
     <div>
       <h2 id="hub-simulator-practice-title">{t('Operator simulator')}</h2>
       <p>{active
         ? t('You have a session in progress. Its timer keeps running while you are in the Training Hub.')
-        : t('Handle live operation requests in a simulated back office and game platforms, at a real working pace.')}</p>
-      <ul>
-        {minutes && !active && <li>{t('{0} minutes per session', [minutes])}</li>}
-        <li>{t('Your trainer can review completed sessions')}</li>
-        <li>{t('Practice does not change an official evaluation result.')}</li>
-      </ul>
-      <a className="hub-primary-button" href="/simulator">{active ? t('Resume session') : t('Open free operator simulator')}</a>
+        : minutes ? t('Handle live requests for {0} minutes.', [minutes]) : t('Handle live requests at a real working pace.')}</p>
+      <p>{t('It never changes your checkpoint results. Your trainer can review finished sessions.')}</p>
     </div>
+    <a className="hub-primary-button hub-next-button" href="/simulator">{active ? t('Resume session') : t('Open simulator')}</a>
   </section>;
 }

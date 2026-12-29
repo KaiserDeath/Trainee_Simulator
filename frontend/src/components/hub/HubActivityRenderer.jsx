@@ -15,10 +15,7 @@ import HubExceptionPracticeActivity from './HubExceptionPracticeActivity';
 import HubMixedPracticeActivity from './HubMixedPracticeActivity';
 import HubMediaItem from './HubMediaItem';
 import HubLabWorkspace from './HubLabWorkspace';
-import HubProgressBar from './HubProgressBar';
 import { evaluationHref, readingMinutes } from './hubLearningModel';
-
-const activityLabels = { article: 'Reading', checklist: 'Self-check', acknowledgement: 'Acknowledgement', official: 'Official evaluation' };
 
 const normaliseItems = (items = []) => items.map((item, index) => ({
   id: typeof item === 'string' ? `item-${index}` : item.id || `item-${index}`,
@@ -108,7 +105,10 @@ function ChecklistContent({ activity, disabled, onComplete, onProgress }) {
         ))}
       </fieldset>
       {!activity.completed && (
-        <button className="hub-primary-button" type="button" disabled={disabled || !allChecked} onClick={() => onComplete({})}>{t("Complete checklist")}</button>
+        <div className="hub-lesson-actions">
+          <button className="hub-primary-button" type="button" disabled={disabled || !allChecked} onClick={() => onComplete({})}>{t('Complete and continue')}</button>
+          <span role="status">{allChecked ? t('All ticked') : t('{0} left to tick', [items.length - checked.size])}</span>
+        </div>
       )}
     </div>
   );
@@ -142,7 +142,7 @@ function AcknowledgementContent({ activity, disabled, onComplete }) {
             type="button"
             disabled={disabled || !acknowledged}
             onClick={() => onComplete({ acknowledged: true })}
-          >{t("Record acknowledgement")}</button>
+          >{t('Complete and continue')}</button>
         </>
       )}
     </div>
@@ -160,24 +160,25 @@ function PolicyBlockedContent({ activity }) {
 }
 
 export default function HubActivityRenderer(props){return <HubContentScope translation={props.activity.displayTranslation}><HubActivityBody {...props}/></HubContentScope>;}
-function HubActivityBody({ activity, busy, percentage, onProgress, saveFailed, syncing, onReloadProgress, onComplete, reference }) {
+function HubActivityBody({ activity, busy, onProgress, saveFailed, syncing, onReloadProgress, onComplete, reference }) {
   const {t} = useHubLocale();
   const ct=useHubContentText();
-  const type = activity.type?.toLowerCase();
   const handler = hubActivityHandler(activity);
   const [balanceVerified, setBalanceVerified] = useState(false);
   const disabled = busy || syncing || activity.completed || activity.readOnly;
   const isLab = isHubPracticeHandler(handler);
   const minutes = readingMinutes(activity);
   const resources = (activity.content?.mediaAssetIds || []).map((id, index) => <HubMediaItem key={id} assetId={id} label={t('Open training asset {0}', [index + 1])}/>);
-  const status = busy ? 'Saving progress…' : syncing ? 'Refreshing progress…' : activity.completed ? 'Completed'
-    : activity.readOnly ? 'Read only' : percentage > 0 || activity.status === 'in_progress' ? 'In progress' : 'Assigned';
+  const status = busy ? 'Saving progress…' : syncing ? 'Refreshing progress…' : activity.completed ? 'Completed' : activity.readOnly ? 'Read only' : '';
+  const recovery = saveFailed && <div className="hub-inline-notice">
+    <p role="alert">{t('Progress could not be confirmed. Refresh to check what was saved.')}</p>
+    <button type="button" className="hub-secondary-button" disabled={syncing} onClick={onReloadProgress}>{t('Refresh progress')}</button>
+  </div>;
 
   return (
     <article className={`hub-activity-card${isLab ? ' hub-lab-activity' : ''}`} data-hub-activity-id={activity.id} aria-labelledby={`activity-${activity.id}-title`}>
       <header className="hub-activity-header">
         <div>
-          <span className="hub-eyebrow">{t(isLab ? 'Hands-on practice' : activityLabels[handler] || type || 'Activity')}</span>
           <h2 id={`activity-${activity.id}-title`}>{ct(activity.title)}</h2>
           {minutes && <p className="hub-meta-label">{t('About {0} min of reading', [minutes])}</p>}
         </div>
@@ -185,31 +186,19 @@ function HubActivityBody({ activity, busy, percentage, onProgress, saveFailed, s
           {t(status)}
         </span>
       </header>
-      <HubProgressBar label={t("Activity progress")} percentage={percentage} />
-      {saveFailed && <div className="hub-inline-notice">
-        <p role="alert">{t('Progress could not be confirmed. Refresh to check what was saved.')}</p>
-        <button type="button" className="hub-secondary-button" disabled={syncing} onClick={onReloadProgress}>{t('Refresh progress')}</button>
-      </div>}
-
-      {(activity.provisional || activity.scored === false) && (
-        <p className="hub-content-classification">
-          {activity.provisional ? t("Provisional") : t("Validated")} · {activity.scored === false ? t("Non-scored") : t("Scoring status assigned by server")}
-        </p>
-      )}
-
+      {isLab && recovery}
       {!isLab && activity.summary && <p className="hub-activity-summary">{ct(activity.summary)}</p>}
-      {!isLab && reference}
       {!isLab && resources}
-      {handler==='official'&&<div className="hub-inline-notice">
-        <p>{t('This module completes after a successful official result is submitted.')}</p>
-        <a className="hub-primary-button" href={evaluationHref(activity.content?.evaluationCode)}>{t('View evaluation status')}</a>
-      </div>}
+      {handler==='official'&&<>
+        <p>{t('You need 100% to pass. You have 3 attempts.')}</p>
+        <a className="hub-primary-button" href={evaluationHref(activity.content?.evaluationCode)}>{t('Go to checkpoint')}</a>
+      </>}
 
       {handler === 'article' && (
         <>
           <ArticleContent content={activity.content} />
           {!activity.completed && (
-            <button className="hub-primary-button" type="button" disabled={disabled} onClick={() => onComplete({})}>{t("Mark article complete")}</button>
+            <div className="hub-lesson-actions"><button className="hub-primary-button" type="button" disabled={disabled} onClick={() => onComplete({})}>{t('Complete and continue')}</button></div>
           )}
         </>
       )}
@@ -240,6 +229,7 @@ function HubActivityBody({ activity, busy, percentage, onProgress, saveFailed, s
       {handler === 'unsupported' && (
         <p className="hub-inline-notice" role="status">{t("This assigned activity type is not available in the current Hub foundation.")}</p>
       )}
+      {!isLab && recovery}
     </article>
   );
 }

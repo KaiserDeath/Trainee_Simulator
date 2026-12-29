@@ -209,21 +209,23 @@ test('renders assigned modules, prerequisites, and completes an article through 
   await openHubProfile(page);
   await expect(page.getByRole('button', { name: 'Español' })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Understanding the work' })).toBeVisible();
-  await page.getByText('Course syllabus', { exact: true }).click();
-  await page.getByRole('button', { name: /Complete workflow orientation/ }).click();
-  await expect(page.getByText('Provisional learning content')).toBeVisible();
-  await expect(page.getByText('Complete the listed prerequisites')).toBeVisible();
+  await expect(page.getByText('Step 1 of 2', { exact: true })).toBeVisible();
+  await page.goto('/hub#/courses/course-1/modules/module-2');
+  await expect(page.getByText('Opens after step 1', { exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: /Understanding the work/ }).click();
-  await page.getByRole('button', { name: 'Mark article complete' }).click();
+  await page.getByRole('link', { name: 'Go to Understanding the work' }).click();
+  await page.getByRole('button', { name: 'Complete and continue' }).click();
 
   await expect(page.getByText('The Trez operating ecosystem progress was saved.')).toBeVisible();
   expect(completionRequest.state).toEqual({});
   expect(completionRequest.idempotencyKey).toEqual(expect.any(String));
-  await expect(page.getByRole('article').first().getByText('Completed')).toBeVisible();
+  // One press saves the lesson and opens the next activity.
+  await expect(page).toHaveURL(/activity=checklist-1$/);
+  await expect(page.getByRole('heading', { name: 'Verification-first review' })).toBeFocused();
+  await expect(page.getByRole('link', { name: /The Trez operating ecosystem.*Done/ })).toBeVisible();
 });
 
-test('activity progress follows checklist steps and reaches 100 only after saving', async ({ page }) => {
+test('checklist progress counts ticked items and shows done only after saving', async ({ page }) => {
   let completed = false;
   let submissions = 0;
   await page.route('**/api/hub/context', route => route.fulfill({ json: identity }));
@@ -242,35 +244,35 @@ test('activity progress follows checklist steps and reaches 100 only after savin
   const url = '/hub#/courses/course-1/modules/module-1?activity=checklist-1';
   await page.setViewportSize({ width: 320, height: 850 });
   await page.goto(url);
-  const progress = page.getByRole('progressbar', { name: 'Activity progress' });
-  const moduleProgress = page.getByRole('progressbar', { name: 'Module progress' });
+  const outline = page.getByRole('navigation', { name: 'In this step', exact: true });
+  const checklist = outline.getByRole('link', { name: /Verification-first review/ });
   const first = page.getByRole('checkbox', { name: 'Confirm the assigned licensed access' });
   const second = page.getByRole('checkbox', { name: 'Verify before changing an account or balance' });
-  await expect(progress).toHaveAttribute('aria-valuenow', '0');
+  const complete = page.getByRole('button', { name: 'Complete and continue' });
+  await expect(page.getByText('2 left to tick', { exact: true })).toBeVisible();
+  await expect(complete).toBeDisabled();
   await first.check();
-  await expect(progress).toHaveAttribute('aria-valuenow', '33');
+  await expect(checklist).toContainText('33%');
   await second.check();
-  await expect(progress).toHaveAttribute('aria-valuetext', '67%');
+  await expect(checklist).toContainText('67%');
+  await expect(page.getByText('All ticked', { exact: true })).toBeVisible();
   await second.uncheck();
-  await expect(progress).toHaveAttribute('aria-valuenow', '33');
-  await page.getByText('Module activities', { exact: false }).filter({ hasText: '2 of 2' }).first().click();
-  await expect(page.getByRole('link', { name: /Verification-first review.*33%/ })).toBeVisible();
-  await page.getByRole('link', { name: /The Trez operating ecosystem/ }).click();
-  await expect(progress).toHaveAttribute('aria-valuenow', '0');
-  await page.getByRole('link', { name: /Verification-first review.*33%/ }).click();
-  await expect(progress).toHaveAttribute('aria-valuenow', '33');
+  await expect(page.getByText('1 left to tick', { exact: true })).toBeVisible();
+  await outline.getByRole('link', { name: /The Trez operating ecosystem/ }).click();
+  await expect(first).toBeHidden();
+  await checklist.click();
+  await expect(checklist).toContainText('33%');
   await expect(first).toBeChecked();
   await second.check();
-  await expect(moduleProgress).toHaveAttribute('aria-valuenow', '0');
-  const complete = page.getByRole('button', { name: 'Complete checklist' });
   await complete.click();
   await expect(page.getByRole('button', { name: 'Refresh progress' })).toBeVisible();
-  await expect(progress).toHaveAttribute('aria-valuenow', '67');
+  await expect(checklist).toContainText('67%');
   await complete.click();
-  await expect(progress).toHaveAttribute('aria-valuenow', '100');
-  await expect(moduleProgress).toHaveAttribute('aria-valuenow', '50');
+  // The article is still open, so saving the checklist returns the learner to it.
+  await expect(page).toHaveURL(/activity=article-1$/);
+  await expect(checklist).toContainText('Done');
   await page.reload();
-  await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  await expect(checklist).toContainText('Done');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -358,7 +360,7 @@ test('the assigned checkpoint explains draft availability and links to the serve
   });
 
   await page.goto('/hub#/courses/course-1/modules/module-9?activity=checkpoint-activity');
-  await page.getByRole('link', {name:'View evaluation status'}).click();
+  await page.getByRole('link', {name:'Go to checkpoint'}).click();
   await expect(page).toHaveURL(new RegExp('checkpoint=' + checkpoint + '$'));
   await expect(page.getByText('Your trainer needs to publish this checkpoint before you can start an attempt.')).toBeVisible();
   await expect(page.getByRole('heading', {name:'Unrelated checkpoint'})).toHaveCount(0);
@@ -378,7 +380,7 @@ test('the assigned checkpoint explains draft availability and links to the serve
   await page.getByRole('button', {name:'Send latest result'}).click();
   await page.getByRole('dialog').getByRole('button', {name:'Send latest result'}).click();
   await expect(page.getByText('Your official result is recorded.')).toBeVisible();
-  await page.getByRole('link', {name:'Next module'}).click();
+  await page.getByRole('link', {name:'Next: Next practice'}).click();
   await expect(page).toHaveURL(/modules\/module-10\?activity=next-activity$/);
 });
 
@@ -496,7 +498,7 @@ test('reuses an activity idempotency key after an uncertain completion response'
   });
 
   await page.goto('/hub#/learn');
-  const completeButton = page.getByRole('button', { name: 'Mark article complete' });
+  const completeButton = page.getByRole('button', { name: 'Complete and continue' });
   await completeButton.click();
   await expect(page.getByText('Completion result is temporarily unavailable.')).toBeVisible();
   await completeButton.click();
@@ -522,7 +524,7 @@ test('refreshes the completion receipt without repeating a committed write', asy
     return route.fulfill({json:response});
   });
   await page.goto('/hub#/learn');
-  await page.getByRole('button', {name:'Mark article complete'}).click();
+  await page.getByRole('button', {name:'Complete and continue'}).click();
   await expect(page.getByRole('alert').filter({hasText:'Progress could not be confirmed.'})).toBeVisible();
   await page.getByRole('button', {name:'Refresh progress',exact:true}).click();
   await expect(page.locator('[data-active-activity] .hub-activity-header').getByRole('status')).toHaveText('Completed');
@@ -615,6 +617,7 @@ test('Module 3 linked account forms expose labeled fields and reflow through con
     { id: 'linked-account', type: 'quick_simulation', position: 3, title: 'Create the linked training account',
       status: 'not_started', content: { executionKind: 'account_creation' } },
   );
+  path.enrolments[0].modules[0].activities.push({ id: 'after', type: 'article', position: 4, title: 'After the practice', status: 'not_started', content: { paragraphs: ['Continue here.'] } });
   let linkedAccount;
   let confirmation;
   let completed = false;
@@ -646,9 +649,9 @@ test('Module 3 linked account forms expose labeled fields and reflow through con
 
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/hub#/courses/course-1/modules/module-3?activity=linked-account');
-  const progress = page.getByRole('progressbar', { name: 'Activity progress' });
+  const state = page.getByRole('navigation', { name: 'In this step', exact: true }).getByRole('link', { name: /Create the linked training account/ });
   await page.getByRole('button', { name: 'Open linked Orion account practice' }).click();
-  await expect(progress).toHaveAttribute('aria-valuenow', '0');
+  await expect(state).not.toContainText('%');
   const surface = page.getByRole('region', { name: 'Practice workspace' });
   await expect(surface.getByRole('heading', { name: 'Orion Stars — Create player' })).toBeFocused();
   const gameId = surface.getByLabel('Game ID', { exact: true });
@@ -670,7 +673,7 @@ test('Module 3 linked account forms expose labeled fields and reflow through con
   await gameId.fill('OS_Practi123');
   await password.fill('FixturePassword1');
   await surface.getByRole('button', { name: 'Create player', exact: true }).click();
-  await expect(progress).toHaveAttribute('aria-valuenow', '50');
+  await expect(state).toContainText('50%');
 
   const source = surface.getByRole('region', { name: 'Orion Stars account details' });
   const confirmationForm = surface.getByRole('group', { name: 'Confirm in Trez Backend' });
@@ -701,16 +704,16 @@ test('Module 3 linked account forms expose labeled fields and reflow through con
   const confirm = surface.getByRole('button', { name: 'Confirm Backend request' });
   await confirm.click();
   await expect(surface.getByText('The Game ID and kiosk match. Re-enter the game password you chose when you created the player.')).toBeVisible();
-  await expect(progress).toHaveAttribute('aria-valuenow', '50');
+  await expect(state).toContainText('50%');
   await page.reload();
   await page.getByRole('button', { name: 'Open linked Orion account practice' }).click();
-  await expect(progress).toHaveAttribute('aria-valuenow', '50');
+  await expect(state).toContainText('50%');
   await createdId.fill('OS_Practi123');
   await kiosk.fill('OrionStars');
   await createdPassword.fill('FixturePassword1');
   await confirm.click();
   await expect(page.getByText('Create the linked training account progress was saved.')).toBeVisible();
-  await expect(progress).toHaveAttribute('aria-valuenow', '100');
+  await expect(state).toContainText('Done');
   expect(linkedAccount).toMatchObject({ identifier: 'OS_Practi123', password: 'FixturePassword1' });
   expect(confirmation).toMatchObject({ identifier: 'OS_Practi123', password: 'FixturePassword1', kiosk: 'OrionStars' });
 });
@@ -737,7 +740,6 @@ test('Module 8 password reset actions look like buttons and fields stay usable a
 
   await page.setViewportSize({ width: 320, height: 850 });
   await page.goto('/hub#/courses/course-1/modules/module-8?activity=reset-fixture');
-  await expect(page.getByRole('link', { name: 'Back to catalog', exact: true })).toHaveCSS('text-decoration-line', 'underline');
   const reference = page.getByRole('button', { name: 'Open training asset 1', exact: true });
   await expect(reference).toHaveCSS('border-top-style', 'solid');
   expect((await reference.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -907,8 +909,6 @@ test('Module 5 uses an embedded untimed Orion balance surface and submits the ob
   });
 
   await page.goto('/hub#/learn');
-  await page.getByText('Course syllabus', { exact: true }).click();
-  await page.getByRole('button', { name: /Refresh Balance/ }).click();
   const brief = page.getByRole('complementary', { name: 'Lab instructions' });
   const surface = page.getByRole('region', { name: 'Practice workspace' });
   const check = brief.getByRole('checkbox', { name: 'Check that the selected account matches the assignment.' });
@@ -962,7 +962,7 @@ test('Module 5 uses an embedded untimed Orion balance surface and submits the ob
     accountId: 'orion-account-5', observedCredit: 100, observedAvailableBalance: 20000,
   });
   expect(refreshRequest.idempotencyKey).toEqual(expect.any(String));
-  const nextModule = page.getByRole('navigation', { name: 'Activity navigation' }).getByRole('link', { name: 'Next module' });
+  const nextModule = page.getByRole('link', { name: 'Next: Add Credits' });
   await expect(nextModule).toHaveAttribute('href', '#/courses/course-1/modules/module-6?activity=add-credits-brief');
   await page.reload();
   await expect(surface.getByText('The Hub recorded your practice completion.')).toBeVisible();
@@ -1028,8 +1028,6 @@ test('Module 6 reserves Add Credits, performs one game action, and approves the 
   });
 
   await page.goto('/hub#/learn');
-  await page.getByText('Course syllabus', { exact: true }).click();
-  await page.getByRole('button', { name: 'Add Credits Available' }).click();
   await expect(page.getByRole('button', { name: /Vblink.*Coming soon/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Open focused Orion Stars Add Credits view' }).click();
   await expect(page.getByText('Customer balance after reservation')).toBeVisible();
@@ -1058,8 +1056,6 @@ test('Module 7 performs one Orion Stars withdrawal and approves the existing Bac
   await page.route('**/api/hub/activities/orion-withdraw-credits/focused-practice/withdraw-credits/redeem', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state(true)) }));
   await page.route('**/api/hub/activities/orion-withdraw-credits/focused-practice/withdraw-credits/approve', async (route) => { approvalRequest = route.request().postDataJSON(); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...state(true, true), completion: { activityStatus: 'completed' } }) }); });
   await page.goto('/hub#/learn');
-  await page.getByText('Course syllabus', { exact: true }).click();
-  await page.getByRole('button', { name: 'Withdraw Credits Available' }).click();
   await expect(page.getByRole('button', { name: /Vblink.*Coming soon/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Open focused Orion Stars Withdraw Credits view' }).click();
   await expect(page.getByText('Customer balance at request')).toBeVisible();
@@ -1145,7 +1141,7 @@ test('ADMIN creates a TRAINER and displays a one-time random temporary password'
   await expect(page.getByRole('button', { name: 'Reset password for Jperez' })).toBeVisible();
 });
 
-test('trainer can switch the progress view to Spanish', async ({ page }) => {
+test('trainer can switch the Hub to Spanish', async ({ page }) => {
   await page.route('**/api/hub/context', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -1164,41 +1160,20 @@ test('trainer can switch the progress view to Spanish', async ({ page }) => {
 
   await page.goto('/hub#/learn');
 
-  await page.getByRole('link',{name:'Learner progress',exact:true}).click();
-  await expect(page.getByRole('heading', { name: 'Learner progress' })).toBeVisible();
-  await expect(page.getByText('Trainer view')).toBeVisible();
+  await page.getByRole('link',{name:'Learners',exact:true}).click();
+  await expect(page.getByRole('heading', { name: 'Learners', exact: true })).toBeVisible();
   await selectHubLanguage(page, 'Español');
-  await expect(page.getByRole('heading', { name: 'Progreso de participantes' })).toBeVisible();
-  await expect(page.getByText('Vista de capacitador')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Participantes', exact: true })).toBeVisible();
   await expect(page.locator('.hub-app-shell')).toHaveAttribute('lang', 'es');
 });
 
-test('trainer searches learner progress without changing course totals', async ({ page }) => {
-  await page.route('**/api/hub/context', (route) => route.fulfill({ json: { subject: { id: 'trainer-progress', roles: ['TRAINER'] } } }));
-  await page.route('**/api/hub/trainer/postulantes', (route) => route.fulfill({ json: { postulantes: [
-    { id: 'juan', displayName: 'Juan Pérez', username: 'Jperez', enrolments: [{ id: 'course-juan', status: 'in_progress', course: { title: 'Operator Foundations' }, modules: [{ activities: [{ status: 'completed' }, { status: 'assigned' }] }] }] },
-    { id: 'ana', displayName: 'Ana Torres', username: 'Atorres', enrolments: [] },
-  ] } }));
-  await page.goto('/hub#/learn');
-  await page.getByRole('link',{name:'Learner progress',exact:true}).click();
-  const progress = page.getByRole('region', { name: 'Learner progress' });
-  await expect(progress.getByText('1 / 2', { exact: true })).toBeVisible();
-  await page.getByLabel('Search learner progress').fill('atorres');
-  await expect(progress.getByRole('rowheader', { name: 'Ana Torres' })).toBeVisible();
-  await expect(progress.getByRole('rowheader', { name: 'Juan Pérez' })).toBeVisible();
-  await page.getByLabel('Search learner progress').fill('missing');
-  await expect(progress.getByText('Search changes are not applied yet.')).toBeVisible();
-  await page.getByLabel('Search learner progress').fill('');
-  await expect(progress.getByRole('progressbar')).toHaveAttribute('value', '1');
-  await page.screenshot({ path: test.info().outputPath('trainer-progress-desktop.png'), fullPage: true });
-});
-
-test('TRAINER manages all Participants, assigns a course, and saves advanced assessment settings', async ({ page }) => {
+test('HR assigns a course from its directory while TRAINER saves advanced assessment settings', async ({ page }) => {
   const postulantes = [{ id: 'postulante-1', username: 'Jperez', firstName: 'Juan', surname: 'Pérez', displayName: 'Juan Pérez', roles: ['POSTULANTE'], status: 'active' }];
+  let role = 'RRHH';
   let settingsUpdate;
   let assignedCourse;
   await page.route('**/api/hub/context', (route) => route.fulfill({
-    status: 200, contentType: 'application/json', body: JSON.stringify({ subject: { id: 'trainer-manager-1', roles: ['TRAINER'] } }),
+    status: 200, contentType: 'application/json', body: JSON.stringify({ subject: { id: 'trainer-manager-1', roles: [role] } }),
   }));
   await page.route('**/api/hub/trainer/postulantes', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ postulantes: [] }) }));
   await page.route('**/api/hub/staff/postulantes*', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ postulantes }) }));
@@ -1234,15 +1209,20 @@ test('TRAINER manages all Participants, assigns a course, and saves advanced ass
   await expect(page.getByRole('cell', { name: 'Jperez', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Evaluations', exact:true }).click();
   await expect(page.getByRole('heading', { name: 'Participant management' })).not.toBeVisible();
+  await expect(page.getByLabel('Duration (minutes)')).toBeDisabled();
+  role = 'TRAINER';
+  await page.reload();
+  await page.getByText('Practice assessment limits', { exact: true }).click();
   await page.getByLabel('Duration (minutes)').fill('45');
   await page.getByLabel('Advanced Settings').check();
   await page.getByRole('checkbox', { name: 'RESET PASSWORD' }).uncheck();
   await page.getByRole('button', { name: 'Save settings' }).click();
-  await expect(page.getByRole('status')).toHaveText('Assessment settings saved. New attempts will use this configuration.');
+  await expect(page.getByRole('status').filter({ hasText: 'Assessment settings' })).toHaveText('Assessment settings saved. New attempts will use this configuration.');
   expect(settingsUpdate).toMatchObject({ durationMinutes: 45, minimumOperations: 2, maximumOperations: 6, advancedEnabled: true });
   expect(settingsUpdate.operationTypes).not.toContain('RESET PASSWORD');
   await expect(page.getByText(/Configuration revision 2/)).toBeVisible();
-  await page.getByRole('link', { name: 'Reports', exact:true }).click();
+  await page.getByRole('link', { name: 'Results', exact:true }).click();
+  await page.getByText('Full report and export', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Assessment attempts and statistics' })).toBeVisible();
   await expect(page.getByLabel('Minimum score', { exact: true })).not.toBeVisible();
   await page.getByText('More filters', { exact: true }).click();
@@ -1252,12 +1232,11 @@ test('TRAINER manages all Participants, assigns a course, and saves advanced ass
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await clearRequest;
   await expect(page.getByLabel('Minimum score', { exact: true })).toHaveValue('');
-  await page.getByRole('link', { name: 'Team & Roles', exact:true }).click();
+  await page.getByRole('link', { name: 'Learners', exact:true }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: test.info().outputPath('trainer-ux-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button',{name:'Workspace menu',exact:true}).click();
-  await expect(page.getByRole('link', { name: 'Team & Roles', exact:true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Learners', exact:true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('trainer-ux-mobile.png'), fullPage: true });
 });
@@ -1272,7 +1251,9 @@ test('trainer reports keep account histories separate and expose chronological a
     { ...attempt('attempt-other', 'account-b', 'Jperez2', 1, '2026-10-30T13:00:00Z', null), status: 'in_progress', completed_at: null },
   ], statistics: { attempts: 3, accuracyByGame: { 'Orion Stars': { correct: 0, total: 1, accuracy: 0 } } } } }));
   await page.goto('/hub#/learn');
-  await page.getByRole('link', { name: 'Reports', exact:true }).click();
+  await page.getByRole('link', { name: 'Evaluations', exact:true }).click();
+  await page.getByRole('link', { name: 'Results', exact:true }).click();
+  await page.getByText('Full report and export', { exact: true }).click();
   const histories = page.locator('.hub-person-history');
   await expect(histories).toHaveCount(2);
   const person = histories.filter({ has: page.locator('small', { hasText: /^Jperez · View attempts$/ }) });

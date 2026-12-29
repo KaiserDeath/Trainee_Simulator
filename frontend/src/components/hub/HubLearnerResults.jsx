@@ -1,41 +1,54 @@
-import {useCallback} from 'react';
-import {getMyHubScoredEvaluations} from '../../api/client';
-import {useHubLocale} from '../../i18n/HubLocaleContext';
-import {useHubResource} from './useHubResource';
-import {HubPageHeader,HubButton,HubSnapshot,HubEmptyState} from './HubUi';
-import {activityComplete, courseKey, moduleHref, nextLearningModule, nextModuleActivity} from './hubLearningModel';
-import {hubActivityHandler, isHubPracticeHandler} from './hubModuleContract';
+import { useCallback } from 'react';
+import { getMyHubScoredEvaluations } from '../../api/client';
+import { useHubLocale } from '../../i18n/HubLocaleContext';
+import { useRequirement } from './useRequirement';
+import { activityComplete, bestScore, checkpointModuleLinks, courseKey, evaluationHref, evaluationState, evaluationStatusText, moduleHref } from './hubLearningModel';
+import { hubActivityHandler, isHubPracticeHandler } from './hubModuleContract';
+import { useHubResource } from './useHubResource';
 
-const isAssignedPractice = activity => isHubPracticeHandler(hubActivityHandler(activity));
 
-export default function HubLearnerResults({paths}) {
-  const {t}=useHubLocale();
-  const load=useCallback(()=>getMyHubScoredEvaluations(),[]);
-  const resource=useHubResource('my-evaluations',load);
-  const evaluations=resource.data?.evaluations||[];
+function Checkpoints({ evaluations, links }) {
+  const { t } = useHubLocale();
+  const requirement = useRequirement();
+  return <div className="hub-results-table"><table>
+    <thead><tr><th scope="col">{t('Checkpoint')}</th><th scope="col">{t('Status')}</th><th scope="col">{t('Best score')}</th></tr></thead>
+    <tbody>{evaluations.map(evaluation => {
+      const link = links.get(evaluation.stable_code);
+      const { state } = evaluationState(evaluation, link);
+      const best = bestScore(evaluation);
+      return <tr key={evaluation.id}>
+        <th scope="row"><a href={evaluationHref(evaluation.stable_code)}>{t(evaluation.title)}</a></th>
+        <td>{state === 'locked' ? requirement(link.path, link.module) : t(evaluationStatusText[state])}</td>
+        <td>{best !== null ? `${best}%` : evaluation.attempts?.length ? '—' : t('Not taken')}</td>
+      </tr>;
+    })}</tbody>
+  </table></div>;
+}
+
+export default function HubLearnerResults({ paths }) {
+  const { t } = useHubLocale();
+  const load = useCallback(() => getMyHubScoredEvaluations(), []);
+  const { data, busy, error, refresh } = useHubResource('my-evaluations', load);
+  const evaluations = data?.evaluations || [];
   const practice = paths.flatMap(path => path.modules.flatMap(module => module.activities
-    .filter(activity => isAssignedPractice(activity) && activityComplete(activity))
-    .map(activity => ({path, module, activity}))));
-  const next = nextLearningModule(paths);
-  const nextActivity = next && nextModuleActivity(next.module);
-  return <section>
-    <HubPageHeader title={t('My results')} actions={<HubButton disabled={resource.busy} onClick={resource.refresh}>{t('Update snapshot')}</HubButton>}><p>{t('Learning completion, practice and official submissions are separate records.')}</p></HubPageHeader>
-    <section className="hub-home-card"><h2>{t('Learning progress')}</h2>
-      {!paths.length&&<HubEmptyState title={t('No training assigned yet')} href="#/home" action={t('My training')}>{t('Your Capacitador can assign training for onboarding or reinforcement.')}</HubEmptyState>}
-      {paths.map(path=><p key={path.course.id}>{t(path.course.title)}: {path.progress.completedActivities} / {path.progress.totalActivities}</p>)}
+    .filter(activity => isHubPracticeHandler(hubActivityHandler(activity)) && activityComplete(activity))
+    .map(activity => ({ path, module, activity }))));
+  return <div className="hub-course-page">
+    <h1>{t('Results')}</h1>
+    <p>{t('You need 100% to pass a checkpoint. You get 3 attempts.')}</p>
+    <section className="hub-course-section" aria-labelledby="hub-results-checkpoints"><h2 id="hub-results-checkpoints">{t('Checkpoints')}</h2>
+      {busy && !data && <p role="status">{t('Loading…')}</p>}
+      {error && <p className="hub-inline-notice" role="alert">{t('Your checkpoint results could not be loaded.')} <button type="button" className="hub-secondary-button" disabled={busy} onClick={refresh}>{t('Retry')}</button></p>}
+      {data && !error && !evaluations.length && <p>{t('No checkpoints assigned yet.')}</p>}
+      {evaluations.length > 0 && <Checkpoints evaluations={evaluations} links={checkpointModuleLinks(paths)}/>}
     </section>
-    <section className="hub-home-card"><h2>{t('Practice')}</h2><p>{t('Completed assigned practice activities are shown below. Free simulator sessions are separate from official evaluations.')}</p>
-      {nextActivity && isAssignedPractice(nextActivity) && <p>
-        <a className="hub-secondary-button" href={moduleHref(next.path, next.module, nextActivity.id)}>{t('Continue to {0}', [t(nextActivity.title)])}</a>
-      </p>}
-      {!practice.length&&<HubEmptyState title={t('No completed assigned practice')} href="#/practice" action={t('Practice')}>{t('Open practice to review available reinforcement activities.')}</HubEmptyState>}
-      {practice.length > 0 && <ul>{practice.map(({path, module, activity}) => <li key={`${courseKey(path)}:${activity.id}`}>
-        <a href={moduleHref(path, module, activity.id)}>{t(activity.title)}</a> · {t('Completed')}
-      </li>)}</ul>}
+    <section className="hub-course-section" aria-labelledby="hub-results-practice"><h2 id="hub-results-practice">{t('Practice you finished')}</h2>
+      {practice.length ? <div className="hub-results-table"><table>
+        <thead><tr><th scope="col">{t('Practice')}</th><th scope="col">{t('Status')}</th></tr></thead>
+        <tbody>{practice.map(({ path, module, activity }) => <tr key={`${courseKey(path)}:${activity.id}`}>
+          <th scope="row"><a href={moduleHref(path, module, activity.id)}>{t(activity.title)}</a></th><td>{t('Done')}</td>
+        </tr>)}</tbody>
+      </table></div> : <p>{t('Practice from your course appears here when you finish it.')}</p>}
     </section>
-    <section className="hub-home-card"><h2>{t('Official evaluation results')}</h2><HubSnapshot resource={resource}/>
-      {resource.data&&!evaluations.length&&<HubEmptyState title={t('No evaluations assigned')} href="#/evaluations" action={t('View evaluation status')}>{t('Your trainer can confirm which evaluations are available to you.')}</HubEmptyState>}
-      {evaluations.map(evaluation=><article className="hub-result-item" key={evaluation.id}><h3>{t(evaluation.title)}</h3>{!evaluation.attempts?.length ? <p>{t('No recorded attempts')}</p> : <ol>{evaluation.attempts.map(attempt=><li key={attempt.id}>{t('Attempt ')}{attempt.attempt_in_set} · {t(attempt.status)} · {attempt.score??'—'} · {t(attempt.status==='submitted'?'Officially submitted':'Not yet submitted')}</li>)}</ol>}</article>)}
-    </section>
-  </section>;
+  </div>;
 }

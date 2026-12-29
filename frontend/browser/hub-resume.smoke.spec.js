@@ -49,13 +49,13 @@ test('the most recently opened eligible item resumes across browsers and course 
     await firstDevice.goto('/hub#/courses/course/modules/module?activity=second');
     await expect.poll(() => target).toEqual({kind:'module',...assigned});
     await secondDevice.goto('/hub');
-    await secondDevice.getByRole('link',{name:'Resume learning',exact:true}).click();
+    await secondDevice.getByRole('link',{name:'Continue',exact:true}).click();
     await expect(secondDevice.getByRole('heading',{name:'Second activity',exact:true})).toBeVisible();
 
     await secondDevice.goto('/hub#/studio/releases/release?lesson=follow-up');
     await expect.poll(() => target).toEqual({kind:'studio',...studio});
     await firstDevice.goto('/hub#/home');
-    await firstDevice.getByRole('button',{name:'Resume: Studio training',exact:true}).click();
+    await firstDevice.getByRole('button',{name:'Continue',exact:true}).click();
     await expect(firstDevice).toHaveURL(/studio\/releases\/release\?lesson=follow-up$/);
     await expect(firstDevice.getByRole('heading',{name:'Studio follow-up',exact:true})).toBeVisible();
   } finally {

@@ -25,13 +25,14 @@ function BalanceVersionPreview({ instruction }) {
   ));
 }
 
-export default function HubContentStudio({ canEdit }) {
+export default function HubContentStudio({ canEdit, catalogResource: provided, onlyCourseId }) {
   const {t} = useHubLocale();
 
-  const catalogResource = useHubResource('hub-course-catalog', getHubWorkspaceCatalog);
+  const ownCatalog = useHubResource('hub-course-catalog', getHubWorkspaceCatalog, !provided);
+  const catalogResource = provided || ownCatalog;
   const catalog = catalogResource.data;
   const [query,setQuery]=useState('');
-  const [courseId,setCourseId]=useState('');
+  const [courseId,setCourseId]=useState(onlyCourseId || '');
   const [selected,setSelected]=useState(null);
   const [versions,setVersions]=useState([]);
   const [form,setForm]=useState({title:'',summary:'',paragraphs:'',learningObjectives:'',keyPoints:'',items:'',rationale:'',mediaAssetIds:[]});
@@ -81,7 +82,7 @@ export default function HubContentStudio({ canEdit }) {
   return <section className="hub-workspace-panel">
     {catalogResource.busy&&!catalog&&<p role="status">{t('Loading courses…')}</p>}
     {catalogResource.error&&<p role="alert">{t('Courses could not be loaded.')} <button type="button" onClick={catalogResource.refresh}>{t('Retry')}</button></p>}
-    {catalog&&<><label>{t('Search courses')}<input type="search" value={query} onChange={event=>setQuery(event.target.value)}/></label>
+    {catalog&&!onlyCourseId&&<><label>{t('Search courses')}<input type="search" value={query} onChange={event=>setQuery(event.target.value)}/></label>
       <div className="hub-course-grid">{(catalog.courses||[]).filter(course=>t(course.title).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(course=>{
         const modules=(catalog.modules||[]).filter(module=>module.course_id===course.id);
         return <article className="hub-home-card" key={course.id}><h2>{t(course.title)}</h2><p>{t('{0} modules',[modules.length])}</p>
