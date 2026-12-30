@@ -10,10 +10,10 @@ export default function PerformancePanel({ stats, unavailable }) {
   }
 
   return (
-    <div>
+    <div className="@container">
 
       {/* TITLE */}
-      <div className="mb-6">
+      <div className="mb-4">
 
         <h2 className="text-xl font-bold text-slate-800">
           {t("Performance")}
@@ -25,24 +25,24 @@ export default function PerformancePanel({ stats, unavailable }) {
 
       </div>
 
-      {/* METRICS */}
-      <div className="space-y-4">
+      {/* METRICS: columns follow the space the panel is given, not the screen */}
+      <div className="grid gap-2.5 @[15rem]:grid-cols-2 @lg:grid-cols-3 @3xl:grid-cols-6">
 
         {/* ACCURACY */}
-        <div className="bg-slate-50 border rounded-xl p-4">
+        <div className="min-w-0 bg-slate-50 border rounded-xl p-3">
 
           <p className="text-sm text-slate-500">
             {t("Accuracy")}
           </p>
 
-          <h3 className="text-3xl font-bold text-slate-800">
+          <h3 className="text-2xl font-bold text-slate-800">
             {stats.accuracy}%
           </h3>
 
         </div>
 
         {/* TOTAL */}
-        <div className="bg-slate-50 border rounded-xl p-4">
+        <div className="min-w-0 bg-slate-50 border rounded-xl p-3">
 
           <p className="text-sm text-slate-500">
             {t("Total Operations")}
@@ -55,7 +55,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         </div>
 
         {/* COMPLETED */}
-        <div className="bg-slate-50 border rounded-xl p-4">
+        <div className="min-w-0 bg-slate-50 border rounded-xl p-3">
 
           <p className="text-sm text-slate-500">
             {t("Completed")}
@@ -68,7 +68,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         </div>
 
         {/* PENDING */}
-        <div className="bg-slate-50 border rounded-xl p-4">
+        <div className="min-w-0 bg-slate-50 border rounded-xl p-3">
 
           <p className="text-sm text-slate-500">
             {t("Pending")}
@@ -81,7 +81,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         </div>
 
         {/* INCORRECT */}
-        <div className="bg-slate-50 border rounded-xl p-4">
+        <div className="min-w-0 bg-slate-50 border rounded-xl p-3">
 
           <p className="text-sm text-slate-500">
             {t("Incorrect")}
@@ -94,7 +94,7 @@ export default function PerformancePanel({ stats, unavailable }) {
         </div>
 
         {/* AVG TIME */}
-        <div className="bg-slate-50 border rounded-xl p-4">
+        <div className="min-w-0 bg-slate-50 border rounded-xl p-3">
 
           <p className="text-sm text-slate-500">
             {t("Avg Process Time")}

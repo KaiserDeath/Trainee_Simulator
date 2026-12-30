@@ -22,6 +22,13 @@ const kioskByGame = {
   'Golden Dragon': 'GoldenDragon'
 };
 
+// The requests table from 768px up; below that each request is a labelled card.
+const REQUEST_COLUMNS = 'md:grid-cols-[0.8fr_0.6fr_0.8fr_0.8fr_0.7fr_0.6fr_0.7fr_0.5fr]';
+
+function RequestLabel({ children }) {
+  return <span className="block text-[11px] font-semibold text-[#59607a] select-none md:hidden">{children}</span>;
+}
+
 // ── Card theme for Movements only ────────────────────────────────────────
 const cardTheme = (type) => {
   switch (type) {
@@ -478,7 +485,7 @@ export default function OperationsQueue({
     <div>
       {/* MOVEMENT TABS */}
       {activeTab === 'movements' && (
-        <div className="mb-[22px] flex gap-[30px] border-b border-[#e8eaf2]">
+        <div className="mb-[22px] flex gap-4 sm:gap-[30px] border-b border-[#e8eaf2]">
           {[
             ['pending', 'Pending', movementOperations.length],
             ['reconciliation', 'Needs reconciliation', reconciliationOperations.length]
@@ -564,7 +571,7 @@ export default function OperationsQueue({
                   }))}
                   maxLength={1000}
                   placeholder={t("Reason (required) - e.g. found the bot's load in the game history")}
-                  className="w-full rounded-[7px] border border-[#e3d6c0] bg-[#fffaf2] p-3 text-[12.5px] outline-none focus:border-[#f0a81c]"
+                  className="w-full rounded-[7px] border border-[#e3d6c0] bg-[#fffaf2] p-3 text-base md:text-[12.5px] outline-none focus:border-[#f0a81c]"
                 />
 
                 {reconciliationErrors[operation.id] && (
@@ -573,12 +580,12 @@ export default function OperationsQueue({
                   </p>
                 )}
 
-                <div className="mt-3 flex justify-end gap-2.5">
+                <div className="mt-3 flex flex-wrap justify-end gap-2.5">
                   <button
                     type="button"
                     disabled={!canAnswer}
                     onClick={() => answerReconciliation(operation, false)}
-                    className="rounded-[7px] border border-[#efc4c4] bg-white px-3.5 py-2 text-xs font-semibold text-[#d93a3a] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-[7px] border border-[#efc4c4] bg-white px-3.5 py-2 text-xs font-semibold max-md:min-h-11 max-md:flex-1 text-[#d93a3a] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {t("⊗ It did not apply")}
                   </button>
@@ -586,7 +593,7 @@ export default function OperationsQueue({
                     type="button"
                     disabled={!canAnswer}
                     onClick={() => answerReconciliation(operation, true)}
-                    className="rounded-[7px] border border-[#9bd3b8] bg-white px-3.5 py-2 text-xs font-semibold text-[#16a068] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-[7px] border border-[#9bd3b8] bg-white px-3.5 py-2 text-xs font-semibold max-md:min-h-11 max-md:flex-1 text-[#16a068] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting ? t("Saving…") : t("⊙ It did apply")}
                   </button>
@@ -613,7 +620,7 @@ export default function OperationsQueue({
                 className={`rounded-xl shadow-[0_0_4px_rgba(0,0,0,0.2)] ${theme.border} ${theme.bg}`}
               >
                 {/* ── Top bar ── */}
-                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-6 py-3 lg:grid lg:grid-cols-3 lg:justify-items-start lg:gap-x-8">
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-3 py-3 sm:px-6 lg:grid lg:grid-cols-3 lg:justify-items-start lg:gap-x-4">
                   {/* Status badge */}
                   {isReconciliation ? (
                     <div className="flex items-center gap-1 rounded-md border border-[#f0b94a] bg-[#fff3d6] px-3 py-1 text-xs">
@@ -631,7 +638,7 @@ export default function OperationsQueue({
                   )}
 
                   {/* Operation type + timestamp */}
-                  <div className={`rounded-full px-8 py-2 text-center text-white text-sm ${theme.badgeBg}`}>
+                  <div className={`rounded-full px-6 py-2 text-center text-white text-sm ${theme.badgeBg}`}>
                     <p className="uppercase font-semibold text-lg sm:text-sm">{t(operation.type)}</p>
                     <p className="text-[11px] opacity-90">
                       {operation.created_at
@@ -661,43 +668,43 @@ export default function OperationsQueue({
                 </div>
 
                 {/* ── Details grid ── */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-[1fr_1fr_1fr_1fr_1.25fr] px-6 pb-4 gap-y-2">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-[1fr_1fr_1fr_1fr_1.25fr] px-1 pb-4 sm:px-6 gap-y-2">
                   {/* Row 1 */}
-                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
+                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] md:border-r border-[#E0E0E0]">
                     <strong>{t("Operation code")}</strong>
                     <span className="text-[#292929] break-all">{getOperationCode(operation)}</span>
                   </div>
-                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
+                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] md:border-r border-[#E0E0E0]">
                     <strong>{t("Name")}</strong>
                     <span className="text-[#292929] break-all">{getCustomerName(operation)}</span>
                   </div>
 
                   {/* Mobile Id (Copy button erased) */}
-                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
+                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] md:border-r border-[#E0E0E0]">
                     <strong>{t("Mobile Id")}</strong>
                     <div className="flex items-center gap-1">
                       <span className="text-[#292929] break-all select-all">{mobileId}</span>
                     </div>
                   </div>
 
-                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
+                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] md:border-r border-[#E0E0E0]">
                     <strong>{t("Kiosk")}</strong>
                     <span className="text-[#292929] break-all">{getKiosk(operation)}</span>
                   </div>
 
                   {/* Actions column – spans 2 rows */}
-                  <div className="flex flex-col px-3 py-1 items-center border-0 md:row-span-2">
+                  <div className="flex flex-col px-3 py-1 items-center border-0 max-md:order-last max-md:col-span-full md:row-span-2">
                     <strong className="text-[13px] text-[#292929]">{t("Actions")}</strong>
                     {isReconciliation ? (
                       <button
                         type="button"
                         onClick={() => setMovementTab('reconciliation')}
-                        className="mt-1 max-w-[160px] rounded-[10px] border border-[#f0b94a] bg-white px-3 py-2 text-center text-[11px] font-semibold text-[#4a5578] hover:bg-[#fff3d6] md:mt-2"
+                        className="mt-1 md:max-w-[160px] max-md:min-h-11 max-md:w-full rounded-[10px] border border-[#f0b94a] bg-white px-3 py-2 text-center text-[11px] font-semibold text-[#4a5578] hover:bg-[#fff3d6] md:mt-2"
                       >
                         {t("Do not operate. Check it in Needs reconciliation →")}
                       </button>
                     ) : (
-                    <div className="flex flex-wrap justify-center gap-2 mt-1 md:mt-2">
+                    <div className="flex flex-wrap justify-center gap-2 mt-1 max-md:w-full md:mt-2">
                       <button
                         type="button"
                         onClick={event => openMovementConfirmation(
@@ -705,7 +712,7 @@ export default function OperationsQueue({
                           'APPROVED',
                           event.currentTarget
                         )}
-                        className="flex flex-col items-center gap-1 rounded-[10px] p-2 w-fit lg:min-w-[72px] hover:shadow-md hover:opacity-90"
+                        className="flex flex-col items-center gap-1 rounded-[10px] p-2 max-md:min-h-11 max-md:flex-1 max-md:justify-center md:w-fit lg:min-w-[72px] hover:shadow-md hover:opacity-90"
                         style={{ background: '#60CA49', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
                       >
                         <img src="/svg/check-fill.svg" className="h-4 w-4" alt="" />
@@ -718,7 +725,7 @@ export default function OperationsQueue({
                           'CANCELLED',
                           event.currentTarget
                         )}
-                        className="flex flex-col items-center gap-1 rounded-[10px] p-2 w-fit lg:min-w-[72px] hover:shadow-md hover:opacity-90"
+                        className="flex flex-col items-center gap-1 rounded-[10px] p-2 max-md:min-h-11 max-md:flex-1 max-md:justify-center md:w-fit lg:min-w-[72px] hover:shadow-md hover:opacity-90"
                         style={{ background: '#E74F4F', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
                       >
                         <img src="/svg/cancel-fill.svg" className="h-4 w-4" alt="" />
@@ -729,26 +736,26 @@ export default function OperationsQueue({
                   </div>
 
                   {/* Row 2 */}
-                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
+                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] md:border-r border-[#E0E0E0]">
                     <strong>{t("Username")}</strong>
                     <span className="text-[#292929] break-all select-all">{username}</span>
                   </div>
-                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
+                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] md:border-r border-[#E0E0E0]">
                     <strong>{t("Email")}</strong>
                     <span className="text-[#292929] break-all">{getEmail(operation)}</span>
                   </div>
-                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
+                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] md:border-r border-[#E0E0E0]">
                     <strong>{t("Game")}</strong>
                     <span className="text-[#292929] break-all">{getGame(operation)}</span>
                   </div>
-                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] border-r border-[#E0E0E0]">
+                  <div className="flex flex-col px-3 pt-1 text-[13px] text-[#292929] md:border-r border-[#E0E0E0]">
                     <strong>{t("Amount")}</strong>
                     <span className="text-[#292929] break-all">{operation.amount ?? '—'}</span>
                   </div>
                 </div>
 
                 {isReconciliation && (
-                  <p className="px-9 pb-4 text-[11.5px] text-[#444]">
+                  <p className="px-4 pb-4 sm:px-9 text-[11.5px] text-[#444]">
                     <b className="text-[#222]">{t("Reason:")}</b> {t(operation.reconciliation_message || operation.reconciliation_note)}
                   </p>
                 )}
@@ -763,11 +770,7 @@ export default function OperationsQueue({
         <div className="mx-auto w-full overflow-hidden rounded-[14px] border border-[#e8eaf2] bg-[#f8f9fc]">
           {/* Header row */}
           <div
-            className="h-[48px] text-center text-[11px] font-semibold tracking-[.5px] uppercase justify-center items-center bg-[#fafbfe] text-[#8a93a8] border-b border-[#e8eaf2]"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '0.8fr 0.6fr 0.8fr 0.8fr 0.7fr 0.6fr 0.7fr 0.5fr',
-            }}
+            className={`hidden h-[48px] text-center text-[11px] font-semibold tracking-[.5px] uppercase justify-center items-center bg-[#fafbfe] text-[#8a93a8] border-b border-[#e8eaf2] md:grid ${REQUEST_COLUMNS}`}
           >
             <div>{t("Username")}</div>
             <div>{t("Game")}</div>
@@ -806,35 +809,35 @@ export default function OperationsQueue({
                 <div
                   key={operation.id}
                   data-testid={`operation-${operation.id}`}
-                  className="items-center justify-center mx-auto h-[48px] sm:h-[56px] transition-all cursor-pointer"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '0.8fr 0.6fr 0.8fr 0.8fr 0.7fr 0.6fr 0.7fr 0.5fr',
-                    alignItems: 'center'
-                  }}
+                  className={`grid grid-cols-2 items-center justify-center gap-3 p-3 transition-all max-md:border-b max-md:border-[#e8eaf2] md:mx-auto md:h-[56px] md:gap-0 md:p-0 cursor-pointer ${REQUEST_COLUMNS}`}
                 >
                   {/* Username – Copy button erased */}
-                  <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500] flex items-center justify-center gap-1 select-all">
+                  <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500] break-words md:flex items-center justify-center gap-1 select-all">
+                    <RequestLabel>{t("Username")}</RequestLabel>
                     <span>{username}</span>
                   </div>
 
                   {/* Game */}
                   <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500]">
+                    <RequestLabel>{t("Game")}</RequestLabel>
                     {game}
                   </div>
 
                   {/* Game Id – Copy button erased */}
-                  <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500] flex items-center justify-center gap-1 select-all">
+                  <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500] break-words md:flex items-center justify-center gap-1 select-all">
+                    <RequestLabel>{t("Game Id")}</RequestLabel>
                     <span>{gameId || '—'}</span>
                   </div>
 
                   {/* Type */}
                   <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500]">
+                    <RequestLabel>{t("Type")}</RequestLabel>
                     {t(operationType)}
                   </div>
 
                   {/* Date & Time */}
                   <div className="grid text-secondary justify-items-center font-[500]">
+                    <RequestLabel>{t("Request Date")}</RequestLabel>
                     <span className="font-[Inter] font-semibold text-[11px]">{createdDate}</span>
                     <span className="font-[Inter] font-semibold text-[11px]">{createdTime}</span>
                   </div>
@@ -850,7 +853,7 @@ export default function OperationsQueue({
                   </div>
 
                   {/* Company */}
-                  <div className="flex items-center gap-2 bg-[#F9F9F9] rounded-xl py-1.5 px-2 mx-auto">
+                  <div className="hidden items-center gap-2 bg-[#F9F9F9] rounded-xl py-1.5 px-2 mx-auto md:flex">
                     <img
                       alt={t("Company")}
                       className="h-5 w-5 object-contain"
@@ -863,11 +866,11 @@ export default function OperationsQueue({
                   </div>
 
                   {/* Action (pen icon) */}
-                  <div className="positionsActionsIcons flex justify-center">
+                  <div className="positionsActionsIcons flex justify-center max-md:col-span-full">
                     <button
                       type="button"
                       onClick={() => openRequestModal(operation)}
-                      className="shadow-md rounded-[8px] w-[40px] h-[40px] p-[8px] transition-all ease-out cursor-pointer hover:bg-[#1AB800]"
+                      className="grid place-items-center shadow-md rounded-[8px] h-[44px] w-full border border-[#1AB800] p-[8px] md:block md:h-[40px] md:w-[40px] md:border-0 transition-all ease-out cursor-pointer hover:bg-[#1AB800]"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -904,7 +907,7 @@ export default function OperationsQueue({
       {/* REQUEST MODAL */}
       {selectedRequest && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-          <div className="w-full max-w-130 rounded-lg bg-white shadow-xl">
+          <div className="max-h-[calc(100dvh-2rem)] w-full max-w-130 overflow-y-auto rounded-lg bg-white shadow-xl">
             <div className="flex items-center justify-between border-b px-6 py-4">
               <div />
               <button
@@ -916,12 +919,12 @@ export default function OperationsQueue({
               </button>
             </div>
 
-            <div className="px-8 py-6">
+            <div className="px-5 py-6 sm:px-8">
               <h2 className="mb-6 text-center text-xl font-bold text-slate-800">
                 {t(requestTitles[selectedRequest.type])}
               </h2>
 
-              <div className="grid grid-cols-2 gap-5">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <label className="block">
                   <span className="mb-2 block text-sm font-medium text-slate-700">{t("New Game ID")}</span>
                   <input

@@ -54,26 +54,26 @@ export default function Sidebar({
   const [operationsOpen, setOperationsOpen] = useState(true);
 
   const itemClass = view =>
-    `flex w-full items-center gap-3 rounded-[10px] px-3 py-3 text-left text-[15px] transition select-none ${
+    `flex items-center gap-2 rounded-[10px] px-2.5 text-left text-[14px] transition select-none max-lg:min-h-11 max-lg:border lg:w-full lg:gap-3 lg:px-3 lg:py-3 lg:text-[15px] ${
       activeView === view
-        ? 'bg-gradient-to-r from-[#4b8dff] to-[#13e0f5] font-semibold text-[#0b1226]'
-        : 'text-[#c9cee0] hover:bg-[#252b45]'
+        ? 'max-lg:border-white max-lg:bg-[#264a5e] max-lg:text-white lg:font-semibold lg:bg-gradient-to-r lg:from-[#4b8dff] lg:to-[#13e0f5] lg:text-[#0b1226]'
+        : 'text-[#c9cee0] hover:bg-[#252b45] max-lg:border-transparent'
     }`;
 
   const subItemClass = view =>
-    `flex w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left text-[13.5px] transition select-none ${
+    `flex items-center gap-2 rounded-[10px] px-2.5 text-left text-[14px] transition select-none max-lg:min-h-11 border lg:w-full lg:px-2.5 lg:py-2 lg:text-[13.5px] ${
       activeView === view
-        ? 'border border-white bg-[#264a5e] font-semibold text-white'
-        : 'text-[#b5bbd3] hover:bg-[#252b45]'
+        ? 'border-white bg-[#264a5e] text-white lg:font-semibold'
+        : 'border-transparent text-[#b5bbd3] hover:bg-[#252b45]'
     }`;
 
   return (
-    <nav className="space-y-1.5 px-[18px] pb-5">
+    <nav className="flex flex-wrap gap-1.5 px-3 py-2 sm:px-5 lg:block lg:space-y-1.5 lg:px-[18px] lg:pt-0 lg:pb-5">
       <button
         type="button"
         onClick={() => setOperationsOpen(open => !open)}
         aria-expanded={operationsOpen}
-        className={`flex w-full items-center gap-3 rounded-[10px] px-3 py-3 text-left text-[15px] transition select-none hover:bg-[#252b45] ${
+        className={`hidden w-full items-center gap-3 rounded-[10px] px-3 py-3 text-left text-[15px] transition select-none hover:bg-[#252b45] lg:flex ${
           OPERATION_VIEWS.includes(activeView) ? 'text-white' : 'text-[#c9cee0]'
         }`}
       >
@@ -84,15 +84,15 @@ export default function Sidebar({
         </span>
       </button>
 
-      {operationsOpen && (
-        <div className="mb-1.5 ml-[22px] space-y-1 border-l border-[#39405f] pl-3.5">
+      {/* Small screens have no Operations toggle, so its two views always show there. */}
+      <div className={`max-lg:contents lg:mb-1.5 lg:ml-[22px] lg:space-y-1 lg:border-l lg:border-[#39405f] lg:pl-3.5 ${operationsOpen ? '' : 'lg:hidden'}`}>
           <button
             type="button"
             onClick={() => onViewChange('movements')}
             className={subItemClass('movements')}
           >
             {activeView === 'movements' && (
-              <span className="h-1.5 w-1.5 rounded-full bg-[#13e0f5]" />
+              <span className="hidden h-1.5 w-1.5 rounded-full bg-[#13e0f5] lg:block" />
             )}
             {t("New Movements")}
             <Badge count={counts.movements} />
@@ -103,20 +103,19 @@ export default function Sidebar({
             className={subItemClass('requests')}
           >
             {activeView === 'requests' && (
-              <span className="h-1.5 w-1.5 rounded-full bg-[#13e0f5]" />
+              <span className="hidden h-1.5 w-1.5 rounded-full bg-[#13e0f5] lg:block" />
             )}
             {t("Games Requests")}
             <Badge count={counts.requests} />
           </button>
-        </div>
-      )}
+      </div>
 
       <button
         type="button"
         onClick={() => onViewChange('customers')}
         className={itemClass('customers')}
       >
-        <Icon name="customers" />
+        <Icon name="customers" className="hidden h-5 w-5 lg:block" />
         {t("Customers")}
       </button>
 
@@ -125,7 +124,7 @@ export default function Sidebar({
         onClick={() => onViewChange('games')}
         className={itemClass('games')}
       >
-        <Icon name="games" />
+        <Icon name="games" className="hidden h-5 w-5 lg:block" />
         {t("Games")}
       </button>
 
@@ -134,7 +133,7 @@ export default function Sidebar({
         onClick={() => onViewChange('reports')}
         className={itemClass('reports')}
       >
-        <Icon name="reports" />
+        <Icon name="reports" className="hidden h-5 w-5 lg:block" />
         {t("Reports")}
       </button>
     </nav>

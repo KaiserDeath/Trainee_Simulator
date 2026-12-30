@@ -76,6 +76,13 @@
   outline-offset: 2px;
 }
 
+/* Phones: the way back and the language share a row, with the timer note below. */
+@media (max-width: 640px) {
+  .simulator-language-toolbar nav { display: contents; }
+  .simulator-language-toolbar nav a { flex: 1 1 0; }
+  .simulator-language-toolbar nav span { order: 1; flex-basis: 100%; padding: 0 10px 2px; color: #aab8c9; font: .8125rem/1.4 var(--work-font); }
+}
+
 .simulator-workspace-body {
   min-width: 0;
   overflow: auto;

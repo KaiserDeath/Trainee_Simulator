@@ -13,6 +13,11 @@ function isPending(item) {
   return String(item.status || '').toUpperCase() === 'PENDING';
 }
 
+// Below 768px each table row is a labelled card, so its buttons are never off screen.
+function CellLabel({ children }) {
+  return <span className="block text-[11px] font-semibold text-slate-500 md:hidden">{children}</span>;
+}
+
 function OperationBadge({ type, amount }) {
   const { t } = useHubLocale();
   const isAdd = type === 'ADD CREDITS' || type === 'ADD_CREDITS';
@@ -115,7 +120,7 @@ function HistoryView({ customer, session, onBack }) {
             <button
               key={tab}
               onClick={() => tab === 'Movements' && setActiveTab(tab)}
-              className={`px-8 py-2.5 text-sm font-medium transition border-r border-slate-200 last:border-r-0 ${
+              className={`px-2.5 sm:px-8 py-2.5 text-sm font-medium transition border-r border-slate-200 last:border-r-0 ${
                 activeTab === tab
                   ? 'bg-white text-slate-800 font-semibold shadow-inner'
                   : 'text-slate-500 bg-slate-50 hover:bg-slate-100'
@@ -131,7 +136,7 @@ function HistoryView({ customer, session, onBack }) {
       {activeTab === 'Movements' && (
         <div className="rounded-2xl bg-white shadow overflow-hidden">
           {/* Header row */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-4 border-b border-slate-100">
             <p className="text-sm font-medium text-slate-600">
               {t("Movements of")} <span className="font-bold text-slate-800">{customer.username}</span>
             </p>
@@ -145,8 +150,8 @@ function HistoryView({ customer, session, onBack }) {
             <div className="py-16 text-center text-slate-400 text-sm">{t("No movement history found.")}</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-900 text-white">
+              <table className="w-full text-sm text-left max-md:block">
+                <thead className="bg-slate-900 text-white max-md:hidden">
                   <tr>
                     <th className="px-4 py-3 font-medium">{t("Operation code")}</th>
                     <th className="px-4 py-3 font-medium">{t("Player")}</th>
@@ -157,31 +162,32 @@ function HistoryView({ customer, session, onBack }) {
                     <th className="px-4 py-3 font-medium">{t("Status")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="max-md:block">
                   {pageItems.map((item, i) => (
-                    <tr key={item.id || i} className="border-t border-slate-100 hover:bg-slate-50">
-                      <td className="px-4 py-3 font-mono text-xs text-slate-700">
+                    <tr key={item.id || i} className="border-t border-slate-100 hover:bg-slate-50 max-md:grid max-md:grid-cols-2 max-md:gap-3 max-md:p-4">
+                      <td className="md:px-4 md:py-3 font-mono text-xs text-slate-700">
+                        <CellLabel>{t("Operation code")}</CellLabel>
                         {item.operation_code || (item.id || '').slice(0, 8).toUpperCase() || '—'}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="min-w-0 break-words md:px-4 md:py-3">
                         <div className="flex items-center gap-2">
-                          <span className="text-slate-400">👤</span>
+                          <span className="text-slate-400 max-md:hidden">👤</span>
                           <div>
                             <p className="text-xs text-slate-600">{t("ID:")} {item.game_username || item.mobile_id || '—'}</p>
                             <p className="text-xs text-slate-400">{customer.email}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-slate-700">{item.game || '—'}</td>
-                      <td className="px-4 py-3">
+                      <td className="md:px-4 md:py-3 text-slate-700"><CellLabel>{t("Game")}</CellLabel>{item.game || '—'}</td>
+                      <td className="md:px-4 md:py-3">
                         <OperationBadge type={item.type} amount={item.amount} />
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-500">
+                      <td className="md:px-4 md:py-3 text-xs text-slate-500">
                         <div><span className="font-medium text-slate-400">{t("R:")} </span>{formatDate(item.created_at || item.requested_at)}</div>
                         <div><span className="font-medium text-slate-400">{t("A:")} </span>{isPending(item) ? '—' : formatDate(item.processed_at || item.approved_at || item.created_at)}</div>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{item.processed_by || item.manager || t("Bot")}</td>
-                      <td className="px-4 py-3"><StatusBadge status={item.status || 'APPROVED'} /></td>
+                      <td className="md:px-4 md:py-3 text-slate-600"><CellLabel>{t("Manager")}</CellLabel>{item.processed_by || item.manager || t("Bot")}</td>
+                      <td className="md:px-4 md:py-3"><StatusBadge status={item.status || 'APPROVED'} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -300,9 +306,9 @@ export default function CustomerPanel({ session }) {
   return (
     <div className="space-y-5">
       {/* Search bar */}
-      <div className="rounded-2xl bg-white shadow p-6">
+      <div className="rounded-2xl bg-white shadow p-4 sm:p-6">
         <p className="text-sm font-medium text-slate-600 mb-3">{t("Select type:")}</p>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* Type dropdown */}
           <select
             value={searchType}
@@ -353,8 +359,8 @@ export default function CustomerPanel({ session }) {
             <div className="py-16 text-center text-slate-400 text-sm">{t("No customers found.")}</div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-900 text-white">
+              <table className="w-full text-sm text-left max-md:block">
+                <thead className="bg-slate-900 text-white max-md:hidden">
                   <tr>
                     <th className="px-4 py-3 font-medium">{t("Username")}</th>
                     <th className="px-4 py-3 font-medium">{t("Name")}</th>
@@ -365,35 +371,35 @@ export default function CustomerPanel({ session }) {
                     <th className="px-4 py-3 font-medium">{t("Email")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="max-md:block">
                   {customers.map(c => (
-                    <tr key={c.id} className="border-t border-slate-100 hover:bg-slate-50">
-                      <td className="px-4 py-3">
+                    <tr key={c.id} className="border-t border-slate-100 hover:bg-slate-50 max-md:grid max-md:grid-cols-2 max-md:gap-3 max-md:p-4">
+                      <td className="md:px-4 md:py-3 max-md:col-span-full">
                         <div className="flex items-center gap-2">
                           <span className="text-slate-400 text-base">🏷️</span>
                           <span className="font-semibold text-slate-800">{c.username}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-slate-700">{c.first_name}</td>
-                      <td className="px-4 py-3 text-slate-700">{c.last_name}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-800">${Number(c.balance || 0).toFixed(2)}</td>
-                      <td className="px-4 py-3">
+                      <td className="md:px-4 md:py-3 text-slate-700"><CellLabel>{t("Name")}</CellLabel>{c.first_name}</td>
+                      <td className="md:px-4 md:py-3 text-slate-700"><CellLabel>{t("Last name")}</CellLabel>{c.last_name}</td>
+                      <td className="md:px-4 md:py-3 font-semibold text-slate-800"><CellLabel>{t("Amount")}</CellLabel>${Number(c.balance || 0).toFixed(2)}</td>
+                      <td className="md:px-4 md:py-3 max-md:order-last">
                         <button
                           onClick={() => setHistoryCustomer(c)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-600 transition"
+                          className="inline-flex items-center gap-1.5 max-md:min-h-11 max-md:w-full max-md:justify-center rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-600 transition"
                         >
                           {t("🕐 See History")}
                         </button>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="md:px-4 md:py-3 max-md:order-last">
                         <button
                           onClick={() => setGamesCustomer(c)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 transition"
+                          className="inline-flex items-center gap-1.5 max-md:min-h-11 max-md:w-full max-md:justify-center rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 transition"
                         >
                           {t("🎮 See Games")}
                         </button>
                       </td>
-                      <td className="px-4 py-3 text-slate-500">{c.email}</td>
+                      <td className="min-w-0 break-words md:px-4 md:py-3 text-slate-500"><CellLabel>{t("Email")}</CellLabel>{c.email}</td>
                     </tr>
                   ))}
                 </tbody>
