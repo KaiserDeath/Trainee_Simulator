@@ -24,7 +24,7 @@ function NextStep({ next, modules, firstVisit }) {
       <div>
         <p>{t(firstVisit ? 'Start here' : 'Your next step')}</p>
         <h2 id="hub-next-title">{t(module.title)}</h2>
-        {checkpoint ? <p>{t('You need 100% to pass. You have 3 attempts.')}</p> : module.summary && <p>{t(module.summary)}</p>}
+        {checkpoint ? <p>{t('You need 100% to pass. Each checkpoint has 3 attempts.')}</p> : module.summary && <p>{t(module.summary)}</p>}
       </div>
       <HubNextLink href={stepHref(path, module, activity)}>{t(checkpoint ? 'Go to checkpoint' : firstVisit ? 'Start' : 'Continue')}</HubNextLink>
     </section>;

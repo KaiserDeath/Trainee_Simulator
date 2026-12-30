@@ -190,7 +190,7 @@ function HubActivityBody({ activity, busy, onProgress, saveFailed, syncing, onRe
       {!isLab && activity.summary && <p className="hub-activity-summary">{ct(activity.summary)}</p>}
       {!isLab && resources}
       {handler==='official'&&<>
-        <p>{t('You need 100% to pass. You have 3 attempts.')}</p>
+        <p>{t('You need 100% to pass. Each checkpoint has 3 attempts.')}</p>
         <a className="hub-primary-button" href={evaluationHref(activity.content?.evaluationCode)}>{t('Go to checkpoint')}</a>
       </>}
 

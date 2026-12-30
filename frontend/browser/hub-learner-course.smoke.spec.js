@@ -69,8 +69,12 @@ test('one button takes a learner through a step to the next one', async ({page},
 test('a checkpoint is the next step, opens its own page and appears in Results', async ({page}) => {
   await learnerCourse(page, {completed: 8, attempts: [{id: 'first', status: 'scored', result_status: 'unsuccessful', score: 80, attempt_in_set: 1}]});
   await page.goto('/hub');
+  // One attempt is used: only the checkpoint page knows what is left, so the home page states the rule.
+  await expect(page.getByText('You need 100% to pass. Each checkpoint has 3 attempts.', {exact: true})).toBeVisible();
+  await expect(page.getByText(/You have 3 attempts/)).toHaveCount(0);
   await page.getByRole('link', {name: 'Go to checkpoint', exact: true}).click();
   await expect(page).toHaveURL(/#\/evaluations\?checkpoint=checkpoint-game-platforms$/);
+  await expect(page.getByText('Attempts remaining: 2 of 3')).toBeVisible();
   // Sending a failed result gives up the remaining attempts, so another attempt is the main action.
   await expect(page.getByRole('button', {name: 'Start next attempt', exact: true})).toHaveClass('hub-primary-button');
   await expect(page.getByRole('button', {name: 'Send latest result', exact: true})).toHaveClass('hub-secondary-button');
