@@ -460,6 +460,8 @@ export const setSessionTimeLimit = async (
   );
 };
 
+export const getTrainerLearnerSessions = learnerId => api.get('/trainer/sessions', { params: { learnerId } });
+
 export const getSimulatorSettings = async () => {
   return api.get('/trainer/settings');
 };

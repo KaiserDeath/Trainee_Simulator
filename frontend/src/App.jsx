@@ -1,4 +1,5 @@
 import { useState, useEffect, lazy, Suspense, Component } from "react";
+import { ArrowLeft } from 'lucide-react';
 
 const SessionStartPage = lazy(() => import('./pages/SessionStartPage'));
 const TraineeDashboard = lazy(() => import('./pages/TraineeDashboard'));
@@ -11,9 +12,16 @@ import SimulatorIdentityBoundary from './components/hub/SimulatorIdentityBoundar
 import { HubLocaleProvider, HubLanguageSwitch } from './i18n/HubLanguageProvider';
 import { useHubLocale } from './i18n/HubLocaleContext';
 
-const SESSION_KEY = "casino_trainer_session";
+import { SESSION_KEY } from './domain/simulatorSession';
 
 const AUTH_REQUIRED = import.meta.env.PROD || import.meta.env.VITE_TREZ_AUTH_REQUIRED === 'true';
+const HUB_AVAILABLE = AUTH_REQUIRED || import.meta.env.VITE_TREZ_HUB_ENABLED === 'true';
+
+// The trainer console now lives in the Hub. Keep old bookmarks working; the
+// standalone page remains only for the local prototype without identities.
+if (AUTH_REQUIRED && window.location.pathname === '/trainer') {
+  window.history.replaceState(null, '', '/hub#hub-simulator');
+}
 
 function getDocumentTitle(path) {
   if (/^\/games\/orion-stars\/[^/]+$/.test(path)) {
@@ -39,7 +47,7 @@ function getDocumentTitle(path) {
   return 'Trez Operator Simulator';
 }
 
-function SimulatorApp() {
+function SimulatorApp({ identity }) {
   const {t}=useHubLocale();
   // ⚡ Keep track of the path in a state variable so React re-renders when it shifts
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
@@ -90,11 +98,14 @@ function SimulatorApp() {
     );
   }, [session]);
 
+  const [submitted, setSubmitted] = useState(false);
   const handleSessionCreated = (newSession) => {
+    setSubmitted(false);
     setSession(newSession);
   };
 
-  const handleSessionEnded = () => {
+  const handleSessionEnded = (outcome) => {
+    setSubmitted(outcome === 'submitted');
     setSession(null);
   };
 
@@ -116,15 +127,20 @@ function SimulatorApp() {
   }
 
   if (!session) {
-    return <SimulatorWorkspace><SessionStartPage onSessionCreated={handleSessionCreated} /></SimulatorWorkspace>;
+    return <SimulatorWorkspace hubHref="/hub#/practice"><SessionStartPage identity={identity} submitted={submitted} onSessionCreated={handleSessionCreated} /></SimulatorWorkspace>;
   }
 
-  return <SimulatorWorkspace><TraineeDashboard session={session} onSessionEnded={handleSessionEnded} /></SimulatorWorkspace>;
+  return <SimulatorWorkspace hubHref="/hub#/practice" sessionActive><TraineeDashboard session={session} hubHref={HUB_AVAILABLE ? '/hub#/practice' : undefined} onSessionEnded={handleSessionEnded} /></SimulatorWorkspace>;
 }
 
-function SimulatorWorkspace({children}){
+// Game windows open in their own tab and keep only the language control.
+function SimulatorWorkspace({children,hubHref,sessionActive=false}){
+  const {t}=useHubLocale();
   return <div className="simulator-workspace">
-    <div className="simulator-language-toolbar"><HubLanguageSwitch/></div>
+    <div className="simulator-language-toolbar">
+      {HUB_AVAILABLE&&hubHref&&<nav aria-label={t('Trez Training Hub')}><a href={hubHref}><ArrowLeft size={16} aria-hidden="true"/>{t('Back to Training Hub')}</a>{sessionActive&&<span>{t('Your session timer keeps running if you leave.')}</span>}</nav>}
+      <HubLanguageSwitch/>
+    </div>
     <div className="simulator-workspace-body">{children}</div>
   </div>;
 }
@@ -133,7 +149,7 @@ function AppContent(){
   const path=window.location.pathname;
   if(AUTH_REQUIRED){
     if(path==='/'||path==='/hub'||path.startsWith('/hub/'))return <HubPage/>;
-    return <SimulatorIdentityBoundary trainer={path==='/trainer'}><SimulatorApp/></SimulatorIdentityBoundary>;
+    return <SimulatorIdentityBoundary>{identity=><SimulatorApp identity={identity}/>}</SimulatorIdentityBoundary>;
   }
   return <SimulatorApp/>;
 }

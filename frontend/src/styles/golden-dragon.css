@@ -1,0 +1,27 @@
+@media (max-width: 767px) {
+  .golden-dragon, .golden-dragon-dialog { overflow-wrap: anywhere; }
+  .golden-dragon > header { height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
+  .golden-dragon > header > div { flex-wrap: wrap; gap: 8px; }
+  .golden-dragon > .grid { grid-template-columns: minmax(0, 1fr); }
+  .golden-dragon aside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .golden-dragon main { min-width: 0; }
+  .golden-dragon main :is(section, div) > .flex,
+  .golden-dragon-dialog .flex { flex-wrap: wrap; }
+  .golden-dragon main section { padding: 12px; }
+  .golden-dragon :is(input, select), .golden-dragon-dialog :is(input, select) { min-width: 0; max-width: 100%; }
+  .golden-dragon button, .golden-dragon-dialog button, .golden-dragon :is(input, select) { min-height: 44px; max-width: 100%; }
+  .golden-dragon main .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+  .golden-dragon-dialog { padding: 8px; overflow-y: auto; }
+  .golden-dragon-dialog button[aria-label] { min-width: 44px; }
+  .golden-dragon-dialog > div { min-width: 0; }
+  .golden-dragon-dialog .p-8 { padding: 12px; }
+  .golden-dragon-dialog .grid { grid-template-columns: minmax(0, 1fr); }
+  .golden-dragon-dialog .text-right { text-align: left; }
+  .golden-dragon-dialog .w-60 { max-width: 100%; }
+  .golden-dragon table, .golden-dragon-dialog table { display: block; text-align: left; }
+  :is(.golden-dragon, .golden-dragon-dialog) :is(tbody, tbody tr) { display: block; }
+  :is(.golden-dragon, .golden-dragon-dialog) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :is(.golden-dragon, .golden-dragon-dialog) td { display: block; padding: 4px 8px; }
+  :is(.golden-dragon, .golden-dragon-dialog) td[data-label]::before { content: attr(data-label); display: block; font-weight: 700; }
+}
+

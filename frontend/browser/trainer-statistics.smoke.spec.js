@@ -89,6 +89,9 @@ test('settings stay editable through the existing simulator settings endpoint', 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByLabel('Min operations/min')).toHaveValue('4');
   await page.getByLabel('Min operations/min').fill('5');
-  await expect(page.getByRole('status')).toContainText('Saved');
+  await expect(page.getByRole('status')).toContainText('Unsaved changes');
+  expect(saved).toBeUndefined();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByRole('status')).toContainText('Settings saved.');
   expect(saved).toMatchObject({ minOpm: 5, maxOpm: 8, sessionTimeoutMinutes: 30 });
 });

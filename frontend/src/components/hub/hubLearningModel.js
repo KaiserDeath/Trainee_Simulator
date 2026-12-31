@@ -32,8 +32,6 @@ export function normaliseLearningPaths(data) {
 export function learnerRoute(hash) {
   const [pathname, query = ''] = (hash || '').replace(/^#/, '').split('?');
   const parameters = new URLSearchParams(query);
-  const filters = {query: parameters.get('q') || '', course: parameters.get('course') || '', state: parameters.get('state') || ''};
-  if (pathname === '/catalog') return {kind: 'catalog', ...filters};
   if (['/practice','/results','/account'].includes(pathname)) return {kind:pathname.slice(1)};
   if (pathname === '/evaluations') {
     const checkpoint = parameters.get('checkpoint');
@@ -58,7 +56,8 @@ export function learnerRoute(hash) {
     }
     catch {return {kind: 'missing'};}
   }
-  return {kind: ['', '/home', 'hub-main-content'].includes(pathname) ? 'home' : 'missing'};
+  // The catalog became the path on the learner home; its old links still open there.
+  return {kind: ['', '/home', '/catalog', 'hub-main-content'].includes(pathname) ? 'home' : 'missing'};
 }
 export const moduleHref = (path, module, activityId) => {
   const href = `#/courses/${encodeURIComponent(courseKey(path))}/modules/${encodeURIComponent(module.id)}`;
@@ -77,21 +76,17 @@ export function checkpointModuleLinks(paths) {
       const code = activity?.content?.evaluationCode;
       if (!code || (links.has(code) && !links.get(code).locked)) continue;
       const prerequisite = module.prerequisites?.find(item => !item.completed);
-      const prerequisiteModule = path.modules.find(item => item.id === prerequisite?.id);
       const following = path.modules.slice(index + 1).find(item => !item.locked && !item.completed);
       links.set(code, {
-        title: module.title,
+        path, module,
         locked: module.locked,
-        href: moduleHref(path, module, activity.id),
         prerequisite,
-        prerequisiteHref: prerequisiteModule && moduleHref(path, prerequisiteModule, nextModuleActivity(prerequisiteModule)?.id),
-        nextHref: module.completed && following ? moduleHref(path, following, nextModuleActivity(following)?.id) : null,
+        nextModule: module.completed && following ? following : null,
       });
     }
   }
   return links;
 }
-export const moduleState = module => module.locked ? 'locked' : module.completed ? 'completed' : 'available';
 export const activityComplete = activity => Boolean(activity.completed || activity.status === 'completed');
 
 export function stepProgressPercentage(completed, total) {
@@ -118,10 +113,6 @@ export function readingMinutes(activity) {
   // A planning estimate from authored reading text, with no inferred lab or video time.
   return Math.ceil(passages.join(' ').trim().split(/\s+/).length / 180);
 }
-export function moduleReadingMinutes(module) {
-  if (module.locked) return null;
-  return (module.activities || []).reduce((total, activity) => total + (readingMinutes(activity) || 0), 0) || null;
-}
 export function nextLearningModule(paths) {
   let firstAvailable = null;
   for (const path of paths) {
@@ -133,4 +124,66 @@ export function nextLearningModule(paths) {
     }
   }
   return firstAvailable;
+}
+
+const officialEvaluation = module => (module.activities || []).find(activity => activity.content?.executionKind === 'official_evaluation');
+export const isCheckpoint = module => Boolean(officialEvaluation(module));
+/** "Checkpoint 1 — Game Platforms" gives a short name and the topic it covers. */
+export function checkpointName(title) {
+  const [short, topic = ''] = title.split(' — ');
+  return {short, topic};
+}
+/** A checkpoint opens its evaluation; every other step opens the activity to do next. */
+export function stepHref(path, module, activity = nextModuleActivity(module) || module.activities?.[0]) {
+  return activity?.content?.executionKind === 'official_evaluation' ? evaluationHref(activity.content.evaluationCode) : moduleHref(path, module, activity?.id);
+}
+export const stepNumber = (path, module) => path.modules.indexOf(module) + 1;
+export const missingPrerequisites = (path, module) => (module.prerequisites || []).filter(item => !item.completed)
+  .map(({id, title}) => ({title, module: path.modules.find(item => item.id === id)}));
+/** Each section of a course ends at a checkpoint. */
+export function courseSections(path) {
+  const sections = [];
+  let modules = [];
+  for (const module of path.modules) {
+    modules.push(module);
+    if (isCheckpoint(module)) {
+      sections.push({checkpoint: module, modules});
+      modules = [];
+    }
+  }
+  if (modules.length) sections.push({checkpoint: null, modules});
+  return sections;
+}
+
+export const evaluationStatusText = {
+  passed: 'Passed',
+  failed: 'Not passed',
+  running: 'In progress',
+  scored: 'Not yet submitted',
+  unpublished: 'Not open yet',
+  locked: 'Not open yet',
+  closed: 'No attempts left',
+  ready: 'Ready to start',
+};
+/** One reading of the server's evaluation record, shared by the checkpoint and results pages. */
+export function evaluationState(evaluation, link) {
+  const available = evaluation.publication_status === 'published' && !evaluation.is_provisional;
+  const latest = evaluation.attempts?.[0];
+  const running = latest?.status === 'in_progress';
+  const submitted = latest?.status === 'submitted';
+  const locked = Boolean(link?.locked);
+  const canStart = available && !locked && !running && !submitted && evaluation.attemptSet?.status !== 'closed' && evaluation.attemptsRemaining > 0;
+  const state = submitted ? (latest.result_status === 'successful' ? 'passed' : 'failed') : running ? 'running'
+    : latest?.status === 'scored' ? 'scored' : !available ? 'unpublished' : locked ? 'locked' : canStart ? 'ready' : 'closed';
+  return {state, available, latest, running, submitted, canStart, canSubmit: Boolean(evaluation.canSubmit && latest)};
+}
+export function bestScore(evaluation) {
+  const scores = (evaluation.attempts || []).filter(attempt => attempt.status !== 'in_progress' && attempt.score !== null && attempt.score !== undefined).map(attempt => Number(attempt.score)).filter(Number.isFinite);
+  return scores.length ? Math.max(...scores) : null;
+}
+
+/** The course to continue: the last one opened, then one already started, then the first assigned. */
+export function nextStudioCourse(courses, resumeTarget) {
+  const incomplete = courses.filter(course => course.enrolmentId && !course.completedAt);
+  return incomplete.find(course => course.releaseId === resumeTarget?.releaseId) || incomplete.find(course => course.studiedAt) || incomplete[0];
 }

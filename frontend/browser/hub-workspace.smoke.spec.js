@@ -44,9 +44,9 @@ for(const role of ['ADMIN','TRAINER'])test(`${role} workspace uses readable ligh
   await page.route('**/api/hub/admin/profile',route=>json(route,{firstName:'Admin',surname:'Account',username:'Admin'}));
   await page.goto('/hub#/learn');
   await expect(page.getByRole('navigation',{name:'Hub tools',exact:true})).toBeVisible();
-  const target='Team & Roles';
+  const target=role==='ADMIN'?'Team & Roles':'Learners';
   await page.getByRole('link',{name:target,exact:true}).click();
-  await expect(page.locator(role==='ADMIN'?'a[href="#hub-people"]':'a[href="#hub-management"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator(role==='ADMIN'?'a[href="#hub-people"]':'#hub-tools a[href="#hub-management"]')).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('button',{name:'Open content catalog',exact:true})).toBeHidden();
   await expectReadableWorkspace(page);
   await page.screenshot({path:test.info().outputPath(`hub-light-${role.toLowerCase()}-desktop.png`),fullPage:true});
@@ -54,16 +54,17 @@ for(const role of ['ADMIN','TRAINER'])test(`${role} workspace uses readable ligh
   await expectReadableWorkspace(page);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:test.info().outputPath(`hub-light-${role.toLowerCase()}-mobile.png`),fullPage:true});
-  await page.getByRole('button',{name:'Workspace menu',exact:true}).click();
-  await page.getByRole('link',{name:'Courses',exact:true}).click();
+  if(role==='ADMIN')await page.getByRole('button',{name:'Workspace menu',exact:true}).click();
+  else await expect(page.getByRole('button',{name:'Workspace menu',exact:true})).toBeHidden();
+  await page.getByRole('navigation',{name:'Hub tools',exact:true}).getByRole('link',{name:'Courses',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Courses',exact:true})).toBeVisible();
   await page.reload();
-  await expect(page.locator('a[href="#hub-curriculum"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('#hub-tools a[href="#hub-curriculum"]')).toHaveAttribute('aria-current','page');
   await page.goBack();
-  await expect(page.locator(role==='ADMIN'?'a[href="#hub-people"]':'a[href="#hub-management"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator(role==='ADMIN'?'a[href="#hub-people"]':'#hub-tools a[href="#hub-management"]')).toHaveAttribute('aria-current','page');
   const skip=page.getByRole('link',{name:'Skip to workspace',exact:true});
   await skip.focus();await skip.press('Enter');
-  await expect(page.locator(role==='ADMIN'?'a[href="#hub-people"]':'a[href="#hub-management"]')).toHaveAttribute('aria-current','page');
+  await expect(page.locator(role==='ADMIN'?'a[href="#hub-people"]':'#hub-tools a[href="#hub-management"]')).toHaveAttribute('aria-current','page');
 });
 
 test('learner lessons use readable surfaces on desktop and mobile',async({page})=>{
@@ -79,8 +80,8 @@ test('learner lessons use readable surfaces on desktop and mobile',async({page})
   await page.screenshot({path:test.info().outputPath('hub-light-learner-mobile.png'),fullPage:true});
 });
 
-test('trainer can restore an active learner password directly from the mobile directory', async ({page}) => {
-  await staff(page, 'TRAINER');
+test('HR can restore an active learner password directly from the mobile directory', async ({page}) => {
+  await staff(page, 'RRHH');
   await page.route(/\/api\/hub\/staff\/postulantes(?:\?|$)/, route => json(route, {postulantes: [
     {id: learnerId, username: 'Jfixture', displayName: 'Fixture learner', status: 'active'},
     {id: 'inactive-learner', username: 'Lformer', displayName: 'Former learner', status: 'deactivated'},
@@ -160,8 +161,8 @@ test('mobile administrator can confirm and copy a staff password reset',async({p
   expect(resets).toBe(2);
 });
 
-test('mobile trainer assigns a course and retries an inline name edit without losing the form',async({page})=>{
-  await staff(page,'TRAINER');let patched;let fail=true;let assignment;
+test('mobile HR account assigns a course and retries an inline name edit without losing the form',async({page})=>{
+  await staff(page,'RRHH');let patched;let fail=true;let assignment;
   let account={id:learnerId,username:'Flearner',firstName:'Fixture',surname:'Learner',displayName:'Fixture Learner',status:'active'};
   await page.route('**/api/hub/staff/postulantes*',route=>json(route,{postulantes:[account]}));
   await page.route('**/api/hub/staff/courses',route=>json(route,{courses:[{id:activityId,title:'Operator foundations'}]}));
@@ -200,7 +201,7 @@ test('mobile trainer assigns a course and retries an inline name edit without lo
 });
 
 test('new learner can receive a course from the account handoff outside the current directory page', async ({page}) => {
-  await staff(page,'TRAINER');
+  await staff(page,'RRHH');
   const account = {id:learnerId, username:'Flearner', displayName:'Fixture Learner', status:'active'};
   const course = {id:activityId, title:'Orientation'};
   let enrolment;
@@ -245,8 +246,8 @@ test('new learner can receive a course from the account handoff outside the curr
   await expect(page.getByRole('heading',{name:'Orientation',exact:true})).toBeVisible();
 });
 
-test('TRAINER creates a cohort and safely revises its date after reload',async({page})=>{
-  await staff(page,'TRAINER');let cohorts=[];const submissions=[];
+test('HR creates a cohort and safely revises its date after reload',async({page})=>{
+  await staff(page,'RRHH');let cohorts=[];const submissions=[];
   const courseId='10000000-0000-4000-8000-000000000002';
   const cohortId='10000000-0000-4000-8000-000000000003';
   await page.route('**/api/hub/staff/courses',route=>json(route,{courses:[{id:courseId,title:'Operator foundations'}]}));
@@ -293,7 +294,7 @@ test('learner sees own cohort date on mobile without membership or assignment co
 test('cohort dates follow the selected Hub language across browser locale and time zone',async({browser})=>{
   const context=await browser.newContext({locale:'es-PE',timezoneId:'America/Los_Angeles'});
   try{
-    const page=await context.newPage();await staff(page,'TRAINER');
+    const page=await context.newPage();await staff(page,'RRHH');
     await page.route('**/api/hub/cohorts',route=>json(route,{cohorts:[{id:'date-fixture',title:'December group',courseTitle:'Foundations',dueOn:'2026-12-15',revision:1,members:[]}],nextCursor:null}));
     await page.goto('/hub#/learn');await page.getByRole('link',{name:'Cohorts & dates',exact:true}).click();await page.getByRole('button',{name:'Open cohorts',exact:true}).click();
     await expect(page.getByText(/December 15, 2026/)).toBeVisible();
@@ -329,7 +330,7 @@ test('TRAINER saves a private note, reloads it, and starts a versioned revision'
       submitted=route.request().postDataJSON();notes=[{id:'note-fixture',attempt_id:null,retention_until:'2028-11-02T12:00:00Z',revisions:[{id:'revision-fixture',revision:1,status:submitted.status,body:submitted.body,created_at:'2026-11-02T12:00:00Z'}]}];return json(route,{note:notes[0],revision:notes[0].revisions[0]});
     }return json(route,{notes,nextCursor:null});
   });
-  await page.goto('/hub#hub-coaching');await page.getByRole('button',{name:'Open coaching workspace'}).click();await page.locator(`[data-coaching-learner="${learnerId}"]`).click();
+  await page.goto(`/hub#hub-detail/${learnerId}/coaching`);
   await page.getByRole('textbox',{name:'Coaching note',exact:true}).fill('Review the game history before acting.');await page.getByRole('button',{name:'Save private note'}).click();
   await expect(page.getByText('Private note saved.')).toBeVisible();expect(submitted.expectedRevision).toBe(0);expect(submitted.idempotencyKey).toBeTruthy();
   await page.reload();
@@ -352,7 +353,7 @@ for(const own of [true,false])test(`coaching retention ${own?'prevents self-appr
     }
     return json(route,{viewerId:own?author:reviewer,notes:disposed?[]:[{noteId,latestRevision:1,retainUntil:'2025-01-01T12:00:00Z',eligible:true,blockers:[]}],holds:[],requests:disposed?[]:[{id:requestId,note_id:noteId,requested_by:author,reason:'Closed note beyond retention'}],receipts:disposed?[{id:requestId,note_id:noteId,status:'disposed',disposed_revisions:1}]:[],nextCursor:null});
   });
-  await page.goto('/hub#/learn');if(page.viewportSize().width<=1000)await page.getByRole('button',{name:'Workspace menu',exact:true}).click();await page.getByRole('link',{name:'Coaching',exact:true}).click();await page.getByRole('button',{name:'Open coaching workspace'}).click();await page.locator(`[data-coaching-learner="${learnerId}"]`).click();
+  await page.goto(`/hub#hub-detail/${learnerId}/coaching`);
   await page.getByRole('button',{name:'Open retention preview',exact:true}).click();
   if(own){await expect(page.getByRole('button',{name:'Review disposal',exact:true})).toBeDisabled();await expect(page.getByText('Another TRAINER must approve this request.',{exact:true})).toBeVisible();return;}
   await page.getByRole('button',{name:'Review disposal',exact:true}).click();
@@ -372,7 +373,8 @@ test('TRAINER publishes a replacement evaluation policy with a reason and revisi
   await page.route('**/api/hub/assessment/evaluations',route=>json(route,{evaluations:[policy],gameFamilies:[{stable_key:'orion-stars',display_name:'Orion Stars',adapter_status:'verified'}],attemptSets:[],attempts:[],itemResults:[],reopenEvents:[]}));
   await page.route('**/api/hub/assessment/evaluations/*/publish-version',route=>{submitted=route.request().postDataJSON();return json(route,{evaluation:{...policy,revision:4,duration_minutes:45}},201);});
   await page.goto('/hub#/learn');await page.getByRole('link',{name:'Evaluations',exact:true}).click();
-  await page.getByRole('button',{name:'Create policy version'}).click();
+  await page.getByRole('button',{name:'Settings for Orion checkpoint',exact:true}).click();
+  await page.getByRole('button',{name:'Publish a new version',exact:true}).click();
   await page.getByRole('spinbutton',{name:'Duration in minutes',exact:true}).fill('45');
   await page.getByRole('textbox',{name:'Publication reason',exact:true}).fill('Allow additional time for future attempts');
   await page.getByRole('button',{name:'Publish new policy version'}).click();
@@ -470,8 +472,8 @@ test('ADMIN drafts and previews balance objectives and readiness without editing
   await expect(page.getByRole('listitem').filter({ hasText: /^Identify both balances\.$/ })).toBeVisible();
 });
 
-test('reports and audit policies load on demand and CSV exports the applied report filters',async({page})=>{
-  await staff(page,'TRAINER');let reportCalls=0;let policyCalls=0;let csvQuery;
+test('HR reports and audit policies load on demand and CSV exports the applied report filters',async({page})=>{
+  await staff(page,'RRHH');let reportCalls=0;let policyCalls=0;let csvQuery;
   await page.route('**/api/hub/assessment/report*',route=>{
     const url=new URL(route.request().url());
     if(url.pathname.endsWith('.csv')){csvQuery=url.searchParams;return route.fulfill({status:200,contentType:'text/csv',body:'Learner,Score\r\nFixture,100\r\n'});}

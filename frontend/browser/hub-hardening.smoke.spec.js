@@ -30,9 +30,9 @@ test('trainer directory loads the next bounded page and searches beyond the load
   }
   return answer(route,{});
  });
- await page.goto('/hub');await page.getByRole('link',{name:'Learner progress',exact:true}).first().click();
- await expect(page.getByText('Loaded 1 of 2 matching learners.')).toBeVisible();await page.getByRole('button',{name:'Load more',exact:true}).click();
- await expect(page.getByText('Loaded 2 of 2 matching learners.')).toBeVisible();
- await page.getByRole('searchbox',{name:'Search learner progress'}).fill('Distant');await page.getByRole('button',{name:'Search directory',exact:true}).click();
+ await page.goto('/hub');await page.getByRole('link',{name:'Learners',exact:true}).click();
+ await expect(page.locator('#hub-management').getByText('Showing 1 of 2 learners.')).toBeVisible();await page.getByRole('button',{name:'Load more',exact:true}).click();
+ await expect(page.getByRole('rowheader',{name:'Second learner'})).toBeVisible();await expect(page.getByRole('rowheader',{name:'First learner'})).toBeVisible();await expect(page.getByRole('button',{name:'Load more',exact:true})).toHaveCount(0);
+ await page.getByRole('searchbox',{name:'Search',exact:true}).fill('Distant');
  await expect(page.getByRole('rowheader',{name:'Distant learner'})).toBeVisible();expect(requests.at(-1).search).toBe('Distant');expect(requests.at(-1).cursor).toBeUndefined();
 });

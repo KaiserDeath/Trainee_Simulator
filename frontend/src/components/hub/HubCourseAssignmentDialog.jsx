@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { BookOpen, CircleCheck } from 'lucide-react';
 import { assignHubCourse } from '../../api/client';
 import { useHubLocale } from '../../i18n/HubLocaleContext';
-import { hubServerMessage } from '../../i18n/hubLocale';
 import { WorkspaceDialog } from '../layout/WorkspaceDialog';
+import { assignmentFailure, unconfirmedAssignment } from './assignmentFailure';
 
 export default function HubCourseAssignmentDialog({ account, courses, onClose, onViewLearning }) {
   const { t } = useHubLocale();
@@ -30,17 +30,12 @@ export default function HubCourseAssignmentDialog({ account, courses, onClose, o
     try {
       const { data } = await assignHubCourse(account.id, course.id);
       if (!data?.enrolment?.id && data?.enrolment?.existing !== true) {
-        setError('The course assignment could not be confirmed. Try again.');
+        setError(unconfirmedAssignment);
         return;
       }
       setResult({ title: course.title, existing: data.enrolment.existing === true });
     } catch (requestError) {
-      const response = requestError?.response;
-      const fallback = { key: 'The course could not be assigned. Try again.' };
-      const message = response?.data?.error?.message;
-      setError(response?.data?.error?.code === 'HUB_OBJECT_NOT_FOUND'
-        ? 'The learner or course is unavailable for this assignment. Ask a training administrator to check your access.'
-        : hubServerMessage(message, fallback));
+      setError(assignmentFailure(requestError).reason);
     } finally {
       inFlight.current = false;
       setBusy(false);

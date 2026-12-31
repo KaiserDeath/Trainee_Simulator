@@ -63,6 +63,8 @@ export default function HubStudioEditor({ course, language, setLanguage, flushRe
   const lessonInput = useRef(null);
   const snapshot = JSON.stringify({ document, audience });
   const dirty = snapshot !== savedSnapshot;
+  const currentSubmitError = submitError?.snapshot === undefined || submitError.snapshot === snapshot
+    ? submitError : null;
 
 
   const persist = useCallback(async () => {
@@ -79,6 +81,8 @@ export default function HubStudioEditor({ course, language, setLanguage, flushRe
         lastSaved.current = snapshot;
         setSavedSnapshot(snapshot);
         setSaveState('saved');
+        setNotice('');
+        setSubmitError(current => current?.saveFailed ? null : current);
         return true;
       } catch (error) {
         setSaveState(error.response?.status === 409 ? 'conflict' : 'failed');
@@ -111,10 +115,10 @@ export default function HubStudioEditor({ course, language, setLanguage, flushRe
   }, [dirty]);
 
   useEffect(() => {
-    if (!submitError) return;
+    if (!currentSubmitError) return;
     errorSummary.current?.focus({ preventScroll: true });
     errorSummary.current?.scrollIntoView({ block: 'center' });
-  }, [submitError]);
+  }, [currentSubmitError]);
 
   useEffect(() => {
     if (tab !== 'build' || !correctionFocus.current) return;
@@ -124,7 +128,7 @@ export default function HubStudioEditor({ course, language, setLanguage, flushRe
 
   function returnToEditor() {
     correctionFocus.current = true;
-    setLanguage(submitError.error?.response?.data?.error?.message ===
+    setLanguage(currentSubmitError.error?.response?.data?.error?.message ===
       'Complete the Spanish text before submitting a bilingual course.' ? 'es' : 'en');
     setSubmitError(null);
     setTab('build');
@@ -144,8 +148,10 @@ export default function HubStudioEditor({ course, language, setLanguage, flushRe
       });
       await onUpdate(data);
     } catch (error) {
-      if (command === 'submit') setSubmitError({ error });
-      else setNotice(studioError(error, t));
+      if (command === 'submit') {
+        const isValidationError = error.response?.status === 400;
+        setSubmitError({ error, ...(isValidationError ? { snapshot } : {}) });
+      } else setNotice(studioError(error, t));
     } finally {
       setBusy(false);
     }
@@ -182,18 +188,19 @@ export default function HubStudioEditor({ course, language, setLanguage, flushRe
       <span role="status">{readonly ? t(course.draftStatus === 'pending_review' ? 'In review' : 'Live') : t(saveState === 'conflict' ? 'Draft changed elsewhere' : saveState === 'failed' ? 'Could not save' : dirty || saveState === 'saving' ? 'Saving…' : 'Saved')}</span>
       {saveState === 'failed' && <button type="button" onClick={persist}>{t('Retry')}</button>}
       {saveState === 'conflict' && <details><summary>{t('Review draft conflict')}</summary><p>{t('Copy your edits before opening the latest draft.')}</p><button type="button" onClick={onReload}>{t('Open latest draft')}</button></details>}
-      <button type="button" className="hub-secondary-button" aria-pressed={preview} onClick={() => setPreview(value => !value)}>{t('Preview as learner')}</button>
+      {!readonly && <button type="button" className="hub-secondary-button" aria-pressed={preview} onClick={() => setPreview(value => !value)}>{t('Preview as learner')}</button>}
     </header>
     {course.reviewNote && <p className="hub-inline-notice">{t('Reviewer feedback')}<br/>{course.reviewNote}</p>}
-    {notice && !submitError?.saveFailed && <p role="alert">{notice}</p>}
+    {notice && !currentSubmitError?.saveFailed && <p role="alert">{notice}</p>}
     {!readonly && <div className="hub-studio-tabs" aria-label={t('Course editor')}>
       <button type="button" aria-pressed={tab === 'build'} onClick={() => { setTab('build'); setPreview(false); setSubmitError(null); }}>{t('Build')}</button>
       <button type="button" aria-pressed={tab === 'publish'} onClick={() => { setTab('publish'); setPreview(false); }}>{t('Review and submit')}</button>
     </div>}
-    {(preview || readonly) && <>
+    {(preview || readonly) && <section aria-label={t('Course preview')}>
+      {readonly && <p>{t('Course preview')}</p>}
       {languageControl}
       <HubStudioPreview document={document} language={language} showAnswerKey={course.draftStatus==='pending_review' && course.canApprove}/>
-    </>}
+    </section>}
     {!readonly && !preview && tab === 'build' && <div className="hub-studio-builder">
       <div className="hub-studio-outline">
         <h2>{t('Course outline')}</h2>
@@ -243,9 +250,9 @@ export default function HubStudioEditor({ course, language, setLanguage, flushRe
       <p>{t('{0} modules',[document.modules.length])} · {t(document.bilingual?'English and Spanish':'English')}</p>
       <label>{t('Reviewer (optional)')}<select value={reviewerId} onChange={event=>setReviewer(event.target.value)}><option value="">{t('Any eligible administrator')}</option>{(course.reviewers||[]).map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
       {course.reviewers?.length===0&&<p role="status">{t('No reviewer is currently available. Your course can wait in the review queue.')}</p>}
-      {submitError && <div className="hub-inline-notice" ref={errorSummary} tabIndex={-1} role="alert">
-        <p>{submitError.saveFailed ? notice : studioError(submitError.error, t)}</p>
-        {!submitError.saveFailed && submitError.error?.response?.data?.error?.code === 'HUB_STUDIO_INVALID' &&
+      {currentSubmitError && <div className="hub-inline-notice" ref={errorSummary} tabIndex={-1} role="alert">
+        <p>{currentSubmitError.saveFailed ? notice : studioError(currentSubmitError.error, t)}</p>
+        {!currentSubmitError.saveFailed && currentSubmitError.error?.response?.data?.error?.code === 'HUB_STUDIO_INVALID' &&
           <button type="button" className="hub-secondary-button" onClick={returnToEditor}>{t('Return to course content')}</button>}
       </div>}
       <button type="button" className="hub-primary-button" disabled={busy||saveState==='conflict'} onClick={()=>transition('submit')}>{t('Submit for approval')}</button>

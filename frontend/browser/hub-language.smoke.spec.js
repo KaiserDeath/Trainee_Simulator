@@ -51,8 +51,15 @@ for(const role of ['ADMIN','TRAINER','RRHH','POSTULANTE'])test(`${role} uses a c
  }else if(role==='POSTULANTE'){
   await expect(page.getByRole('heading',{name:'Comprender el trabajo',exact:true}).first()).toBeVisible();
   await expect(page.getByText(translations[paragraph],{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Marcar artículo como completado',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Completar y continuar',exact:true})).toBeVisible();
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:test.info().outputPath('spanish-learner-mobile.png'),fullPage:true});
+ }else if(role==='TRAINER'){
+  await expect(page.getByRole('heading',{name:'Participantes',exact:true})).toBeVisible();
+  await page.locator('#hub-tools a[href="#hub-evaluations"]').click();await page.getByRole('link',{name:'Resultados',exact:true}).click();await page.getByText('Informe completo y exportación',{exact:true}).click();
+  await page.getByRole('combobox',{name:'Estado',exact:true}).selectOption('in_progress');
+  const filtered=page.waitForRequest(request=>request.url().includes('/api/hub/assessment/report')&&new URL(request.url()).searchParams.get('status')==='in_progress');
+  await page.getByRole('button',{name:'Aplicar filtros',exact:true}).click();await filtered;
+  await expect(page.getByRole('combobox',{name:'Estado',exact:true})).toHaveValue('in_progress');
  }else{
   await expect(page.getByRole('heading',{name:'Administración de participantes',exact:true})).toBeVisible();
   await page.locator('a[href="#hub-reports"]').click();await expect(page.getByRole('button',{name:'Aplicar filtros',exact:true})).toBeVisible();

@@ -12,7 +12,7 @@ function Clock() {
   }, []);
 
   return (
-    <div>
+    <div className="hidden xl:block">
       <b className="block text-[17px] text-[#6d6fe0]">
         {now.toLocaleTimeString(intlLocale, { hour: "2-digit", minute: "2-digit", hour12: false })}
       </b>
@@ -89,41 +89,41 @@ export default function Header({ session, traineeName, onSessionEnded, onRefresh
 
   return (
     <>
-      <div className="w-full flex items-center justify-between">
+      <div className="flex w-full min-w-0 items-center justify-between gap-3">
         {/* Left: clock */}
         <Clock />
 
         {/* Center: title */}
-        <h1 className="text-[22px] font-bold tracking-[1px] bg-gradient-to-r from-[#6d6fe0] to-[#8a5fc9] bg-clip-text text-transparent">
+        <h1 className="max-md:sr-only text-[22px] font-bold tracking-[1px] bg-gradient-to-r from-[#6d6fe0] to-[#8a5fc9] bg-clip-text text-transparent">
           {t("DASHBOARD")}
         </h1>
 
         {/* Right: trainee info + timer + end button */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3 max-md:w-full max-md:justify-between">
           {/* Countdown Timer */}
           {session?.status === 'active' && (
-            <div className={`px-4 py-2 rounded-lg border shadow-sm text-sm font-semibold flex items-center gap-2 transition-all duration-300 ${
+            <div className={`shrink-0 px-3 py-2 lg:px-4 rounded-lg border shadow-sm text-sm font-semibold flex items-center gap-2 transition-all duration-300 ${
               timeLeftSeconds < 60
                 ? 'bg-red-50 text-red-600 border-red-200 animate-pulse'
                 : 'bg-slate-50 text-slate-700 border-slate-200'
             }`}>
               <span className={timeLeftSeconds < 60 ? 'text-red-500 animate-bounce' : 'text-slate-400'}>⏱</span>
-              <span>{t("Time Remaining:")}</span>
+              <span className="max-sm:sr-only">{t("Time Remaining:")}</span>
               <span className="font-mono text-base font-bold">{formatTime(timeLeftSeconds)}</span>
             </div>
           )}
 
-          <div className="flex items-center gap-2.5 rounded-xl border border-[#e8eaf2] bg-[#f0f1fb] px-3 py-1.5">
-            <div className="h-[38px] w-[38px] rounded-full bg-gradient-to-br from-[#5b7cff] to-[#a6c0ff]" />
-            <div>
-              <b className="block text-[13px] text-[#1c2338]">{traineeName || session?.trainee_name || "—"}</b>
+          <div className="hidden min-w-0 items-center gap-2.5 rounded-xl border border-[#e8eaf2] bg-[#f0f1fb] px-3 py-1.5 md:flex">
+            <div className="h-[38px] w-[38px] shrink-0 rounded-full bg-gradient-to-br from-[#5b7cff] to-[#a6c0ff]" />
+            <div className="min-w-0">
+              <b className="block truncate text-[13px] text-[#1c2338]">{traineeName || session?.trainee_name || "—"}</b>
               <small className="text-[11px] text-[#6d6fe0]">{t("OPERATOR")}</small>
             </div>
           </div>
 
           <button
             onClick={handleEndClick}
-            className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-500 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow transition"
+            className="inline-flex shrink-0 items-center gap-2 max-lg:min-h-11 bg-red-600 hover:bg-red-500 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow transition"
           >
             <span>⏹</span> {t("End Simulation")}
           </button>

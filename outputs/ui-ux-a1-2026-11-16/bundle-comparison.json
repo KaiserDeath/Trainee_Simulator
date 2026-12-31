@@ -1,0 +1,37 @@
+{
+  "baselineCommit": "e973be2",
+  "baseline": {
+    "js": {
+      "file": "HubPage-Dlzz4bSF.js",
+      "bytes": 321868,
+      "gzipBytes": 80466
+    },
+    "css": {
+      "file": "HubPage-DKwGlZoh.css",
+      "bytes": 54197,
+      "gzipBytes": 10719
+    }
+  },
+  "current": {
+    "js": {
+      "file": "HubPage-B-o9f1GV.js",
+      "bytes": 330481,
+      "gzipBytes": 83644
+    },
+    "css": {
+      "file": "HubPage-DgWVMmw2.css",
+      "bytes": 55066,
+      "gzipBytes": 10896
+    }
+  },
+  "delta": {
+    "js": {
+      "bytes": 8613,
+      "gzipBytes": 3178
+    },
+    "css": {
+      "bytes": 869,
+      "gzipBytes": 177
+    }
+  }
+}

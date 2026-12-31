@@ -38,6 +38,19 @@ for(const role of ['ADMIN','TRAINER','RRHH','POSTULANTE'])test(`${role} Hub acce
   }
 });
 
+test('the open profile menu never covers the learner navigation on a phone',async({page})=>{
+  await fixture(page,'POSTULANTE');await page.goto('/hub#/learn');await openHubProfile(page);
+  const navigation=page.getByRole('navigation',{name:'Learning navigation',exact:true});
+  // A wide font, because the overlap only failed the accessibility scan where text ran wider.
+  await page.addStyleTag({content:'*{font-family:Verdana,"DejaVu Sans",sans-serif!important}'});
+  for(const width of [320,390,640]){
+    await page.setViewportSize({width,height:900});
+    const menu=await page.locator('.hub-profile-options').boundingBox();const links=await navigation.boundingBox();
+    expect(links.y,`navigation starts below the menu at ${width}px`).toBeGreaterThanOrEqual(menu.y+menu.height);
+    await scan(page);
+  }
+});
+
 test('keyboard skip link reaches the workspace and hidden tools do not receive focus',async({page})=>{
   await fixture(page,'TRAINER');await page.goto('/hub#/learn');
   await openHubProfile(page);await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();

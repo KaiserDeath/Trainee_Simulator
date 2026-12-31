@@ -1,0 +1,23 @@
+{
+  "verifiedDate": "2026-11-17",
+  "foundation": {
+    "passed": true,
+    "backend": 273,
+    "shared": 12,
+    "databaseSafety": 61,
+    "languageContentModel": 11,
+    "coachingState": 3,
+    "browser": 113,
+    "lint": true,
+    "build": true
+  },
+  "productionAuth": true,
+  "localAuthApi": true,
+  "localWorkspaceRollback": true,
+  "historyFixtureAttempts": 505,
+  "directoryFixtureRows": 1005,
+  "productionDependencyVulnerabilities": {
+    "backend": 0,
+    "frontend": 0
+  }
+}

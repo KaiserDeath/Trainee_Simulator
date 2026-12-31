@@ -51,20 +51,21 @@ test('ADMIN creates an exact-source Spanish draft, retains failed-save entries a
 test('scoped lesson text does not override interface actions and saved notices follow the pinned locale',async({page})=>{
  await fixture(page);await page.goto('/hub#/learn');await selectHubLanguage(page, 'Español');
  await expect(page.getByRole('heading',{name:'Lección revisada',exact:true})).toBeVisible();await expect(page.getByText('Lea la instrucción revisada.',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Marcar artículo como completado',exact:true}).click();await expect(page.getByText('Se guardó el progreso de Lección revisada.',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Completar y continuar',exact:true}).click();await expect(page.getByText('Se guardó el progreso de Lección revisada.',{exact:true})).toBeVisible();
  await selectHubLanguage(page, 'English');await expect(page.getByText('New lesson progress was saved.',{exact:true})).toBeVisible();
 });
 test('a translation read failure remains visible until that view refreshes and never misreports a saved action',async({page})=>{
- const state=await fixture(page);state.translationFailure=true;await page.goto('/hub#/learn');await page.getByRole('link',{name:'Continue to Read agreement',exact:true}).click();await page.getByRole('checkbox',{name:'Keep my draft selection',exact:true}).check();await selectHubLanguage(page, 'Español');
+ const state=await fixture(page);state.translationFailure=true;await page.goto('/hub#/learn');await page.getByRole('link',{name:/Read agreement/}).click();await page.getByRole('checkbox',{name:'Keep my draft selection',exact:true}).check();await selectHubLanguage(page, 'Español');
  const warning=page.getByText('Parte del contenido puede aparecer en su idioma original porque no se pudieron cargar las traducciones. Las acciones guardadas no se ven afectadas. Actualice la vista correspondiente para reintentar.',{exact:true});await expect(warning).toBeVisible();
  await expect(page.getByText('Mark article complete',{exact:true})).toBeHidden();
  // A ready response from the evaluation/bank scope must not clear the lesson failure.
- page.once('dialog',dialog=>dialog.accept());await page.getByRole('link',{name:'Evaluaciones',exact:true}).click();await expect(warning).toBeVisible();await page.goBack();
+ page.once('dialog',dialog=>dialog.accept());await page.getByRole('link',{name:'Resultados',exact:true}).click();await expect(warning).toBeVisible();await page.goBack();
  state.translationFailure=false;await page.getByRole('button',{name:'Actualizar traducciones del contenido',exact:true}).click();await expect(warning).toHaveCount(0);expect(state.writes).toHaveLength(0);
  await expect(page.getByRole('checkbox',{name:'Conservar mi selección sin guardar',exact:true})).toBeChecked();
- await page.getByRole('link',{name:'Actividad anterior',exact:true}).click();
- await page.getByRole('button',{name:'Marcar artículo como completado',exact:true}).click();await expect(page.getByText('Se guardó el progreso de Lección revisada.',{exact:true})).toBeVisible();
- page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('link',{name:'Volver al catálogo',exact:true}).click();await expect(page).toHaveURL(new RegExp(`activity=${activity}$`));
+ await page.getByRole('link',{name:/Lección revisada/}).click();
+ await page.getByRole('button',{name:'Completar y continuar',exact:true}).click();await expect(page.getByText('Se guardó el progreso de Lección revisada.',{exact:true})).toBeVisible();
+ await expect(page).toHaveURL(/activity=acknowledgment$/);
+ page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('main').getByRole('link',{name:'Mi curso',exact:true}).click();await expect(page).toHaveURL(/activity=acknowledgment$/);
  expect(state.writes.filter(row=>row.path.endsWith('/complete'))).toHaveLength(1);
 });
 test('private question metadata distinguishes stem from identically worded choices while preserving answers',async({page})=>{

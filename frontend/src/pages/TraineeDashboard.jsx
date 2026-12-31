@@ -11,7 +11,7 @@ import CustomerPanel from '../components/customers/CustomerPanel';
 import GamesLauncher from '../components/games/GamesLauncher';
 
 
-export default function TraineeDashboard({ session, onSessionEnded }) {
+export default function TraineeDashboard({ session, hubHref, onSessionEnded }) {
   const { t } = useHubLocale();
   const [activeView, setActiveView] = useState('movements');
   const [sessionState, setSessionState] = useState(session);
@@ -94,7 +94,7 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
       return;
     }
 
-    onSessionEnded();
+    onSessionEnded('submitted');
   };
 
   return (
@@ -120,11 +120,11 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
         <div
           className={
             activeView === 'movements' || activeView === 'requests'
-              ? 'grid grid-cols-6 gap-6'
+              ? 'grid grid-cols-[minmax(0,1fr)] gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_200px]'
               : 'hidden'
           }
         >
-          <div className="col-span-5 min-w-0">
+          <div className="min-w-0">
             <OperationsQueue
               session={sessionState}
               isSessionClosed={isSessionClosed}
@@ -134,7 +134,8 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
               onOperationProcessed={fetchSessionPerformance}
             />
           </div>
-          <div className="rounded-[14px] border border-[#e8eaf2] bg-white p-5">
+          {/* Beside the queue when there is room, above it on tablets, below it on phones. */}
+          <div className="min-w-0 rounded-[14px] border border-[#e8eaf2] bg-white p-4 md:max-xl:order-first">
             <PerformancePanel
               stats={performance}
               unavailable={performanceUnavailable}
@@ -167,6 +168,7 @@ export default function TraineeDashboard({ session, onSessionEnded }) {
           performanceUnavailable={performanceUnavailable}
           onSubmit={handleSubmitSession}
           onRetry={onSessionEnded}
+          hubHref={hubHref}
         />
       )}
     </>
@@ -178,7 +180,8 @@ function SessionCompleteOverlay({
   performance,
   performanceUnavailable,
   onSubmit,
-  onRetry
+  onRetry,
+  hubHref
 }) {
   const { t } = useHubLocale();
   const minutes =
@@ -198,17 +201,17 @@ function SessionCompleteOverlay({
   const pending = performance?.pendingOperations ?? 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm px-4 py-8">
-      <div className="w-full max-w-3xl overflow-hidden rounded-4xl border border-white/10 bg-white/10 p-8 shadow-2xl backdrop-blur-3xl text-white ring-1 ring-white/10 transition-transform duration-500">
+    <div className="fixed inset-0 z-50 flex overflow-y-auto bg-slate-950/80 backdrop-blur-sm px-4 py-8">
+      <div className="m-auto w-full max-w-3xl overflow-hidden rounded-4xl border border-white/10 bg-white/10 p-5 sm:p-8 shadow-2xl backdrop-blur-3xl text-white ring-1 ring-white/10 transition-transform duration-500">
         <div className="mb-6 flex items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-500/20 text-cyan-300 text-3xl">
+          <div className="flex h-12 w-12 shrink-0 sm:h-16 sm:w-16 items-center justify-center rounded-2xl bg-cyan-500/20 text-cyan-300 text-3xl">
             ✓
           </div>
           <div>
             <p className="text-sm uppercase tracking-[0.24em] text-cyan-200/80">
               {t("Session Complete")}
             </p>
-            <h2 className="text-3xl font-semibold text-white">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-white">
               {t("Great work! You finished the module.")}
             </h2>
           </div>
@@ -218,22 +221,22 @@ function SessionCompleteOverlay({
           {t("Your session is now complete. Review the summary below, then submit your results or retry the simulator.")}
         </p>
 
-        <div className="grid grid-cols-3 gap-4 mb-8">
-          <div className="rounded-3xl border border-white/10 bg-white/10 p-5">
+        <div className="grid gap-2 sm:grid-cols-3 sm:gap-4 mb-8">
+          <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 sm:block sm:rounded-3xl sm:p-5">
             <p className="text-sm text-slate-300">{t("Accuracy")}</p>
-            <p className="mt-3 text-3xl font-semibold text-white">
+            <p className="text-xl sm:mt-3 sm:text-3xl font-semibold text-white">
               {accuracy}
             </p>
           </div>
-          <div className="rounded-3xl border border-white/10 bg-white/10 p-5">
+          <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 sm:block sm:rounded-3xl sm:p-5">
             <p className="text-sm text-slate-300">{t("Time Logged")}</p>
-            <p className="mt-3 text-3xl font-semibold text-white">
+            <p className="text-xl sm:mt-3 sm:text-3xl font-semibold text-white">
               {minutes} {t("min")}
             </p>
           </div>
-          <div className="rounded-3xl border border-white/10 bg-white/10 p-5">
+          <div className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 sm:block sm:rounded-3xl sm:p-5">
             <p className="text-sm text-slate-300">{t("Resolved")}</p>
-            <p className="mt-3 text-3xl font-semibold text-white">
+            <p className="text-xl sm:mt-3 sm:text-3xl font-semibold text-white">
               {completed}
             </p>
           </div>
@@ -267,8 +270,9 @@ function SessionCompleteOverlay({
               {t("Retry Session")}
             </button>
           </div>
-          <div className="text-sm text-slate-300">
-            {t("Review detailed metrics in the reports tab anytime.")}
+          <div className="space-y-2 text-sm text-slate-300">
+            <p>{t("Review detailed metrics in the reports tab anytime.")}</p>
+            {hubHref && <p><a className="font-semibold text-cyan-200 underline" href={hubHref}>{t("Back to Training Hub")}</a></p>}
           </div>
         </div>
       </div>

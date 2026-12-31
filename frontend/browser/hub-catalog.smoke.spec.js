@@ -19,17 +19,16 @@ async function fixture(page,{empty=false}={}){
   return route.fulfill({json:result});
  });return writes;
 }
-test('learner home resumes the next available module across courses and preserves direct links',async({page})=>{
+test('learner home continues the next available step across courses and preserves direct links',async({page})=>{
  const writes=await fixture(page);await page.goto('/hub');
- await expect(page.getByRole('heading',{name:'My training',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'My course',exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Course Alpha',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Course Beta',exact:true})).toBeVisible();
  await expect(page.getByText('Withdrawn course',{exact:true})).toHaveCount(0);
- await page.getByRole('link',{name:'Preview syllabus',exact:true}).click();
- await page.getByText('Learning objectives',{exact:true}).click();await expect(page.getByText('Identify the current work.',{exact:true})).toBeVisible();
- await page.goBack();await page.getByRole('link',{name:'Start learning',exact:true}).click();await expect(page).toHaveURL(/#\/courses\/b\/modules\/b1\?activity=article-b$/);
+ await expect(page.getByRole('main').getByRole('link',{name:'Continue',exact:true})).toHaveCount(1);
+ await page.getByRole('link',{name:'Continue',exact:true}).click();await expect(page).toHaveURL(/#\/courses\/b\/modules\/b1\?activity=article-b$/);
  await expect(page.getByText('Current authorized lesson.',{exact:true})).toBeVisible();
  await page.reload();await expect(page.getByText('Current authorized lesson.',{exact:true})).toBeVisible();
- await page.getByRole('link',{name:'Back to catalog',exact:true}).click();await expect(page.getByRole('heading',{name:'Module catalog',exact:true})).toBeFocused();
+ await page.getByRole('main').getByRole('link',{name:'My course',exact:true}).click();await expect(page.getByRole('heading',{name:'My course',exact:true})).toBeFocused();
  await page.goBack();await expect(page.getByText('Current authorized lesson.',{exact:true})).toBeVisible();
  expect(writes).toEqual([]);
 });
@@ -52,26 +51,26 @@ test('finishing the remaining activity opens the next eligible module at its pen
   return route.fulfill({json:{saved:true}});
  });
  await page.goto('/hub');
- await page.getByRole('link',{name:'Resume learning',exact:true}).click();
+ await page.getByRole('link',{name:'Continue',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Procedure review',exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Mark article complete',exact:true}).click();
- await expect(page.getByRole('status').filter({hasText:'Module completed'})).toBeVisible();
- const next=page.getByRole('link',{name:'Next module',exact:true});
+ await page.getByRole('button',{name:'Complete and continue',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Foundation is done',exact:true})).toBeFocused();
+ await expect(page.getByText('1 of 2 steps done. Your progress is saved.',{exact:true})).toBeVisible();
+ const next=page.getByRole('link',{name:'Next: Follow-up',exact:true});
  await expect(next).toHaveAttribute('href','#/courses/course/modules/second?activity=next');
  await next.click();
  await expect(page.getByRole('heading',{name:'Apply the procedure',exact:true})).toBeVisible();
  expect(completions).toBe(1);
 });
-test('localized catalog filters survive reload and language switching without changing IDs',async({page})=>{
+test('old catalog links open the course path and closed steps never show their lessons',async({page})=>{
  await fixture(page);await page.goto('/hub#/catalog?course=b');await selectHubLanguage(page, 'Español');
- await page.getByLabel('Buscar módulos',{exact:true}).fill('Comprender');
- await expect(page.locator('.hub-catalog-card')).toHaveCount(1);await expect(page.getByRole('link',{name:'Ver módulo',exact:true})).toHaveAttribute('href','#/courses/b/modules/b1');
- await page.reload();await expect(page.getByLabel('Buscar módulos',{exact:true})).toHaveValue('Comprender');
- await selectHubLanguage(page, 'English');await expect(page.getByLabel('Search modules',{exact:true})).toHaveValue('Comprender');
- await expect(page.getByRole('heading',{name:'No matching modules',exact:true})).toBeVisible();
- await page.getByRole('link',{name:'Reset filters',exact:true}).click();await expect(page.locator('.hub-catalog-card')).toHaveCount(3);
- await page.getByRole('combobox',{name:'Availability',exact:true}).selectOption('locked');await expect(page.locator('.hub-catalog-card')).toHaveCount(1);
- await page.getByRole('link',{name:'View module',exact:true}).click();await expect(page.getByText('Complete the listed prerequisites to open this module.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Mi curso',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:/Comprender el trabajo/})).toHaveAttribute('href','#/courses/b/modules/b1?activity=article-b');
+ await selectHubLanguage(page, 'English');
+ await expect(page.getByText('Locked practice',{exact:true})).toBeVisible();await expect(page.getByText('Opens after step 1',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:/Locked practice/})).toHaveCount(0);
+ await page.goto('/hub#/courses/b/modules/b2');await expect(page.getByRole('heading',{name:'This step is not open yet',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Go to Understanding the Work',exact:true})).toHaveAttribute('href','#/courses/b/modules/b1?activity=article-b');
  await expect(page.getByText('Do not display this until available.',{exact:true})).toHaveCount(0);
  await expect(page.getByText('Restricted objective.',{exact:true})).toHaveCount(0);
 });
@@ -81,27 +80,28 @@ test('foreign and malformed module URLs show an unavailable state rather than an
  await page.goto('/hub#/courses/%zz/modules/b1');await expect(page.getByRole('heading',{name:'Module unavailable',exact:true})).toBeVisible();
 });
 test('canceling navigation keeps unsaved practice values and returning to the workspace preserves them',async({page})=>{
- await fixture(page);await page.goto('/hub#/courses/b/modules/b1');await page.getByRole('link',{name:'Continue to Verification acknowledgement',exact:true}).click();
+ await fixture(page);await page.goto('/hub#/courses/b/modules/b1');const outline=page.getByRole('navigation',{name:'In this step',exact:true});
+ await outline.getByRole('link',{name:/Verification acknowledgement/}).click();
  await expect(page.getByRole('heading',{name:'Verification acknowledgement',exact:true})).toBeFocused();
  const checkbox=page.getByRole('checkbox',{name:'I checked the exact customer.',exact:true});await checkbox.check();
- await page.getByRole('link',{name:'Previous activity',exact:true}).click();
+ await outline.getByRole('link',{name:/Current lesson/}).click();
  await expect(checkbox).toBeHidden();
  await page.goBack();await expect(checkbox).toBeChecked();
- page.once('dialog',dialog=>dialog.dismiss());await page.getByRole('link',{name:'Back to catalog',exact:true}).click();
+ const back=page.getByRole('main').getByRole('link',{name:'My course',exact:true});
+ page.once('dialog',dialog=>dialog.dismiss());await back.click();
  await expect(page).toHaveURL(/#\/courses\/b\/modules\/b1\?activity=ack-b$/);await expect(checkbox).toBeChecked();
- page.once('dialog',dialog=>dialog.accept());await page.getByRole('link',{name:'Back to catalog',exact:true}).click();await expect(page.getByRole('heading',{name:'Module catalog',exact:true})).toBeVisible();
- await page.locator('.hub-catalog-card').filter({has:page.getByRole('heading',{name:'Understanding the Work',exact:true})}).getByRole('link',{name:'View module'}).click();
- await page.getByRole('link',{name:'Continue to Verification acknowledgement',exact:true}).click();await expect(checkbox).toBeChecked();
+ page.once('dialog',dialog=>dialog.accept());await back.click();await expect(page.getByRole('heading',{name:'My course',exact:true})).toBeVisible();
+ await page.getByRole('link',{name:/Understanding the Work/}).click();
+ await outline.getByRole('link',{name:/Verification acknowledgement/}).click();await expect(checkbox).toBeChecked();
 });
-test('an empty learner assignment has useful home and catalog states',async({page})=>{
+test('an empty learner assignment has a useful home and practice',async({page})=>{
  await fixture(page,{empty:true});await page.goto('/hub');await expect(page.getByRole('heading',{name:'No training assigned yet',exact:true})).toBeVisible();
- await expect(page.getByRole('link',{name:'Start learning',exact:true})).toHaveCount(0);
- await page.getByRole('link',{name:'Browse modules',exact:true}).click();await expect(page.getByRole('heading',{name:'No training assigned yet',exact:true})).toBeVisible();
- await page.getByRole('link',{name:'Go to practice',exact:true}).click();await expect(page.getByRole('link',{name:'Open free operator simulator',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Continue',exact:true})).toHaveCount(0);
+ await page.getByRole('link',{name:'Go to practice',exact:true}).click();await expect(page.getByRole('link',{name:'Open simulator',exact:true})).toBeVisible();
 });
 test('new learner views remain accessible in Spanish at 320px and retain readable screenshots',async({page})=>{
  await fixture(page);await page.goto('/hub');await selectHubLanguage(page, 'Español');
- for(const [hash,name] of [['/home','home'],['/catalog','catalog'],['/courses/b/modules/b1','module']]){
+ for(const [hash,name] of [['/home','home'],['/courses/b/modules/b1','module'],['/courses/b/modules/b2','locked'],['/results','results']]){
   await page.goto(`/hub#${hash}`);await page.locator('.hub-profile-menu summary').waitFor();
   for(const width of [1440,320]){
    await page.setViewportSize({width,height:1000});
@@ -112,11 +112,10 @@ test('new learner views remain accessible in Spanish at 320px and retain readabl
   }
  }
 });
-test('Capacitador home refreshes only on request and keeps the earlier snapshot on failure',async({page})=>{
+test('HR home refreshes only on request and keeps the earlier snapshot on failure',async({page})=>{
  let reads=0;await fixture(page);
- await page.route('**/api/hub/context',route=>route.fulfill({json:{subject:{id:'catalog-trainer',displayName:'Trainer fixture',roles:['TRAINER']}}}));
+ await page.route('**/api/hub/context',route=>route.fulfill({json:{subject:{id:'catalog-hr',displayName:'HR fixture',roles:['RRHH']}}}));
  await page.route('**/api/hub/trainer/postulantes',route=>{reads++;return reads===1?route.fulfill({json:{postulantes:[{id:'person',displayName:'Example learner',enrolments:[]}]}}):route.fulfill({status:503,json:{error:{message:'unavailable'}}});});
- // The current client uses the staff endpoint for both TRAINER and RRHH.
  await page.route('**/api/hub/staff/postulantes*',route=>{reads++;return reads===1?route.fulfill({json:{postulantes:[{id:'person',displayName:'Example learner',enrolments:[]}]}}):route.fulfill({status:503,json:{error:{message:'unavailable'}}});});
  await page.goto('/hub#hub-home');await expect(page.getByRole('heading',{name:'Turn progress into guidance.',exact:true})).toBeVisible();
  await expect(page.locator('.hub-staff-metrics')).toContainText('1');expect(reads).toBe(1);
@@ -125,5 +124,5 @@ test('Capacitador home refreshes only on request and keeps the earlier snapshot 
  await selectHubLanguage(page, 'Español');await page.setViewportSize({width:320,height:1000});
  const scan=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();expect(scan.violations.map(({id})=>id)).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.screenshot({path:test.info().outputPath('trainer-es-320.png'),fullPage:true});
+ await page.screenshot({path:test.info().outputPath('hr-es-320.png'),fullPage:true});
 });

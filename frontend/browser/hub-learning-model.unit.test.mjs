@@ -17,7 +17,7 @@ test('module links round-trip exact IDs and malformed/foreign routes do not fall
   assert.deepEqual(learnerRoute(moduleHref(path,module,'activity +/?&')), {kind:'module',course:'course / ?',module:'module #%',activity:'activity +/?&'});
   assert.equal(learnerRoute('#/courses/%zz/modules/x').kind,'missing');
   assert.equal(learnerRoute('#/unknown').kind,'missing');assert.equal(learnerRoute('#hub-learning').kind,'learn');
-  assert.deepEqual(learnerRoute('#/catalog?q=saldo&course=second&state=locked'),{kind:'catalog',query:'saldo',course:'second',state:'locked'});
+  assert.equal(learnerRoute('#/catalog?q=saldo&course=second&state=locked').kind,'home');
 });
 test('resume prefers a started, available module over an earlier untouched module', () => {
   const paths = [{modules:[{id:'untouched'}, {id:'locked', locked:true, status:'in_progress'}]},

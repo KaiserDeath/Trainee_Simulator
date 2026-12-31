@@ -264,7 +264,7 @@ function LegacyReport({ report }) {
   );
 }
 
-export default function CompletedSessionReport({ sessionId, refreshKey = 0 }) {
+export default function CompletedSessionReport({ sessionId, refreshKey = 0, coachingHref = '/hub' }) {
   const { t, intlLocale } = useHubLocale();
   const [filter, setFilter] = useState('Attention');
   const [query, setQuery] = useState('');
@@ -310,7 +310,7 @@ export default function CompletedSessionReport({ sessionId, refreshKey = 0 }) {
             <h5 className="font-semibold">{issue.title}</h5><p>{issue.explanation}</p><p className="text-sm text-slate-400">{t("Expected procedure:")} {issue.instruction}</p><small>{t("Source: report validation check “{0}”", [t(check.label)])} · {issue.code} v{issue.version}</small>
           </section>; })}
           <details><summary className="cursor-pointer">{t("Linked trainee evidence timeline")}</summary><p className="text-sm text-slate-400 my-3">{t("Only events explicitly linked by operation ID are included. Times use your browser time zone.")}</p>{selected.id ? <AuditLogPanel key={selected.id} sessionId={sessionId} operationId={selected.id} /> : <p>{t("Operation ID not recorded; events cannot be linked.")}</p>}</details>
-          <p className="text-sm text-slate-500"><a className="underline" href="/hub">{t("Open private coaching in Training Hub")}</a>{t(". Notes keep their own revision history and do not change the recorded score.")}</p>
+          <p className="text-sm text-slate-500"><a className="underline" href={coachingHref}>{t("Open private coaching in Training Hub")}</a>{t(". Notes keep their own revision history and do not change the recorded score.")}</p>
         </article>}
       </div>
     </section>

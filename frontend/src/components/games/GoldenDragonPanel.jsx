@@ -19,6 +19,8 @@ import {
 import PlayerInGameModal from './PlayerInGameModal.jsx';
 import { isPlayerInGameError } from './playerInGame.js';
 
+import '../../styles/golden-dragon.css';
+
 const GAME = 'Golden Dragon';
 
 const formatDateTime = (value, intlLocale) => {
@@ -604,7 +606,7 @@ export default function GoldenDragonPanel({
   }
 
   return (
-    <div className="min-h-screen bg-[#e8e8e8] text-sm text-black [color-scheme:light]">
+    <div className="golden-dragon min-h-screen bg-[#e8e8e8] text-sm text-black [color-scheme:light]">
       <PlayerInGameModal
         message={playerInGameMessage}
         onClose={() => setPlayerInGameMessage('')}
@@ -865,24 +867,24 @@ export default function GoldenDragonPanel({
             </div>
 
             <section className="mt-5 rounded border border-slate-300 bg-slate-50 p-3">
-              <table className="w-full text-center">
-                <thead>
-                  <tr className="bg-[#0084bd] text-white">
-                    <th className="py-2"></th>
-                    <th>{t("Mobile ID")}</th>
-                    <th>{t("Name")}</th>
-                    <th>{t("Entries")}</th>
-                    <th>{t("Winnings")}</th>
-                    <th>{t("Status")}</th>
+              <table role="table" className="w-full text-center">
+                <thead role="rowgroup">
+                  <tr role="row" className="bg-[#0084bd] text-white">
+                    <th role="columnheader" className="py-2"></th>
+                    <th role="columnheader">{t("Mobile ID")}</th>
+                    <th role="columnheader">{t("Name")}</th>
+                    <th role="columnheader">{t("Entries")}</th>
+                    <th role="columnheader">{t("Winnings")}</th>
+                    <th role="columnheader">{t("Status")}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {visibleAccounts.map(account => (
-                    <tr
+                    <tr role="row"
                       key={account.id}
                       className="border-b border-slate-300"
                     >
-                      <td className="py-2">
+                      <td role="cell" className="py-2">
                         <button
                           onClick={() =>
                             setSelected(account)
@@ -892,22 +894,22 @@ export default function GoldenDragonPanel({
                           {t("Select")}
                         </button>
                       </td>
-                      <td>
+                      <td role="cell" data-label={t("Mobile ID")}>
                         {account.game_username}
                       </td>
-                      <td>
+                      <td role="cell" data-label={t("Name")}>
                         {
                           account.customer
                             ?.first_name
                         }
                       </td>
-                      <td>0</td>
-                      <td>
+                      <td role="cell" data-label={t("Entries")}>0</td>
+                      <td role="cell" data-label={t("Winnings")}>
                         {toDragonCredits(
                           account.balance
                         )}
                       </td>
-                      <td>{t("Active")}</td>
+                      <td role="cell" data-label={t("Status")}>{t("Active")}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1122,45 +1124,45 @@ function TransactionReportView({
           {periodEnd}
         </p>
 
-        <table className="w-full text-center">
-          <thead className="bg-[#3699c6] text-white">
-            <tr>
-              <th className="py-2">
+        <table role="table" className="w-full text-center">
+          <thead role="rowgroup" className="bg-[#3699c6] text-white">
+            <tr role="row">
+              <th role="columnheader" className="py-2">
                 {t("Total Purchase")}
               </th>
-              <th>{t("POS Purchase")}</th>
-              <th>{t("Reloader Purchase")}</th>
-              <th>{t("Online Purchase")}</th>
-              <th>{t("Daily Comps")}</th>
-              <th>{t("Special Comps")}</th>
-              <th>{t("Free Entries")}</th>
-              <th>{t("Total Redeem")}</th>
-              <th>{t("Online Redeem")}</th>
-              <th>{t("Reverse")}</th>
-              <th>{t("Gross Net")}</th>
+              <th role="columnheader">{t("POS Purchase")}</th>
+              <th role="columnheader">{t("Reloader Purchase")}</th>
+              <th role="columnheader">{t("Online Purchase")}</th>
+              <th role="columnheader">{t("Daily Comps")}</th>
+              <th role="columnheader">{t("Special Comps")}</th>
+              <th role="columnheader">{t("Free Entries")}</th>
+              <th role="columnheader">{t("Total Redeem")}</th>
+              <th role="columnheader">{t("Online Redeem")}</th>
+              <th role="columnheader">{t("Reverse")}</th>
+              <th role="columnheader">{t("Gross Net")}</th>
             </tr>
           </thead>
-          <tbody>
-            <tr className="border border-slate-200">
-              <td className="py-2 text-cyan-600">
+          <tbody role="rowgroup">
+            <tr role="row" className="border border-slate-200">
+              <td role="cell" data-label={t("Total Purchase")} className="py-2 text-cyan-600">
                 ${totalPurchase.toFixed(2)}
               </td>
-              <td>${totalPurchase.toFixed(2)}</td>
-              <td>$0.00</td>
-              <td>$0.00</td>
-              <td>$0.00</td>
-              <td>$0.00</td>
-              <td>$0.00</td>
-              <td className="text-orange-600">
+              <td role="cell" data-label={t("POS Purchase")}>${totalPurchase.toFixed(2)}</td>
+              <td role="cell" data-label={t("Reloader Purchase")}>$0.00</td>
+              <td role="cell" data-label={t("Online Purchase")}>$0.00</td>
+              <td role="cell" data-label={t("Daily Comps")}>$0.00</td>
+              <td role="cell" data-label={t("Special Comps")}>$0.00</td>
+              <td role="cell" data-label={t("Free Entries")}>$0.00</td>
+              <td role="cell" data-label={t("Total Redeem")} className="text-orange-600">
                 ${totalRedeem.toFixed(2)}
               </td>
-              <td className="text-orange-600">
+              <td role="cell" data-label={t("Online Redeem")} className="text-orange-600">
                 $0.00
               </td>
-              <td className="text-orange-600">
+              <td role="cell" data-label={t("Reverse")} className="text-orange-600">
                 $0.00
               </td>
-              <td>
+              <td role="cell" data-label={t("Gross Net")}>
                 $
                 {(
                   totalPurchase -
@@ -1177,64 +1179,64 @@ function TransactionReportView({
           {t("Transaction Detail Reports")}
         </h2>
 
-        <table className="w-full text-center">
-          <thead className="bg-[#3699c6] text-white">
-            <tr>
-              <th className="py-2">
+        <table role="table" className="w-full text-center">
+          <thead role="rowgroup" className="bg-[#3699c6] text-white">
+            <tr role="row">
+              <th role="columnheader" className="py-2">
                 {t("Time")}
               </th>
-              <th>{t("Station")}</th>
-              <th>{t("Customer ID")}</th>
-              <th>{t("Customer Name")}</th>
-              <th>{t("Type")}</th>
-              <th>{t("Amount")}</th>
-              <th>{t("Comps")}</th>
-              <th>{t("Free")}</th>
-              <th>{t("Order ID")}</th>
+              <th role="columnheader">{t("Station")}</th>
+              <th role="columnheader">{t("Customer ID")}</th>
+              <th role="columnheader">{t("Customer Name")}</th>
+              <th role="columnheader">{t("Type")}</th>
+              <th role="columnheader">{t("Amount")}</th>
+              <th role="columnheader">{t("Comps")}</th>
+              <th role="columnheader">{t("Free")}</th>
+              <th role="columnheader">{t("Order ID")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {reportHistory.map(item => (
-              <tr
+              <tr role="row"
                 key={item.id}
                 className="border-b border-slate-200 odd:bg-white even:bg-slate-100"
               >
-                <td className="py-2">
+                <td role="cell" data-label={t("Time")} className="py-2">
                   {formatDateTime(
                     item.acceptedAt ||
                     item.created_at, intlLocale
                   )}
                 </td>
-                <td>{t("Dragons Luck")}</td>
-                <td>
+                <td role="cell" data-label={t("Station")}>{t("Dragons Luck")}</td>
+                <td role="cell" data-label={t("Customer ID")}>
                   {reportAccount
                     ? getGoldenDragonCustomerId(
                         reportAccount
                       )
                     : customerId}
                 </td>
-                <td>
+                <td role="cell" data-label={t("Customer Name")}>
                   {
                     reportAccount?.customer
                       ?.first_name
                   }
                 </td>
-                <td>
+                <td role="cell" data-label={t("Type")}>
                   {item.type ===
                   'GAME WITHDRAW CREDITS'
                     ? t("Redeem")
                     : t("Purchase")}
                 </td>
-                <td>${item.amount ?? 0}</td>
-                <td>$0</td>
-                <td>$0</td>
-                <td>{item.operationCode}</td>
+                <td role="cell" data-label={t("Amount")}>${item.amount ?? 0}</td>
+                <td role="cell" data-label={t("Comps")}>$0</td>
+                <td role="cell" data-label={t("Free")}>$0</td>
+                <td role="cell" data-label={t("Order ID")}>{item.operationCode}</td>
               </tr>
             ))}
 
             {reportHistory.length === 0 && (
-              <tr>
-                <td
+              <tr role="row">
+                <td role="cell"
                   colSpan="9"
                   className="py-8 text-slate-500"
                 >
@@ -1306,7 +1308,7 @@ function GoldenDragonModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-4">
+    <div className="golden-dragon-dialog fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-4">
       <div className="w-full max-w-4xl rounded bg-white shadow-xl">
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h2 className="text-xl font-bold text-[#005a99]">
@@ -1323,6 +1325,7 @@ function GoldenDragonModal({
 
           <button
             onClick={closeModal}
+            aria-label={t("Close")}
             className="text-2xl font-bold"
           >
             x
@@ -1546,42 +1549,42 @@ function GoldenDragonModal({
 
         {modal === 'history' && (
           <div className="max-h-130 overflow-auto p-5">
-            <table className="w-full text-left">
-              <thead className="bg-[#0084bd] text-white">
-                <tr>
-                  <th className="px-3 py-2">
+            <table role="table" className="w-full text-left">
+              <thead role="rowgroup" className="bg-[#0084bd] text-white">
+                <tr role="row">
+                  <th role="columnheader" className="px-3 py-2">
                     {t("Type")}
                   </th>
-                  <th className="px-3 py-2">
+                  <th role="columnheader" className="px-3 py-2">
                     {t("Amount")}
                   </th>
-                  <th className="px-3 py-2">
+                  <th role="columnheader" className="px-3 py-2">
                     {t("Date")}
                   </th>
-                  <th className="px-3 py-2">
+                  <th role="columnheader" className="px-3 py-2">
                     {t("Manager")}
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {history.map(item => (
-                  <tr
+                  <tr role="row"
                     key={item.id}
                     className="border-b"
                   >
-                    <td className="px-3 py-2">
+                    <td role="cell" data-label={t("Type")} className="px-3 py-2">
                       {t(item.type)}
                     </td>
-                    <td className="px-3 py-2 font-semibold">
+                    <td role="cell" data-label={t("Amount")} className="px-3 py-2 font-semibold">
                       {item.amount ?? '-'}
                     </td>
-                    <td className="px-3 py-2">
+                    <td role="cell" data-label={t("Date")} className="px-3 py-2">
                       {formatDateTime(
                         item.acceptedAt ||
                         item.created_at, intlLocale
                       )}
                     </td>
-                    <td className="px-3 py-2">
+                    <td role="cell" data-label={t("Manager")} className="px-3 py-2">
                       {item.manager}
                     </td>
                   </tr>
@@ -1618,7 +1621,7 @@ function MessageDialog({
 }) {
   const { t } = useHubLocale();
   return (
-    <div className="fixed inset-0 z-60 flex items-start justify-center bg-black/50 pt-16">
+    <div className="golden-dragon-dialog fixed inset-0 z-60 flex items-start justify-center bg-black/50 pt-16">
       <div className="w-full max-w-lg rounded bg-white shadow-xl">
         <div className="flex items-center justify-between border-b px-5 py-4">
           <h2 className="text-lg">
@@ -1626,6 +1629,7 @@ function MessageDialog({
           </h2>
           <button
             onClick={onClose}
+            aria-label={t("Close")}
             className="text-xl"
           >
             x
