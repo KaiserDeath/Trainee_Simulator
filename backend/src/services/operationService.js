@@ -23,6 +23,9 @@ import {
   hasMatchingGameAction
 } from './gameSimulationService.js';
 
+import { hasRequiredPasswordReset }
+  from '../domain/passwordResetGrading.js';
+
 import {
   getOperationHandlingStart,
   logActionEvent
@@ -233,7 +236,11 @@ async function evaluateGameBackofficeWork(
         operation,
         action,
         requestData
-      )
+      ) &&
+      await hasRequiredPasswordReset({
+        client: supabase,
+        operation
+      })
     );
   }
 

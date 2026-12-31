@@ -76,7 +76,7 @@ test('withdrawal must be cancelled when winnings drop below the amount after the
   );
 });
 
-test('prototype account creation checks only that required request fields are present', () => {
+test('account creation needs every request field and the kiosk of the requested game', () => {
   const createAccount = operation('CREATE ACCOUNT');
 
   assert.equal(
@@ -95,6 +95,31 @@ test('prototype account creation checks only that required request fields are pr
     }),
     false
   );
+  for (const kiosk of ['Vblink', 'GoldenDragon', '']) {
+    assert.equal(
+      evaluateRequestOperation(createAccount, 'APPROVED', {
+        gameId: 'new-player',
+        newPassword: 'prototype-value',
+        kiosk
+      }),
+      false
+    );
+  }
+  // A new account's request names the game itself: no game account exists yet.
+  for (const [game, kiosk] of [
+    ['Orion Stars', 'OrionStars'],
+    ['Vblink', 'Vblink'],
+    ['Golden Dragon', 'GoldenDragon']
+  ]) {
+    assert.equal(
+      evaluateRequestOperation(
+        operation('CREATE ACCOUNT', { game, game_account: null }),
+        'APPROVED',
+        { gameId: 'new-player', newPassword: 'prototype-value', kiosk }
+      ),
+      true
+    );
+  }
   assert.equal(
     evaluateRequestOperation(createAccount, 'CANCELLED', {
       gameId: 'new-player',

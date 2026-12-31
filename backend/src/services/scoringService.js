@@ -181,7 +181,9 @@ export function evaluateRequestOperation(
     return Boolean(
       submitted.gameId &&
       submitted.newPassword &&
-      submitted.kiosk
+      submitted.kiosk &&
+      submitted.kiosk ===
+        expected.kiosk
     );
   }
 
