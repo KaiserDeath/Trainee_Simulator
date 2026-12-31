@@ -1,3 +1,4 @@
+import { CircleCheck, CircleX, Clock } from 'lucide-react';
 import { hubMessage, hubServerMessage } from '../../i18n/hubLocale';
 import { useHubLocale } from "../../i18n/HubLocaleContext";
 import {
@@ -631,7 +632,7 @@ export default function OperationsQueue({
                   <div className="flex items-center gap-2 rounded-md border border-amber-500 bg-amber-500/25 px-3 py-1 text-xs">
                     <span className="font-medium text-black">{t("Status:")}</span>
                     <div className="flex items-center gap-1">
-                      <img src="/svg/icons/icon-process.svg" className="w-3.5 h-3.5" alt="" />
+                      <Clock className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
                       <span className="font-bold text-amber-600 text-xs">{t("Pending")}</span>
                     </div>
                   </div>
@@ -715,7 +716,7 @@ export default function OperationsQueue({
                         className="flex flex-col items-center gap-1 rounded-[10px] p-2 max-md:min-h-11 max-md:flex-1 max-md:justify-center md:w-fit lg:min-w-[72px] hover:shadow-md hover:opacity-90"
                         style={{ background: '#60CA49', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
                       >
-                        <img src="/svg/check-fill.svg" className="h-4 w-4" alt="" />
+                        <CircleCheck className="h-4 w-4 text-white" aria-hidden="true" />
                         <span className="text-xs text-white font-semibold">{t("Approve")}</span>
                       </button>
                       <button
@@ -728,7 +729,7 @@ export default function OperationsQueue({
                         className="flex flex-col items-center gap-1 rounded-[10px] p-2 max-md:min-h-11 max-md:flex-1 max-md:justify-center md:w-fit lg:min-w-[72px] hover:shadow-md hover:opacity-90"
                         style={{ background: '#E74F4F', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}
                       >
-                        <img src="/svg/cancel-fill.svg" className="h-4 w-4" alt="" />
+                        <CircleX className="h-4 w-4 text-white" aria-hidden="true" />
                         <span className="text-xs text-white font-semibold">{t("Cancel")}</span>
                       </button>
                     </div>
@@ -812,25 +813,25 @@ export default function OperationsQueue({
                   className={`grid grid-cols-2 items-center justify-center gap-3 p-3 transition-all max-md:border-b max-md:border-[#e8eaf2] md:mx-auto md:h-[56px] md:gap-0 md:p-0 cursor-pointer ${REQUEST_COLUMNS}`}
                 >
                   {/* Username – Copy button erased */}
-                  <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500] break-words md:flex items-center justify-center gap-1 select-all">
+                  <div className="text-center text-[#292929] text-[12px] sm:text-[13px] font-[500] break-words md:flex items-center justify-center gap-1 select-all">
                     <RequestLabel>{t("Username")}</RequestLabel>
                     <span>{username}</span>
                   </div>
 
                   {/* Game */}
-                  <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500]">
+                  <div className="text-center text-[#292929] text-[12px] sm:text-[13px] font-[500]">
                     <RequestLabel>{t("Game")}</RequestLabel>
                     {game}
                   </div>
 
                   {/* Game Id – Copy button erased */}
-                  <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500] break-words md:flex items-center justify-center gap-1 select-all">
+                  <div className="text-center text-[#292929] text-[12px] sm:text-[13px] font-[500] break-words md:flex items-center justify-center gap-1 select-all">
                     <RequestLabel>{t("Game Id")}</RequestLabel>
                     <span>{gameId || '—'}</span>
                   </div>
 
                   {/* Type */}
-                  <div className="font-[Inter] text-center text-[#292929] text-[12px] sm:text-[13px] font-[500]">
+                  <div className="text-center text-[#292929] text-[12px] sm:text-[13px] font-[500]">
                     <RequestLabel>{t("Type")}</RequestLabel>
                     {t(operationType)}
                   </div>
@@ -838,15 +839,15 @@ export default function OperationsQueue({
                   {/* Date & Time */}
                   <div className="grid text-secondary justify-items-center font-[500]">
                     <RequestLabel>{t("Request Date")}</RequestLabel>
-                    <span className="font-[Inter] font-semibold text-[11px]">{createdDate}</span>
-                    <span className="font-[Inter] font-semibold text-[11px]">{createdTime}</span>
+                    <span className="font-semibold text-[11px]">{createdDate}</span>
+                    <span className="font-semibold text-[11px]">{createdTime}</span>
                   </div>
 
                   {/* Status */}
                   <div className="flex justify-center items-center text-black">
                     <div className="rounded-[8px] flex items-center justify-center gap-[4px] py-[4px] w-[92px]">
-                      <img className="w-[20px]" src="/svg/icons/icon-process.svg" alt="" />
-                      <p className="text-orange-500/80 font-[Inter] font-bold text-[12px] leading-[24px]">
+                      <Clock className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+                      <p className="text-orange-500/80 font-bold text-[12px] leading-[24px]">
                         {t("Pending")}
                       </p>
                     </div>
@@ -860,7 +861,7 @@ export default function OperationsQueue({
                       src="/company-logo.png"
                       onError={(e) => { e.target.style.display = 'none'; }}
                     />
-                    <span className="hidden font-Inter font-semibold text-[#525252] text-xs leading-[150%] lg:block">
+                    <span className="hidden font-semibold text-[#525252] text-xs leading-[150%] lg:block">
                       {t("Casino")}
                     </span>
                   </div>

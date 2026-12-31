@@ -48,6 +48,18 @@ const cutOff = page => page.evaluate(() => {
     .map(element => `${element.tagName} "${(element.textContent || element.placeholder || '').trim().slice(0, 40)}"`);
 });
 
+/** Pictures that failed to load, and fonts with no generic fallback (those drop to the browser's serif). */
+const brokenLook = page => page.evaluate(() => {
+  const shown = element => element.getClientRects().length > 0;
+  const hasFallback = element => /(^|[\s,-])(serif|monospace|system-ui)$/.test(getComputedStyle(element).fontFamily);
+  return [
+    ...[...document.images].filter(image => shown(image) && image.complete && !image.naturalWidth).map(image => `image ${image.getAttribute('src')}`),
+    ...[...document.querySelectorAll('main :is(div,p,span,strong,button)')]
+      .filter(element => shown(element) && !hasFallback(element))
+      .map(element => `font ${getComputedStyle(element).fontFamily}: "${element.textContent.trim().slice(0, 40)}"`),
+  ];
+});
+
 for (const language of ['English', 'Español']) for (const width of [320, 390, 768, 1024, 1280]) {
   test(`the simulator fits a ${width}px screen in ${language}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });
@@ -66,6 +78,7 @@ for (const language of ['English', 'Español']) for (const width of [320, 390, 7
       if (width < 1024) expect.soft(await page.locator('aside nav').evaluate(element => element.offsetHeight), `${name} menu`).toBe(menuHeight);
       await page.screenshot({ path: info.outputPath(`${name}-${width}.png`), fullPage: true });
       expect.soft(await cutOff(page), name).toEqual([]);
+      expect.soft(await brokenLook(page), `${name} look`).toEqual([]);
     };
     await check('movements');
     await page.locator('main button').nth(1).click();
